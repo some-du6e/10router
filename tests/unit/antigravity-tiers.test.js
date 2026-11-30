@@ -67,4 +67,41 @@ describe("antigravity onboarding tiers", () => {
     const onboard = calls.find(call => call.url.includes(":onboardUser"));
     expect(JSON.parse(onboard.options.body).tierId).toBe("standard-tier");
   });
+
+  it("checks the polled operation before spending another five-second poll", async () => {
+    let polls = 0;
+    const calls = stubFetch([
+      { match: u => u.includes("userinfo"), response: json({ email: "a@b.c" }) },
+      { match: u => u.includes(":loadCodeAssist"), response: json({ allowedTiers: [{ id: "free-tier", isDefault: true }] }) },
+      { match: u => u.includes(":onboardUser"), response: json({ name: "operations/abc" }) },
+      {
+        match: u => u.includes("operations/abc"),
+        response: () => {
+          polls += 1;
+          return polls === 1
+            ? json({ name: "operations/abc" })
+            : json({ done: true, response: { cloudaicompanionProject: { id: "project-42" } } });
+        },
+      },
+    ]);
+
+    const started = Date.now();
+    const result = await completeAntigravitySetup(CONFIG, "token", METADATA);
+
+    expect(result.projectId).toBe("project-42");
+    expect(polls).toBe(2);
+    // Two five-second waits at most, and no third poll; a third wait would push past 15s.
+    expect(Date.now() - started).toBeLessThan(12000);
+    expect(calls.filter(call => call.url.includes("operations/abc")).every(call => call.options.method !== "POST")).toBe(true);
+  }, 15000);
+
+  it("reports a refused onboarding as an eligibility problem", async () => {
+    stubFetch([
+      { match: u => u.includes("userinfo"), response: json({ email: "a@b.c" }) },
+      { match: u => u.includes(":loadCodeAssist"), response: json({ allowedTiers: [{ id: "free-tier", isDefault: true }] }) },
+      { match: u => u.includes(":onboardUser"), response: json({ error: { code: 7, message: "PERMISSION_DENIED" } }) },
+    ]);
+
+    await expect(completeAntigravitySetup(CONFIG, "token", METADATA)).rejects.toThrow(/eligibility/);
+  });
 });

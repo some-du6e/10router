@@ -60,14 +60,17 @@ export async function completeAntigravitySetup(
     method: "POST", headers, body: JSON.stringify({ tierId, metadata }),
   }, "Antigravity onboarding");
 
-  for (let attempt = 0; attempt <= 10; attempt++) {
+  const settle = () => {
     if (operation.error) throw new Error("Antigravity onboarding was refused. Check your account eligibility and reconnect.");
-    if (operation.done === true) {
-      const projectId = projectFrom(operation.response);
-      if (!projectId) throw new Error("Antigravity onboarding completed without a project ID.");
-      return { userInfo, projectId };
-    }
-    if (attempt === 10) break;
+    if (operation.done !== true) return undefined;
+    const projectId = projectFrom(operation.response);
+    if (!projectId) throw new Error("Antigravity onboarding completed without a project ID.");
+    return { userInfo, projectId };
+  };
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const finished = settle();
+    if (finished) return finished;
 
     // Poll the returned operation rather than starting a new onboarding each time.
     const name = text(operation.name);
@@ -83,6 +86,12 @@ export async function completeAntigravitySetup(
       signal.addEventListener("abort", abort, { once: true });
     });
     operation = await request(url.href, { headers }, "Antigravity onboarding status");
+    // A finished operation is returned before the next wait, so a long onboarding never
+    // spends a five-second sleep it does not need.
+    const polled = settle();
+    if (polled) return polled;
   }
+  const last = settle();
+  if (last) return last;
   throw new Error("Antigravity onboarding timed out. Reconnect to retry.");
 }
