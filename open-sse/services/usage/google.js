@@ -3,7 +3,7 @@
  */
 
 import { CLIENT_METADATA } from "../../config/appConstants.js";
-import { ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_IDE_VERSION, ANTIGRAVITY_OAUTH_CLIENT } from "../../providers/shared.js";
+import { ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_OAUTH_CLIENT } from "../../providers/shared.js";
 import { U, parseResetTime, normalizeCloudCodeProjectId, fetchWithTimeout } from "./shared.js";
 
 // Antigravity API config (from Quotio) — urls from registry, oauth client + dynamic UA kept here
@@ -115,6 +115,11 @@ async function getGeminiSubscriptionInfo(accessToken, proxyOptions = null) {
 
 /**
  * Antigravity Usage - Fetch quota from Google Cloud Code API
+ *
+ * Mirrors agy 1.5.20 (codeassistclient.FetchAvailableModels): the CLI's per-model
+ * quota source is FetchAvailableModels, a map of modelId -> ModelDetails whose
+ * quotaInfo carries remainingFraction/resetTime. The legacy `models` array shape
+ * from RetrieveUserQuota is still accepted as a fallback.
  */
 export async function getAntigravityUsage(accessToken, providerSpecificData, proxyOptions = null) {
   try {
@@ -129,8 +134,6 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         "Authorization": `Bearer ${accessToken}`,
         "User-Agent": ANTIGRAVITY_CONFIG.userAgent,
         "Content-Type": "application/json",
-        "X-Client-Name": "antigravity",
-        "X-Client-Version": ANTIGRAVITY_IDE_VERSION,
       },
       body: JSON.stringify({
         ...(projectId ? { project: projectId } : {})
@@ -158,59 +161,33 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
     const data = await response.json();
     const quotas = {};
 
-    // Parse model quotas (inspired by vscode-antigravity-cockpit)
-    if (data.models) {
-      // Filter only recommended/important models (must match PROVIDER_MODELS ag ids)
-      const importantModels = [
-        'gemini-3.8-flash-high',
-        'gemini-3.8-flash-medium',
-        'gemini-3.8-flash-low',
-        'gemini-3.7-flash-high',
-        'gemini-3.7-flash-medium',
-        'gemini-3.7-flash-low',
-        'gemini-3.6-flash-high',
-        'gemini-3.6-flash-medium',
-        'gemini-3.6-flash-low',
-        'gemini-3.5-flash-low',
-        'gemini-3.5-flash-extra-low',
-        'gemini-pro-agent',
-        'gemini-3.1-pro-low',
-        'claude-sonnet-4-6',
-        'claude-opus-4-6-thinking',
-        'gpt-oss-120b-medium',
-        // Image generation models
-        'gemini-3.1-flash-image',
-      ];
+    // Preferred shape (agy): models[key] = { quotaInfo, displayName, isInternal, ... }.
+    // Legacy shape: { models: [ { modelId, remainingFraction, resetTime } ] }.
+    const entries = Array.isArray(data.models)
+      ? data.models
+          .filter(model => model && model.modelId && (model.quotaInfo || model.remainingFraction != null))
+          .map(model => [model.modelId, model])
+      : Object.entries(data.models && typeof data.models === "object" ? data.models : {});
 
-      for (const [modelKey, info] of Object.entries(data.models)) {
-        // Skip models without quota info
-        if (!info.quotaInfo) {
-          continue;
-        }
+    for (const [modelKey, info] of entries) {
+      const quotaInfo = info.quotaInfo || info;
+      const remainingFraction = quotaInfo.remainingFraction;
+      if (remainingFraction == null) continue;
+      if (info.isInternal || info.disabled) continue;
 
-        // Skip internal models and non-important models
-        if (info.isInternal || !importantModels.includes(modelKey)) {
-          continue;
-        }
+      const remainingPercentage = Number(remainingFraction) * 100;
+      const total = 1000; // Normalized base for UI compatibility
+      const remaining = Math.round(total * remainingPercentage / 100);
+      const used = total - remaining;
 
-        const remainingFraction = info.quotaInfo.remainingFraction || 0;
-        const remainingPercentage = remainingFraction * 100;
-
-        // Convert percentage to used/total for UI compatibility
-        const total = 1000; // Normalized base
-        const remaining = Math.round(total * remainingFraction);
-        const used = total - remaining;
-
-        // Use modelKey as key (matches PROVIDER_MODELS id)
-        quotas[modelKey] = {
-          used,
-          total,
-          resetAt: parseResetTime(info.quotaInfo.resetTime),
-          remainingPercentage,
-          unlimited: false,
-          displayName: info.displayName || modelKey,
-        };
-      }
+      quotas[modelKey] = {
+        used,
+        total,
+        resetAt: parseResetTime(quotaInfo.resetTime),
+        remainingPercentage,
+        unlimited: false,
+        displayName: info.displayName || modelKey,
+      };
     }
 
     return {
@@ -236,7 +213,7 @@ async function getAntigravitySubscriptionInfo(accessToken, proxyOptions = null) 
         "User-Agent": ANTIGRAVITY_CONFIG.userAgent,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ metadata: CLIENT_METADATA, mode: 1 }),
+      body: JSON.stringify({ metadata: CLIENT_METADATA }),
     }, 10000, proxyOptions);
 
     if (!response.ok) return null;

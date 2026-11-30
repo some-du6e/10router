@@ -43,4 +43,45 @@ describe("Antigravity usage headers", () => {
     await getAntigravityUsage("access-token", { projectId: " saved-project " });
     expect(JSON.parse(proxyAwareFetch.mock.calls[1][1].body)).toEqual({ project: "saved-project" });
   });
+
+  it("parses per-model quota from agy's models map", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => (String(url).includes(":loadCodeAssist") ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } } : {
+        models: {
+          "gemini-3.8-flash-high": {
+            displayName: "Gemini 3.8 Flash (High)",
+            quotaInfo: { remainingFraction: 0.25, resetTime: "2026-12-01T00:00:00Z" },
+          },
+          "hidden-model": { isInternal: true, quotaInfo: { remainingFraction: 1 } },
+        },
+      }),
+    }));
+
+    const usage = await getAntigravityUsage("access-token", { projectId: "project-3" });
+
+    expect(usage.plan).toBe("Pro");
+    expect(usage.quotas["gemini-3.8-flash-high"]).toMatchObject({
+      used: 750,
+      total: 1000,
+      remainingPercentage: 25,
+      displayName: "Gemini 3.8 Flash (High)",
+    });
+    expect(usage.quotas).not.toHaveProperty("hidden-model");
+  });
+
+  it("keeps the legacy array-shaped quota response working", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => (String(url).includes(":loadCodeAssist") ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } } : {
+        models: [{ modelId: "claude-sonnet-4-6", remainingFraction: 0.5 }],
+      }),
+    }));
+
+    const usage = await getAntigravityUsage("access-token", { projectId: "project-3" });
+
+    expect(usage.quotas["claude-sonnet-4-6"]).toMatchObject({ used: 500, remainingPercentage: 50 });
+  });
 });

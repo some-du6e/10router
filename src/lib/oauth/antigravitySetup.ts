@@ -55,7 +55,7 @@ export async function completeAntigravitySetup(
 
   const tiers = Array.isArray(loaded.allowedTiers) ? loaded.allowedTiers.map(object) : [];
   const tierId = text(tiers.find(tier => tier.isDefault === true && text(tier.id))?.id)
-    || text(object(loaded.currentTier).id) || "free-tier";
+    || text(object(loaded.currentTier).id) || "legacy-tier";
   let operation = await request(config.onboardUserEndpoint, {
     method: "POST", headers, body: JSON.stringify({ tierId, metadata }),
   }, "Antigravity onboarding");
