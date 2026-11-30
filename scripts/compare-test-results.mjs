@@ -6,15 +6,18 @@ function load(file) {
     throw new Error(`Empty or invalid Vitest report: ${file}`);
   }
   const statuses = new Map();
+  const occurrences = new Map();
   for (const suite of report.testResults) {
     const name = suite.name.replaceAll("\\", "/");
     const index = name.lastIndexOf("/tests/");
     if (index < 0) throw new Error(`Test path is outside tests/: ${name}`);
     const path = name.slice(index + 1);
     for (const test of suite.assertionResults) {
-      const key = `${path} :: ${test.fullName}`;
-      if (statuses.has(key)) throw new Error(`Duplicate test entry, cannot compare: ${key}`);
-      statuses.set(key, test.status);
+      // Retries repeat a test name, so count occurrences instead of overwriting them.
+      const name = `${path} :: ${test.fullName}`;
+      const seen = (occurrences.get(name) || 0) + 1;
+      occurrences.set(name, seen);
+      statuses.set(seen === 1 ? name : `${name} [${seen}]`, test.status);
     }
     if (!suite.assertionResults.length && suite.status === "failed") {
       statuses.set(`${path} :: (file failed to load)`, "failed");
