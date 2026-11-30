@@ -12,7 +12,9 @@ function load(file) {
     if (index < 0) throw new Error(`Test path is outside tests/: ${name}`);
     const path = name.slice(index + 1);
     for (const test of suite.assertionResults) {
-      statuses.set(`${path} :: ${test.fullName}`, test.status);
+      const key = `${path} :: ${test.fullName}`;
+      if (statuses.has(key)) throw new Error(`Duplicate test entry, cannot compare: ${key}`);
+      statuses.set(key, test.status);
     }
     if (!suite.assertionResults.length && suite.status === "failed") {
       statuses.set(`${path} :: (file failed to load)`, "failed");

@@ -84,6 +84,9 @@ describe("Antigravity usage headers", () => {
               "nan-fraction": { quotaInfo: { remainingFraction: "abc" } },
               "over-fraction": { quotaInfo: { remainingFraction: 2 } },
               "null-info": null,
+              "null-fraction": { quotaInfo: { remainingFraction: null } },
+              "empty-fraction": { quotaInfo: { remainingFraction: "" } },
+              "zero-fraction": { quotaInfo: { remainingFraction: "0" } },
             },
           },
       text: async () => "{}",
@@ -96,6 +99,10 @@ describe("Antigravity usage headers", () => {
     expect(result.quotas["over-fraction"].remainingPercentage).toBe(100);
     expect(result.quotas["over-fraction"].used).toBe(0);
     expect(result.quotas["null-info"]).toBeUndefined();
+    expect(result.quotas["null-fraction"]).toBeUndefined();
+    expect(result.quotas["empty-fraction"]).toBeUndefined();
+    expect(result.quotas["zero-fraction"].remainingPercentage).toBe(0);
+    expect(result.quotas["zero-fraction"].used).toBe(1000);
   });
 
   it("keeps the legacy array-shaped quota response working", async () => {

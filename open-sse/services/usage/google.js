@@ -172,7 +172,9 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
     for (const [modelKey, info] of entries) {
       const quotaInfo = (info && typeof info === "object" && info.quotaInfo) || info;
       if (!quotaInfo || typeof quotaInfo !== "object") continue;
-      const fraction = Number(quotaInfo.remainingFraction);
+      const rawFraction = quotaInfo.remainingFraction;
+      if (rawFraction === null || rawFraction === undefined || rawFraction === "") continue;
+      const fraction = Number(rawFraction);
       if (!Number.isFinite(fraction)) continue;
       if (info.isInternal || info.disabled) continue;
 
