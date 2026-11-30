@@ -912,6 +912,17 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
   if (!shouldFallback) return { shouldFallback: false, cooldownMs: 0 };
 
   const validation = extractGoogleValidation(errorText);
+  const hadValidationLink = Boolean(conn?.validationUrl || conn?.appealUrl);
+  const validationUpdate = validation
+    ? {
+      validationUrl: validation.validationUrl || null,
+      validationLinkText: validation.validationLinkText || null,
+      appealUrl: validation.appealUrl || null,
+      appealLinkText: validation.appealLinkText || null,
+    }
+    : hadValidationLink
+      ? { validationUrl: null, validationLinkText: null, appealUrl: null, appealLinkText: null }
+      : {};
   const reason = validation
     ? validation.message
     : (typeof errorText === "string" ? errorText.slice(0, 100) : "Provider error");
@@ -958,10 +969,7 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
       lastError: reason,
       errorCode: status,
       lastErrorAt: new Date().toISOString(),
-      validationUrl: validation?.validationUrl || null,
-      validationLinkText: validation?.validationLinkText || null,
-      appealUrl: validation?.appealUrl || null,
-      appealLinkText: validation?.appealLinkText || null,
+      ...validationUpdate,
     }),
     backoffLevel: newBackoffLevel ?? backoffLevel,
     ...authFailStreak,
@@ -1058,10 +1066,12 @@ export async function clearAccountError(connectionId, currentConnection, model =
       lastError: null,
       errorCode: null,
       lastErrorAt: null,
-      validationUrl: null,
-      validationLinkText: null,
-      appealUrl: null,
-      appealLinkText: null,
+      ...(hasValidationLink ? {
+        validationUrl: null,
+        validationLinkText: null,
+        appealUrl: null,
+        appealLinkText: null,
+      } : {}),
       backoffLevel: 0
     });
   }

@@ -168,7 +168,8 @@ func (a *Accounts) ClearError(ctx context.Context, picked *db.Connection, model 
 	a.served[c.ID] = true
 	a.servedMu.Unlock()
 	noteServed := firstThisBoot
-	if !c.truthy("testStatus") && !c.truthy("lastError") && !c.truthy("errorCode") && len(allLockKeys) == 0 && !c.truthy("authFailCount") && !noteServed {
+	hasValidationLink := c.truthy("validationUrl") || c.truthy("appealUrl")
+	if !c.truthy("testStatus") && !c.truthy("lastError") && !c.truthy("errorCode") && !hasValidationLink && len(allLockKeys) == 0 && !c.truthy("authFailCount") && !noteServed {
 		return nil
 	}
 	clear := map[string]bool{}
@@ -180,7 +181,7 @@ func (a *Accounts) ClearError(ctx context.Context, picked *db.Connection, model 
 			clear[k] = true
 		}
 	}
-	if len(keysToClear) == 0 && c.get("testStatus") != "unavailable" && !c.truthy("lastError") && !c.truthy("errorCode") && !c.truthy("authFailCount") && !noteServed {
+	if len(keysToClear) == 0 && c.get("testStatus") != "unavailable" && !c.truthy("lastError") && !c.truthy("errorCode") && !hasValidationLink && !c.truthy("authFailCount") && !noteServed {
 		return nil
 	}
 	remaining := 0
@@ -209,6 +210,12 @@ func (a *Accounts) ClearError(ctx context.Context, picked *db.Connection, model 
 		obj.Set("lastError", nil)
 		obj.Set("errorCode", nil)
 		obj.Set("lastErrorAt", nil)
+		if hasValidationLink {
+			obj.Set("validationUrl", nil)
+			obj.Set("validationLinkText", nil)
+			obj.Set("appealUrl", nil)
+			obj.Set("appealLinkText", nil)
+		}
 		obj.Set("backoffLevel", 0.0)
 	}
 	if obj.Len() == 0 && !noteServed {

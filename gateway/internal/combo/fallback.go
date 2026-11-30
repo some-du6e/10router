@@ -62,6 +62,8 @@ func Plan(in PlanInput) (*Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Gateway-mode Antigravity clients ("antigravity") follow standard routing;
+	// only Codex clients need Node's finalizeRoutingError rewrite.
 	if tool == "codex" {
 		return nil, declined("a Codex client (finalizeRoutingError rewrites its limit failures)")
 	}
