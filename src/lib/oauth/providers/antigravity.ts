@@ -25,7 +25,7 @@ const antigravity = {
     });
     return `${config.authorizeUrl}?${params.toString()}`;
   },
-  exchangeToken: async (config: typeof ANTIGRAVITY_CONFIG, code: string, redirectUri: string, codeVerifier: string): Promise<Tokens> => {
+  exchangeToken: async (config: typeof ANTIGRAVITY_CONFIG, code: string, redirectUri: string, codeVerifier: string, _state?: string): Promise<Tokens> => {
     if (!codeVerifier) throw new Error("Missing Antigravity PKCE verifier. Restart sign-in.");
     const response = await fetch(config.tokenUrl, {
       method: "POST",

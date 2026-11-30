@@ -71,6 +71,33 @@ describe("Antigravity usage headers", () => {
     expect(usage.quotas).not.toHaveProperty("hidden-model");
   });
 
+  it("skips unusable quota fractions instead of emitting NaN rows", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementation(async (url) => ({
+      ok: true,
+      status: 200,
+      json: async () => url.includes(":loadCodeAssist")
+        ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } }
+        : {
+            models: {
+              "string-fraction": { quotaInfo: { remainingFraction: "0.4" } },
+              "nan-fraction": { quotaInfo: { remainingFraction: "abc" } },
+              "over-fraction": { quotaInfo: { remainingFraction: 2 } },
+              "null-info": null,
+            },
+          },
+      text: async () => "{}",
+    }));
+
+    const result = await getAntigravityUsage("access-token", { projectId: "project-1" });
+
+    expect(result.quotas["string-fraction"].remainingPercentage).toBe(40);
+    expect(result.quotas["nan-fraction"]).toBeUndefined();
+    expect(result.quotas["over-fraction"].remainingPercentage).toBe(100);
+    expect(result.quotas["over-fraction"].used).toBe(0);
+    expect(result.quotas["null-info"]).toBeUndefined();
+  });
+
   it("keeps the legacy array-shaped quota response working", async () => {
     const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
     proxyAwareFetch.mockImplementation(async (url) => ({
