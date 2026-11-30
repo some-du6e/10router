@@ -250,5 +250,34 @@ describe("antigravity-settings API route", () => {
     );
     expect(foreignKeep.status).toBe(400);
     expect(JSON.parse(fs.readFileSync(mockState.adminPath, "utf8")).gateway.url).toBe("http://127.0.0.1:20128/v1");
+
+    const nonStringModel = await route.POST(
+      new Request("http://localhost/api/cli-tools/antigravity-settings", {
+        method: "POST",
+        body: JSON.stringify({
+          baseUrl: "http://127.0.0.1:20128",
+          apiKey: "sk-1",
+          model: { value: "replacement" },
+        }),
+      }),
+    );
+    expect(nonStringModel.status).toBe(400);
+
+    // Malformed existing admin_settings.json must never be overwritten or deleted
+    const broken = "{ invalid json";
+    fs.writeFileSync(mockState.adminPath, broken);
+
+    const postMalformed = await route.POST(
+      new Request("http://localhost/api/cli-tools/antigravity-settings", {
+        method: "POST",
+        body: JSON.stringify({ baseUrl: "http://127.0.0.1:20128", apiKey: "sk-1" }),
+      }),
+    );
+    expect(postMalformed.status).toBe(400);
+    expect(fs.readFileSync(mockState.adminPath, "utf8")).toBe(broken);
+
+    const delMalformed = await route.DELETE();
+    expect(delMalformed.status).toBe(400);
+    expect(fs.readFileSync(mockState.adminPath, "utf8")).toBe(broken);
   });
 });

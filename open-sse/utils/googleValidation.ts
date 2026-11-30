@@ -1,3 +1,5 @@
+import { GOOGLE_VALIDATION_REASONS } from "../config/googleValidationConstants.js";
+
 export interface GoogleValidationInfo {
   reason: string;
   message: string;
@@ -110,11 +112,11 @@ export function extractGoogleValidation(input: unknown): GoogleValidationInfo | 
     }
   }
 
-  const isValidation = reason === "VALIDATION_REQUIRED";
+  const isValidation = reason === GOOGLE_VALIDATION_REASONS.VALIDATION_REQUIRED;
   if (!isValidation && !validationUrl && !appealUrl) return null;
 
   return {
-    reason: reason || (validationUrl ? "VALIDATION_REQUIRED" : "APPEAL_REQUIRED"),
+    reason: reason || (validationUrl ? GOOGLE_VALIDATION_REASONS.VALIDATION_REQUIRED : GOOGLE_VALIDATION_REASONS.APPEAL_REQUIRED),
     message: message || (validationUrl ? "Verify your account to continue." : "Account verification or appeal required."),
     validationUrl,
     validationLinkText: validationLinkText || (validationUrl ? "Verify your account" : null),
@@ -144,7 +146,7 @@ export function extractIneligibleTierValidation(loadCodeAssistPayload: unknown):
     const reason = asText(tier.reasonCode) || asText(tier.reason_code);
     const validationUrl = safeHttpsUrl(tier.validationUrl) || safeHttpsUrl(tier.validation_url);
     const appealUrl = safeHttpsUrl(tier.appealUrl) || safeHttpsUrl(tier.appeal_url);
-    if (reason !== "VALIDATION_REQUIRED" && !validationUrl && !appealUrl) continue;
+    if (reason !== GOOGLE_VALIDATION_REASONS.VALIDATION_REQUIRED && !validationUrl && !appealUrl) continue;
 
     const message =
       asText(tier.validationErrorMessage) ||
@@ -154,7 +156,7 @@ export function extractIneligibleTierValidation(loadCodeAssistPayload: unknown):
       "Verify your account to continue.";
 
     return {
-      reason: reason || (validationUrl ? "VALIDATION_REQUIRED" : "APPEAL_REQUIRED"),
+      reason: reason || (validationUrl ? GOOGLE_VALIDATION_REASONS.VALIDATION_REQUIRED : GOOGLE_VALIDATION_REASONS.APPEAL_REQUIRED),
       message,
       validationUrl,
       validationLinkText:
@@ -177,7 +179,7 @@ export function extractIneligibleTierValidation(loadCodeAssistPayload: unknown):
 
 export function isGoogleValidationRequired(input: unknown): boolean {
   const info = extractGoogleValidation(input);
-  return info !== null && (info.reason === "VALIDATION_REQUIRED" || info.validationUrl !== null);
+  return info !== null && (info.reason === GOOGLE_VALIDATION_REASONS.VALIDATION_REQUIRED || info.validationUrl !== null);
 }
 
 /**

@@ -91,28 +91,19 @@ export async function completeAntigravitySetup(
 
   const tierId = text(tiers.find(tier => tier.isDefault === true && text(tier.id))?.id)
     || text(object(loaded.currentTier).id) || "legacy-tier";
-  let operation: JsonObject;
-  try {
-    operation = await request(config.onboardUserEndpoint, {
-      method: "POST", headers, body: JSON.stringify({ tierId, metadata }),
-    }, "Antigravity onboarding");
-  } catch (err) {
-    if (ineligibleValidation && !(err as AntigravityValidationError)?.validationUrl && !(err as AntigravityValidationError)?.appealUrl) {
-      throw validationError(ineligibleValidation);
-    }
-    throw err;
-  }
+  let operation = await request(config.onboardUserEndpoint, {
+    method: "POST", headers, body: JSON.stringify({ tierId, metadata }),
+  }, "Antigravity onboarding");
 
   const settle = () => {
     if (operation.error) {
-      const opValidation = extractGoogleValidation(operation.error) || ineligibleValidation;
+      const opValidation = extractGoogleValidation(operation.error);
       if (opValidation) throw validationError(opValidation);
       throw new Error("Antigravity onboarding was refused. Check your account eligibility and reconnect.");
     }
     if (operation.done !== true) return undefined;
     const projectId = projectFrom(operation.response);
     if (!projectId) {
-      if (ineligibleValidation) throw validationError(ineligibleValidation);
       throw new Error("Antigravity onboarding completed without a project ID.");
     }
     return { userInfo, projectId };

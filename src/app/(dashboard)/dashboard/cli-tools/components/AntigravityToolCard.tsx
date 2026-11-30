@@ -74,10 +74,12 @@ interface AntigravityToolCardProps {
   };
   isExpanded: boolean;
   onToggle: () => void;
+  baseUrl?: string;
   hasActiveProviders: boolean;
   apiKeys?: ApiKeyItem[];
   activeProviders?: unknown[];
   cloudEnabled?: boolean;
+  cloudUrl?: string;
   initialStatus?: AntigravityStatus | null;
   tunnelEnabled?: boolean;
   tunnelPublicUrl?: string;
@@ -148,10 +150,12 @@ export default function AntigravityToolCard({
   tool,
   isExpanded,
   onToggle,
+  baseUrl = "",
   hasActiveProviders,
   apiKeys = [],
   activeProviders = [],
   cloudEnabled = false,
+  cloudUrl = "",
   initialStatus = null,
   tunnelEnabled = false,
   tunnelPublicUrl = "",
@@ -180,7 +184,7 @@ export default function AntigravityToolCard({
   const configuredGateway = status?.settings?.gateway || null;
   const currentBaseUrl = configuredGateway?.url || "";
   const pointsHere = Boolean(
-    currentBaseUrl && matchKnownEndpoint(currentBaseUrl, { tunnelPublicUrl, tailscaleUrl }),
+    currentBaseUrl && matchKnownEndpoint(currentBaseUrl, { tunnelPublicUrl, tailscaleUrl, cloudUrl }),
   );
   const configStatus = !status?.installed
     ? null
@@ -243,6 +247,7 @@ export default function AntigravityToolCard({
 
   const getRawBaseUrl = () => {
     if (customBaseUrl) return customBaseUrl;
+    if (baseUrl) return baseUrl;
     if (typeof window !== "undefined") {
       return window.location.origin.replace("://localhost", "://127.0.0.1");
     }
@@ -275,7 +280,7 @@ export default function AntigravityToolCard({
       });
       const data = await res.json();
       if (res.ok) {
-        rememberEndpoint(gatewayUrl, { tunnelPublicUrl, tailscaleUrl });
+        rememberEndpoint(gatewayUrl, { tunnelPublicUrl, tailscaleUrl, cloudUrl });
         setMessage({ type: "success", text: data.message || "Antigravity gateway settings applied!" });
         checkStatus();
       } else {
@@ -467,6 +472,8 @@ export default function AntigravityToolCard({
                     tunnelPublicUrl={tunnelPublicUrl}
                     tailscaleEnabled={tailscaleEnabled}
                     tailscaleUrl={tailscaleUrl}
+                    cloudEnabled={cloudEnabled}
+                    cloudUrl={cloudUrl}
                     currentUrl={currentBaseUrl}
                   />
                 </div>

@@ -22,6 +22,14 @@ export interface ParsedAntigravityAdminSettings {
   rawApiKey: string | null;
   otherCredentials: string[];
   parsed: Record<string, unknown>;
+  parseError: string | null;
+}
+
+export class InvalidAntigravityAdminSettingsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidAntigravityAdminSettingsError";
+  }
 }
 
 export function isValidWireProtocol(value: unknown): value is AntigravityWireProtocol {
@@ -70,11 +78,17 @@ function asObject(value: unknown): Record<string, unknown> {
 
 export function parseAntigravityAdminSettings(raw: string): ParsedAntigravityAdminSettings {
   let parsed: Record<string, unknown> = {};
+  let parseError: string | null = null;
   if (typeof raw === "string" && raw.trim()) {
     try {
-      parsed = asObject(JSON.parse(raw));
+      const value = JSON.parse(raw);
+      if (value === null || typeof value !== "object" || Array.isArray(value)) {
+        parseError = "Existing admin_settings.json must contain a JSON object";
+      } else {
+        parsed = value as Record<string, unknown>;
+      }
     } catch {
-      parsed = {};
+      parseError = "Existing admin_settings.json contains invalid JSON";
     }
   }
 
@@ -111,7 +125,7 @@ export function parseAntigravityAdminSettings(raw: string): ParsedAntigravityAdm
   const models: AntigravityModelsSummary | null =
     defaultModelId || listCount > 0 ? { defaultModelId, listCount } : null;
 
-  return { gateway, models, rawApiKey, otherCredentials, parsed };
+  return { gateway, models, rawApiKey, otherCredentials, parsed, parseError };
 }
 
 export interface ApplyAntigravityOptions {
@@ -125,7 +139,10 @@ export function applyAntigravityAdminSettings(
   existingRaw: string,
   options: ApplyAntigravityOptions,
 ): string {
-  const { parsed } = parseAntigravityAdminSettings(existingRaw);
+  const { parsed, parseError } = parseAntigravityAdminSettings(existingRaw);
+  if (parseError) {
+    throw new InvalidAntigravityAdminSettingsError(parseError);
+  }
   const wireProtocol: AntigravityWireProtocol = isValidWireProtocol(options.wireProtocol)
     ? options.wireProtocol
     : "openai";
@@ -165,7 +182,10 @@ export function resetAntigravityAdminSettings(existingRaw: string): {
   content: string | null;
   empty: boolean;
 } {
-  const { parsed } = parseAntigravityAdminSettings(existingRaw);
+  const { parsed, parseError } = parseAntigravityAdminSettings(existingRaw);
+  if (parseError) {
+    throw new InvalidAntigravityAdminSettingsError(parseError);
+  }
   const next: Record<string, unknown> = { ...parsed };
   delete next.gateway;
 

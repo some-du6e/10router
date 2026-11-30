@@ -222,7 +222,8 @@ async function probeCloudCodeAssistAccess(connection, accessToken, effectiveProx
           (typeof parsed?.cloudaicompanionProject === "string" && parsed.cloudaicompanionProject.trim())
           || (typeof parsed?.cloudaicompanionProject?.id === "string" && parsed.cloudaicompanionProject.id.trim())
         );
-        if (!hasProject) {
+        const hasAllowedTier = Array.isArray(parsed?.allowedTiers) && parsed.allowedTiers.length > 0;
+        if (!hasProject && !hasAllowedTier) {
           const validation = extractIneligibleTierValidation(parsed);
           if (validation) {
             return {

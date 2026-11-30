@@ -9,6 +9,7 @@ import path from "path";
 import os from "os";
 import { getApiKeys } from "@/lib/localDb";
 import {
+  InvalidAntigravityAdminSettingsError,
   applyAntigravityAdminSettings,
   getAntigravityAdminSettingsPath,
   getAntigravityUserSettingsPath,
@@ -190,14 +191,24 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const baseUrl = typeof body?.baseUrl === "string" ? body.baseUrl.trim() : "";
-    const apiKeyInput = typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
-    const model = typeof body?.model === "string" ? body.model.trim() : "";
-    const wireProtocolInput = body?.wireProtocol === undefined ? "openai" : body.wireProtocol;
-
-    if (!baseUrl) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
+    }
+    if (typeof body.baseUrl !== "string" || !body.baseUrl.trim()) {
       return NextResponse.json({ error: "baseUrl is required" }, { status: 400 });
     }
+    if (body.apiKey !== undefined && body.apiKey !== null && typeof body.apiKey !== "string") {
+      return NextResponse.json({ error: "apiKey must be a string" }, { status: 400 });
+    }
+    if (body.model !== undefined && body.model !== null && typeof body.model !== "string") {
+      return NextResponse.json({ error: "model must be a string" }, { status: 400 });
+    }
+
+    const baseUrl = body.baseUrl.trim();
+    const apiKeyInput = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    const model = typeof body.model === "string" ? body.model.trim() : "";
+    const wireProtocolInput = body.wireProtocol === undefined ? "openai" : body.wireProtocol;
+
     if (!isValidWireProtocol(wireProtocolInput)) {
       return NextResponse.json(
         { error: 'wireProtocol must be "openai" or "genai"' },
@@ -219,6 +230,12 @@ export async function POST(request: Request) {
     const adminPath = getAntigravityAdminSettingsPath();
     const existingRaw = await readFileOrEmpty(adminPath);
     const existing = parseAntigravityAdminSettings(existingRaw);
+    if (existing.parseError) {
+      return NextResponse.json(
+        { error: `${existing.parseError} (${adminPath}); fix or remove the malformed file before applying settings.` },
+        { status: 400 },
+      );
+    }
     const normalizedUrl = normalizeAntigravityGatewayUrl(baseUrl, wireProtocol);
 
     if (keepingExisting) {
@@ -259,6 +276,9 @@ export async function POST(request: Request) {
       wireProtocol,
     });
   } catch (error: unknown) {
+    if (error instanceof InvalidAntigravityAdminSettingsError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     const code = String((error as NodeJS.ErrnoException)?.code || "");
     if (PERMISSION_ERROR_CODES.has(code)) {
       const adminPath = getAntigravityAdminSettingsPath();
@@ -300,6 +320,9 @@ export async function DELETE() {
       configPath: adminPath,
     });
   } catch (error: unknown) {
+    if (error instanceof InvalidAntigravityAdminSettingsError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     const code = String((error as NodeJS.ErrnoException)?.code || "");
     if (PERMISSION_ERROR_CODES.has(code)) {
       const adminPath = getAntigravityAdminSettingsPath();

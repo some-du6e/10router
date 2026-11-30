@@ -191,6 +191,20 @@ describe("Antigravity setup VALIDATION_REQUIRED handling", () => {
       validationUrl: VALIDATION_URL,
     });
   });
+
+  it("preserves unrelated onboarding 503 errors when allowedTiers is nonempty alongside ineligibleTiers", async () => {
+    stubReplies(
+      { email: "user@example.com" },
+      {
+        allowedTiers: [{ id: "free-tier", isDefault: true }],
+        ineligibleTiers: [{ reasonCode: "VALIDATION_REQUIRED", validationUrl: VALIDATION_URL }],
+      },
+      new Response("Service Unavailable", { status: 503 }),
+    );
+    await expect(completeAntigravitySetup(setupConfig, "tok", { ideType: 9 })).rejects.toThrow(
+      /Antigravity onboarding failed \(503\)/,
+    );
+  });
 });
 
 describe("accountFailureSummary preserves Google validation URLs", () => {
