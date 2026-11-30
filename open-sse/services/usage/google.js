@@ -170,12 +170,13 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
       : Object.entries(data.models && typeof data.models === "object" ? data.models : {});
 
     for (const [modelKey, info] of entries) {
-      const quotaInfo = info.quotaInfo || info;
-      const remainingFraction = quotaInfo.remainingFraction;
-      if (remainingFraction == null) continue;
+      const quotaInfo = (info && typeof info === "object" && info.quotaInfo) || info;
+      if (!quotaInfo || typeof quotaInfo !== "object") continue;
+      const fraction = Number(quotaInfo.remainingFraction);
+      if (!Number.isFinite(fraction)) continue;
       if (info.isInternal || info.disabled) continue;
 
-      const remainingPercentage = Number(remainingFraction) * 100;
+      const remainingPercentage = Math.min(100, Math.max(0, fraction * 100));
       const total = 1000; // Normalized base for UI compatibility
       const remaining = Math.round(total * remainingPercentage / 100);
       const used = total - remaining;
