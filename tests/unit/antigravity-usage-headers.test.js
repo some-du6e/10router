@@ -27,4 +27,95 @@ describe("Antigravity usage headers", () => {
       expect(options.headers).not.toHaveProperty("x-request-source");
     }
   });
+
+  it("sends an object-shaped discovery project as a string", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementationOnce(async () => ({
+      ok: true, json: async () => ({ cloudaicompanionProject: { id: " project-2 " } }),
+    }));
+    await getAntigravityUsage("access-token", {});
+    expect(JSON.parse(proxyAwareFetch.mock.calls[1][1].body)).toEqual({ project: "project-2" });
+  });
+
+  it("uses the saved project when subscription lookup fails", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementationOnce(async () => ({ ok: false, status: 503 }));
+    await getAntigravityUsage("access-token", { projectId: " saved-project " });
+    expect(JSON.parse(proxyAwareFetch.mock.calls[1][1].body)).toEqual({ project: "saved-project" });
+  });
+
+  it("parses per-model quota from agy's models map", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => (String(url).includes(":loadCodeAssist") ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } } : {
+        models: {
+          "gemini-3.8-flash-high": {
+            displayName: "Gemini 3.8 Flash (High)",
+            quotaInfo: { remainingFraction: 0.25, resetTime: "2026-12-01T00:00:00Z" },
+          },
+          "hidden-model": { isInternal: true, quotaInfo: { remainingFraction: 1 } },
+        },
+      }),
+    }));
+
+    const usage = await getAntigravityUsage("access-token", { projectId: "project-3" });
+
+    expect(usage.plan).toBe("Pro");
+    expect(usage.quotas["gemini-3.8-flash-high"]).toMatchObject({
+      used: 750,
+      total: 1000,
+      remainingPercentage: 25,
+      displayName: "Gemini 3.8 Flash (High)",
+    });
+    expect(usage.quotas).not.toHaveProperty("hidden-model");
+  });
+
+  it("skips unusable quota fractions instead of emitting NaN rows", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementation(async (url) => ({
+      ok: true,
+      status: 200,
+      json: async () => url.includes(":loadCodeAssist")
+        ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } }
+        : {
+            models: {
+              "string-fraction": { quotaInfo: { remainingFraction: "0.4" } },
+              "nan-fraction": { quotaInfo: { remainingFraction: "abc" } },
+              "over-fraction": { quotaInfo: { remainingFraction: 2 } },
+              "null-info": null,
+              "null-fraction": { quotaInfo: { remainingFraction: null } },
+              "empty-fraction": { quotaInfo: { remainingFraction: "" } },
+              "zero-fraction": { quotaInfo: { remainingFraction: "0" } },
+            },
+          },
+      text: async () => "{}",
+    }));
+
+    const result = await getAntigravityUsage("access-token", { projectId: "project-1" });
+
+    expect(result.quotas["string-fraction"].remainingPercentage).toBe(40);
+    expect(result.quotas["nan-fraction"]).toBeUndefined();
+    expect(result.quotas["over-fraction"].remainingPercentage).toBe(100);
+    expect(result.quotas["over-fraction"].used).toBe(0);
+    expect(result.quotas["null-info"]).toBeUndefined();
+    expect(result.quotas["null-fraction"]).toBeUndefined();
+    expect(result.quotas["empty-fraction"]).toBeUndefined();
+    expect(result.quotas["zero-fraction"].remainingPercentage).toBe(0);
+    expect(result.quotas["zero-fraction"].used).toBe(1000);
+  });
+
+  it("keeps the legacy array-shaped quota response working", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => (String(url).includes(":loadCodeAssist") ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } } : {
+        models: [{ modelId: "claude-sonnet-4-6", remainingFraction: 0.5 }],
+      }),
+    }));
+
+    const usage = await getAntigravityUsage("access-token", { projectId: "project-3" });
+
+    expect(usage.quotas["claude-sonnet-4-6"]).toMatchObject({ used: 500, remainingPercentage: 50 });
+  });
 });

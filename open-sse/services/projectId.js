@@ -176,15 +176,24 @@ async function fetchProjectId(accessToken, signal, provider) {
 
     // Determine the tier to use for onboarding
     let tierID = "legacy-tier";
+    let hasDefaultTier = false;
     if (Array.isArray(data.allowedTiers)) {
         for (const tier of data.allowedTiers) {
             if (tier && typeof tier === "object" && tier.isDefault === true) {
                 if (tier.id && typeof tier.id === "string" && tier.id.trim()) {
                     tierID = tier.id.trim();
+                    hasDefaultTier = true;
                     break;
                 }
             }
         }
+    }
+
+    if (!hasDefaultTier) {
+        // No default allowed tier: agy reuses the account's current tier when the
+        // server already knows one, and onboarding a made-up tier id is rejected.
+        const currentTierID = extractTierId(data.currentTier);
+        if (currentTierID) tierID = currentTierID;
     }
 
     return onboardUser(accessToken, tierID, signal, endpoints, provider);
@@ -285,6 +294,15 @@ function extractProjectId(data) {
     }
 
     return null;
+}
+
+/**
+ * Extract a tier id from a LoadCodeAssist UserTier ({ id, name, ... }).
+ */
+function extractTierId(tier) {
+    if (!tier || typeof tier !== "object") return null;
+    const id = typeof tier.id === "string" ? tier.id.trim() : "";
+    return id || null;
 }
 
 /**

@@ -1,0 +1,96 @@
+name: Antigravity compatibility
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/oauth/**"
+      - "src/app/api/providers/*/test/**"
+      - "open-sse/providers/registry/antigravity.js"
+      - "open-sse/services/usage/**"
+      - "tests/unit/antigravity-*.test.js"
+      - "scripts/compare-test-results.mjs"
+      - ".github/workflows/antigravity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: |
+          bun install --ignore-scripts
+          cd tests && bun install --ignore-scripts
+      - name: Antigravity and refresh regressions
+        working-directory: tests
+        run: >-
+          ./node_modules/.bin/vitest run
+          unit/antigravity-setup.test.js
+          unit/antigravity-oauth-client.test.js
+          unit/antigravity-usage-headers.test.js
+          unit/antigravity-quota-routing.test.js
+          unit/antigravity-quota-gemini-3.8.test.js
+          unit/oauth-probe-refresh-persistence.test.js
+          unit/connection-refresh-token-cas.test.js
+      - name: Registry snapshots
+        run: |
+          node tests/__baseline__/verify-providers.mjs
+          node tests/__baseline__/verify-oauth-urls.mjs
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
+      - name: Typecheck
+        run: bun run typecheck
+  suite:
+    name: Suite (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [base, head]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.target == 'base' && (github.event.pull_request.base.sha || 'master') || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: |
+          bun install --ignore-scripts
+          cd tests && bun install --ignore-scripts
+      # Separate runners prevent the base and head suites sharing account state.
+      - name: Run full suite
+        working-directory: tests
+        run: |
+          ./node_modules/.bin/vitest run --reporter=json --outputFile="$RUNNER_TEMP/${{ matrix.target }}.json" || test -s "$RUNNER_TEMP/${{ matrix.target }}.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: antigravity-suite-${{ matrix.target }}
+          path: ${{ runner.temp }}/${{ matrix.target }}.json
+          if-no-files-found: error
+
+  no-new-failures:
+    runs-on: ubuntu-latest
+    needs: suite
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: antigravity-suite-*
+          path: ${{ runner.temp }}/antigravity-results
+          merge-multiple: true
+      - name: Compare the base commit and this branch
+        run: node scripts/compare-test-results.mjs "$RUNNER_TEMP/antigravity-results/base.json" "$RUNNER_TEMP/antigravity-results/head.json"

@@ -18,6 +18,7 @@ import {
   ANTIGRAVITY_CONFIG,
   KIRO_CONFIG,
   CLAUDE_CONFIG,
+  getOAuthClientMetadata,
   CLINE_CONFIG,
   KILOCODE_CONFIG,
   KIMCHI_CONFIG,
@@ -196,18 +197,19 @@ function parseProviderErrorMessage(bodyText, fallback) {
 }
 
 async function probeCloudCodeAssistAccess(connection, accessToken, effectiveProxy = null) {
+  const isAntigravity = connection.provider === "antigravity";
   const userAgent = connection.provider === "antigravity"
-    ? "google-api-nodejs-client/9.15.1 vscode-antigravity/1.107.0"
+    ? ANTIGRAVITY_CONFIG.loadCodeAssistUserAgent
     : "google-api-nodejs-client/9.15.1 gemini-cli/0.34.0";
 
-  const res = await fetchWithConnectionProxy(CLOUD_CODE_ASSIST_TEST_URL, {
+  const res = await fetchWithConnectionProxy(isAntigravity ? ANTIGRAVITY_CONFIG.loadCodeAssistEndpoint : CLOUD_CODE_ASSIST_TEST_URL, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${accessToken}`,
       "Content-Type": "application/json",
       "User-Agent": userAgent,
     },
-    body: CLOUD_CODE_ASSIST_TEST_BODY,
+    body: isAntigravity ? JSON.stringify({ metadata: getOAuthClientMetadata() }) : CLOUD_CODE_ASSIST_TEST_BODY,
   }, effectiveProxy);
 
   if (res.ok) return { valid: true, error: null };
