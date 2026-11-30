@@ -60,13 +60,14 @@ export async function completeAntigravitySetup(
     method: "POST", headers, body: JSON.stringify({ tierId, metadata }),
   }, "Antigravity onboarding");
 
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let attempt = 0; attempt <= 10; attempt++) {
     if (operation.error) throw new Error("Antigravity onboarding was refused. Check your account eligibility and reconnect.");
     if (operation.done === true) {
       const projectId = projectFrom(operation.response);
       if (!projectId) throw new Error("Antigravity onboarding completed without a project ID.");
       return { userInfo, projectId };
     }
+    if (attempt === 10) break;
 
     // Poll the returned operation rather than starting a new onboarding each time.
     const name = text(operation.name);

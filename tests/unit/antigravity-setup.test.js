@@ -68,6 +68,23 @@ describe("Antigravity account setup", () => {
     ]);
   });
 
+  it.each(["success", "refused", "pending"])("checks the tenth poll before timing out (%s)", async (outcome) => {
+    vi.useFakeTimers();
+    const pending = { name: "operations/op-1", done: false };
+    const final = outcome === "success"
+      ? { done: true, response: { projectId: "last-poll-project" } }
+      : outcome === "refused" ? { error: { code: 7 } } : pending;
+    const fetch = replies({ email: "a@example.com" }, {}, pending,
+      ...Array.from({ length: 9 }, () => pending), final);
+    const result = completeAntigravitySetup(config, "token", metadata)
+      .then(value => ({ value }), error => ({ error }));
+    await vi.advanceTimersByTimeAsync(50_000);
+    const settled = await result;
+    if (outcome === "success") expect(settled.value.projectId).toBe("last-poll-project");
+    else expect(settled.error.message).toMatch(outcome === "refused" ? /refused/ : /timed out/);
+    expect(fetch).toHaveBeenCalledTimes(13);
+  });
+
   it.each([
     [{ done: true }, /without a project/],
     [{ done: true, error: { code: 7 } }, /refused/],
