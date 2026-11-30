@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { probeErrorMessage, testSingleConnection } from "../../src/app/api/providers/[id]/test/testUtils.js";
+import { ANTIGRAVITY_CONFIG, getOAuthClientMetadata } from "../../src/lib/oauth/constants/oauth.js";
 
 // `refresh` is the engine's refreshTokenByProvider (Codex, Grok CLI, xAI); the
 // other providers refresh through the stubbed fetch.
@@ -54,6 +55,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("connection tests save a token refresh as soon as it succeeds", () => {
+  it("probes Antigravity project access with the configured client metadata, without inference", async () => {
+    get.mockResolvedValue({ ...connection, provider: "antigravity" });
+    const fetch = stubFetch(status(200, "{}"));
+    expect(await testSingleConnection("account-a")).toMatchObject({ valid: true });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toBe(ANTIGRAVITY_CONFIG.loadCodeAssistEndpoint);
+    expect(options.headers["User-Agent"]).toBe(ANTIGRAVITY_CONFIG.loadCodeAssistUserAgent);
+    expect(JSON.parse(options.body)).toEqual({ metadata: getOAuthClientMetadata() });
+    expect(options.body).not.toContain("contents");
+  });
+
   it.each([[403, "Access denied"], [500, "API returned 500"]])(
     "saves rotated tokens when the retry after a 401 returns %s, and reports the retry's error", async (code, error) => {
       const fetch = stubFetch(status(401), status(code));

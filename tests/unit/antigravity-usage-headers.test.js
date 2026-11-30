@@ -27,4 +27,20 @@ describe("Antigravity usage headers", () => {
       expect(options.headers).not.toHaveProperty("x-request-source");
     }
   });
+
+  it("sends an object-shaped discovery project as a string", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementationOnce(async () => ({
+      ok: true, json: async () => ({ cloudaicompanionProject: { id: " project-2 " } }),
+    }));
+    await getAntigravityUsage("access-token", {});
+    expect(JSON.parse(proxyAwareFetch.mock.calls[1][1].body)).toEqual({ project: "project-2" });
+  });
+
+  it("uses the saved project when subscription lookup fails", async () => {
+    const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+    proxyAwareFetch.mockImplementationOnce(async () => ({ ok: false, status: 503 }));
+    await getAntigravityUsage("access-token", { projectId: " saved-project " });
+    expect(JSON.parse(proxyAwareFetch.mock.calls[1][1].body)).toEqual({ project: "saved-project" });
+  });
 });

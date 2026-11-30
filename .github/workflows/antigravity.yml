@@ -1,0 +1,54 @@
+name: Antigravity compatibility
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/oauth/**"
+      - "src/app/api/providers/*/test/**"
+      - "open-sse/providers/registry/antigravity.js"
+      - "open-sse/services/usage/**"
+      - "tests/unit/antigravity-*.test.js"
+      - ".github/workflows/antigravity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: |
+          bun install --ignore-scripts
+          cd tests && bun install --ignore-scripts
+      - name: Antigravity and refresh regressions
+        working-directory: tests
+        run: >-
+          ./node_modules/.bin/vitest run
+          unit/antigravity-setup.test.js
+          unit/antigravity-oauth-client.test.js
+          unit/antigravity-usage-headers.test.js
+          unit/antigravity-quota-routing.test.js
+          unit/antigravity-quota-gemini-3.8.test.js
+          unit/oauth-probe-refresh-persistence.test.js
+          unit/connection-refresh-token-cas.test.js
+      - name: Registry snapshots
+        run: |
+          node tests/__baseline__/verify-providers.mjs
+          node tests/__baseline__/verify-oauth-urls.mjs
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Full suite baseline comparison
+        working-directory: tests
+        run: |
+          ./node_modules/.bin/vitest run --reporter=json --outputFile="$RUNNER_TEMP/antigravity-tests.json" || test -s "$RUNNER_TEMP/antigravity-tests.json"
+          node __baseline__/verify-no-regression.mjs "$RUNNER_TEMP/antigravity-tests.json"

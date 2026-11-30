@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import { generatePKCE } from "../utils/pkce.js";
 import open from "open";
 import { ANTIGRAVITY_CONFIG, getOAuthClientMetadata } from "../constants/oauth.js";
 import { getServerCredentials } from "../config/index.js";
@@ -17,7 +17,7 @@ export class AntigravityService {
   /**
    * Build Antigravity authorization URL
    */
-  buildAuthUrl(redirectUri, state) {
+  buildAuthUrl(redirectUri, state, codeChallenge) {
     const params = new URLSearchParams({
       client_id: this.config.clientId,
       response_type: "code",
@@ -26,6 +26,8 @@ export class AntigravityService {
       state: state,
       access_type: "offline",
       prompt: "consent",
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256",
     });
 
     return `${this.config.authorizeUrl}?${params.toString()}`;
@@ -34,7 +36,8 @@ export class AntigravityService {
   /**
    * Exchange authorization code for tokens
    */
-  async exchangeCode(code, redirectUri) {
+  async exchangeCode(code, redirectUri, codeVerifier) {
+    if (!codeVerifier) throw new Error("Missing Antigravity PKCE verifier. Restart sign-in.");
     const response = await fetch(this.config.tokenUrl, {
       method: "POST",
       headers: {
@@ -47,6 +50,7 @@ export class AntigravityService {
         client_secret: this.config.clientSecret,
         code: code,
         redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
       }),
     });
 
@@ -240,10 +244,10 @@ export class AntigravityService {
       spinner.succeed(`Local server started on port ${port}`);
 
       // Generate state
-      const state = crypto.randomBytes(32).toString("base64url");
+      const { state, codeVerifier, codeChallenge } = generatePKCE();
 
       // Build authorization URL
-      const authUrl = this.buildAuthUrl(redirectUri, state);
+      const authUrl = this.buildAuthUrl(redirectUri, state, codeChallenge);
 
       console.log("\nOpening browser for Antigravity authentication...");
       console.log(`If browser doesn't open, visit:\n${authUrl}\n`);
@@ -270,6 +274,10 @@ export class AntigravityService {
 
       close();
 
+      if (callbackParams.state !== state) {
+        throw new Error("Antigravity callback state did not match the pending login");
+      }
+
       if (callbackParams.error) {
         throw new Error(callbackParams.error_description || callbackParams.error);
       }
@@ -281,7 +289,7 @@ export class AntigravityService {
       spinner.start("Exchanging code for tokens...");
 
       // Exchange code for tokens
-      const tokens = await this.exchangeCode(callbackParams.code, redirectUri);
+      const tokens = await this.exchangeCode(callbackParams.code, redirectUri, codeVerifier);
 
       spinner.text = "Fetching user info...";
 

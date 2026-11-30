@@ -1,5 +1,7 @@
 # Unreleased
 
+- **Antigravity account setup waits for a usable project.** Failed project discovery and onboarding now reach the connect dialog instead of saving an incomplete account. Setup polls the returned operation once started, saves its final project, and uses S256 PKCE with the current consumer OAuth scopes. Existing projects skip unnecessary onboarding. Connection tests use the configured Antigravity metadata, usage checks normalize project IDs and fall back to the saved project, and the legacy CLI login rejects callback state mismatches. These fixes do not guarantee against account restrictions.
+
 ## Breaking Changes
 - **Proxy settings that used to fall back to no proxy now refuse the request.**
   - An account, a provider or Global bound to a proxy pool that's turned off or deleted is blocked, with the reason, instead of going out without a proxy. Requests from such an account fail until you pick another pool, Direct or Inherit. The Proxy Pools page's routing card shows which accounts are affected.
