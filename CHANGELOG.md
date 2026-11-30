@@ -1,5 +1,7 @@
 # Unreleased
 
+- **Antigravity account verification (`VALIDATION_REQUIRED`) links are now surfaced instead of hidden.** When Google requires interactive account verification or an appeal (`403 VALIDATION_REQUIRED`, `appeal_url`, or `loadCodeAssist` `ineligibleTiers`), 10router preserves the HTTPS verification link in API failure summaries, the OAuth sign-in modal, connection tests, and the provider account row, and skips pointless OAuth token refreshes on those 403s.
+- **Native Antigravity CLI / App client support.** Re-added Antigravity under CLI Tools using its built-in LLM Gateway (`admin_settings.json` and `AGY_LLM_GATEWAY_*` environment variables, supporting `openai` `/v1` and `genai` `/v1beta` wire protocols, with no MITM proxy), and updated client detection for `antigravity/cli` gateway user agents while keeping format translation intact.
 - **Antigravity account setup waits for a usable project.** Failed project discovery and onboarding now reach the connect dialog instead of saving an incomplete account. Setup polls the returned operation once started, saves its final project, and uses S256 PKCE with the current consumer OAuth scopes. Existing projects skip unnecessary onboarding. Connection tests use the configured Antigravity metadata, usage checks normalize project IDs and fall back to the saved project, and the legacy CLI login rejects callback state mismatches. These fixes do not guarantee against account restrictions.
 
 ## Breaking Changes

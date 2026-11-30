@@ -4,9 +4,15 @@ on:
   pull_request:
     paths:
       - "src/lib/oauth/**"
+      - "src/lib/antigravityConfig.ts"
       - "src/app/api/providers/*/test/**"
+      - "src/app/api/cli-tools/antigravity-settings/**"
+      - "src/sse/services/auth.js"
+      - "src/sse/services/accountFailureSummary.js"
       - "open-sse/providers/registry/antigravity.js"
       - "open-sse/services/usage/**"
+      - "open-sse/utils/googleValidation.ts"
+      - "open-sse/utils/clientDetector.js"
       - "tests/unit/antigravity-*.test.js"
       - "scripts/compare-test-results.mjs"
       - ".github/workflows/antigravity.yml"
@@ -34,6 +40,10 @@ jobs:
         run: >-
           ./node_modules/.bin/vitest run
           unit/antigravity-setup.test.js
+          unit/antigravity-validation.test.js
+          unit/antigravity-client.test.js
+          unit/antigravity-agy-conformance.test.js
+          unit/antigravity-tiers.test.js
           unit/antigravity-oauth-client.test.js
           unit/antigravity-usage-headers.test.js
           unit/antigravity-quota-routing.test.js

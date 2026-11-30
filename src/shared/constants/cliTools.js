@@ -40,6 +40,26 @@ export const CLI_TOOLS = {
     description: "OpenAI Codex CLI",
     configType: "custom",
   },
+  antigravity: {
+    id: "antigravity",
+    name: "Antigravity CLI / App",
+    image: "/providers/antigravity.png",
+    color: "#F59E0B",
+    description: "Google Antigravity CLI (agy), App & IDE extensions via native LLM Gateway",
+    docsUrl: "https://antigravity.google/docs/cli/reference",
+    configType: "custom",
+    defaultCommand: "agy",
+    notes: [
+      {
+        type: "info",
+        text: "Antigravity connects natively to 10router as an OpenAI-compatible (or GenAI) LLM Gateway — no MITM proxy needed. Applies via admin_settings.json (all surfaces) or AGY_LLM_GATEWAY_* env vars (per shell).",
+      },
+      {
+        type: "info",
+        text: "agy auto-discovers up to 32 models from /v1/models. If you expose more than 32 models, set a Default Model or use AGY_LLM_GATEWAY_MODELS to pin the ones you want.",
+      },
+    ],
+  },
   opencode: {
     id: "opencode",
     name: "OpenCode",

@@ -9,6 +9,7 @@ import { Badge, Toggle, Tooltip } from "@/shared/components";
 import { useBlurEmails } from "@/shared/hooks/useBlurEmails";
 import CooldownTimer from "./CooldownTimer";
 import { PROXY_DIRECT } from "@/lib/network/proxyRouting.js";
+import { safeHttpsUrl } from "open-sse/utils/googleValidation.js";
 
 export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst, isLast, onMoveUp, onMoveDown, onToggleActive, onUpdateProxy, onEdit, onReauth, onDelete, oneByOneStatus = null, autoPing = null }) {
   const { blurClass } = useBlurEmails();
@@ -95,6 +96,10 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
     Number(connection.errorCode) === 401
     || /(?:token.*(?:invalid|revoked|expired)|(?:invalid|revoked|expired).*token)/i.test(connection.lastError || "")
   );
+  const validationHref = safeHttpsUrl(connection.validationUrl) || safeHttpsUrl(connection.appealUrl);
+  const validationLabel = connection.validationUrl
+    ? (connection.validationLinkText || "Verify account")
+    : (connection.appealLinkText || "Submit appeal");
   const secondaryDisplayName = connection.name?.trim() && connection.email?.trim() && connection.name.trim() !== connection.email.trim()
     ? connection.email.trim()
     : connection.name?.trim() && connection.displayName?.trim() && connection.name.trim() !== connection.displayName.trim()
@@ -219,6 +224,18 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
               <span className="max-w-full truncate text-xs text-red-500 sm:max-w-[300px]" title={connection.lastError}>
                 {connection.lastError}
               </span>
+            )}
+            {validationHref && connection.isActive !== false && (
+              <a
+                href={validationHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-500/25 dark:text-amber-300 transition-colors"
+                title={validationHref}
+              >
+                <span>{validationLabel}</span>
+                <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+              </a>
             )}
             {connection.isActive === false && connection.autoDisabledAt && (
               <span
@@ -357,6 +374,10 @@ ConnectionRow.propTypes = {
     testStatus: PropTypes.string,
     isActive: PropTypes.bool,
     lastError: PropTypes.string,
+    validationUrl: PropTypes.string,
+    validationLinkText: PropTypes.string,
+    appealUrl: PropTypes.string,
+    appealLinkText: PropTypes.string,
     autoDisabledAt: PropTypes.string,
     autoDisabledReason: PropTypes.string,
     priority: PropTypes.number,

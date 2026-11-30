@@ -11,6 +11,7 @@ import { providerRoutingOptions, SOONEST_RESET_HINT } from "@/shared/constants/a
 import { useBlurEmails } from "@/shared/hooks/useBlurEmails";
 import { fetchKeyLifespans, withLifespans, withToggledActive } from "../utils";
 import { PROXY_DIRECT } from "@/lib/network/proxyRouting.js";
+import { safeHttpsUrl } from "open-sse/utils/googleValidation.js";
 import { useNotificationStore } from "@/store/notificationStore.js";
 
 // ── CooldownTimer ──────────────────────────────────────────────
@@ -146,6 +147,23 @@ function ConnectionRow({ connection, proxyPools, isOAuth, isFirst, isLast, onMov
             {connection.lastError && connection.isActive !== false && !isDemotionError(connection) && (
               <span className="text-xs text-red-500 truncate max-w-[300px]" title={connection.lastError}>{connection.lastError}</span>
             )}
+            {(() => {
+              const href = connection.isActive !== false ? (safeHttpsUrl(connection.validationUrl) || safeHttpsUrl(connection.appealUrl)) : null;
+              if (!href) return null;
+              const label = connection.validationUrl ? (connection.validationLinkText || "Verify account") : (connection.appealLinkText || "Submit appeal");
+              return (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-500/25 dark:text-amber-300 transition-colors"
+                  title={href}
+                >
+                  <span>{label}</span>
+                  <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                </a>
+              );
+            })()}
             {connection.isActive === false && connection.autoDisabledAt && (
               <span
                 className="text-xs text-red-500 truncate max-w-[360px]"
@@ -213,6 +231,10 @@ ConnectionRow.propTypes = {
     testStatus: PropTypes.string,
     isActive: PropTypes.bool,
     lastError: PropTypes.string,
+    validationUrl: PropTypes.string,
+    validationLinkText: PropTypes.string,
+    appealUrl: PropTypes.string,
+    appealLinkText: PropTypes.string,
     autoDisabledAt: PropTypes.string,
     autoDisabledReason: PropTypes.string,
     priority: PropTypes.number,

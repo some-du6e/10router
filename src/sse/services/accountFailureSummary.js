@@ -1,5 +1,9 @@
+import { extractGoogleValidation, formatGoogleValidationError } from "open-sse/utils/googleValidation.js";
+
 export function extractProviderMessage(error) {
   const text = typeof error === "string" ? error : JSON.stringify(error || "Provider error");
+  const validation = extractGoogleValidation(text);
+  if (validation) return formatGoogleValidationError(validation);
   const jsonStart = text.indexOf("{");
   if (jsonStart === -1) return text;
 
