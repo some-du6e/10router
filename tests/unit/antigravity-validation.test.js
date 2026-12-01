@@ -8,6 +8,7 @@ import {
 } from "../../open-sse/utils/googleValidation.js";
 import { completeAntigravitySetup } from "../../src/lib/oauth/antigravitySetup.js";
 import { extractProviderMessage, summarizeAccountFailures } from "../../src/sse/services/accountFailureSummary.js";
+import { connectionConfigChanged } from "../../src/lib/db/helpers/configGeneration.js";
 
 const VALIDATION_URL =
   "https://accounts.google.com/v3/signin/continue?plt=TEST_TOKEN&continue=https://developers.google.com/gemini-code-assist/auth/auth_success_gemini&sarp=1&scc=1&flowName=GlifWebSignIn&authuser";
@@ -219,5 +220,50 @@ describe("accountFailureSummary preserves Google validation URLs", () => {
     ]);
     expect(summary).toContain("k06888636@gmail.com (HTTP 403)");
     expect(summary).toContain(VALIDATION_URL);
+  });
+});
+
+describe("googleValidation edge cases and runtime fields", () => {
+  it("parses array-wrapped Google RPC error payloads", () => {
+    const rawArray = JSON.stringify([REAL_403_PAYLOAD]);
+    expect(extractGoogleValidation(rawArray)).toMatchObject({
+      reason: "VALIDATION_REQUIRED",
+      validationUrl: VALIDATION_URL,
+    });
+
+    const prefixedArray = `[403]: ${rawArray}`;
+    expect(extractGoogleValidation(prefixedArray)).toMatchObject({
+      reason: "VALIDATION_REQUIRED",
+      validationUrl: VALIDATION_URL,
+    });
+  });
+
+  it("matches accounts.google.com by URL hostname, not substring", () => {
+    const spoofed = {
+      error: {
+        code: 403,
+        message: "Forbidden",
+        details: [
+          {
+            links: [
+              { description: "Continue", url: "https://evil.example/?next=accounts.google.com" },
+            ],
+          },
+        ],
+      },
+    };
+    expect(extractGoogleValidation(spoofed)).toBeNull();
+  });
+
+  it("treats validation and appeal fields as runtime state in connectionConfigChanged", () => {
+    const before = { id: "c1", provider: "antigravity", isActive: true };
+    const after = {
+      ...before,
+      validationUrl: VALIDATION_URL,
+      validationLinkText: "Verify your account",
+      appealUrl: APPEAL_URL,
+      appealLinkText: "Submit appeal",
+    };
+    expect(connectionConfigChanged(before, after)).toBe(false);
   });
 });

@@ -148,9 +148,11 @@ function ConnectionRow({ connection, proxyPools, isOAuth, isFirst, isLast, onMov
               <span className="text-xs text-red-500 truncate max-w-[300px]" title={connection.lastError}>{connection.lastError}</span>
             )}
             {(() => {
-              const href = connection.isActive !== false ? (safeHttpsUrl(connection.validationUrl) || safeHttpsUrl(connection.appealUrl)) : null;
+              const showValidation = connection.isActive !== false || Boolean(connection.autoDisabledAt);
+              const safeValidationUrl = showValidation ? safeHttpsUrl(connection.validationUrl) : null;
+              const href = safeValidationUrl || (showValidation ? safeHttpsUrl(connection.appealUrl) : null);
               if (!href) return null;
-              const label = connection.validationUrl ? (connection.validationLinkText || "Verify account") : (connection.appealLinkText || "Submit appeal");
+              const label = safeValidationUrl ? (connection.validationLinkText || "Verify account") : (connection.appealLinkText || "Submit appeal");
               return (
                 <a
                   href={href}

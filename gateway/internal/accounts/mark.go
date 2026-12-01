@@ -122,6 +122,14 @@ func (a *Accounts) MarkUnavailable(ctx context.Context, connectionID, provider s
 			jsjson.Member{Key: "errorCode", Value: float64(status)},
 			jsjson.Member{Key: "lastErrorAt", Value: isoMs(now)},
 		)
+		if c != nil && (c.truthy("validationUrl") || c.truthy("appealUrl")) {
+			set = append(set,
+				jsjson.Member{Key: "validationUrl", Value: nil},
+				jsjson.Member{Key: "validationLinkText", Value: nil},
+				jsjson.Member{Key: "appealUrl", Value: nil},
+				jsjson.Member{Key: "appealLinkText", Value: nil},
+			)
+		}
 	}
 	level := backoff
 	if hasNew {

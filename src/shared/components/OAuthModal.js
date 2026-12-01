@@ -128,8 +128,9 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
 
       const data = await res.json();
       if (!res.ok) {
-        const actionUrl = safeHttpsUrl(data.validationUrl) || safeHttpsUrl(data.appealUrl);
-        const actionLabel = data.validationUrl
+        const safeValidationUrl = safeHttpsUrl(data.validationUrl);
+        const actionUrl = safeValidationUrl || safeHttpsUrl(data.appealUrl);
+        const actionLabel = safeValidationUrl
           ? (data.validationLinkText || "Verify your account")
           : (data.appealLinkText || "Submit appeal");
         setErrorAction(actionUrl ? { url: actionUrl, label: actionLabel } : null);

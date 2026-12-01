@@ -96,6 +96,10 @@ export async function POST(request) {
           diagnosis: data.diagnosis || null,
           statusCode: data.statusCode || null,
           testedAt: data.testedAt || new Date().toISOString(),
+          ...(data.validationUrl ? { validationUrl: data.validationUrl } : {}),
+          ...(data.validationLinkText ? { validationLinkText: data.validationLinkText } : {}),
+          ...(data.appealUrl ? { appealUrl: data.appealUrl } : {}),
+          ...(data.appealLinkText ? { appealLinkText: data.appealLinkText } : {}),
         });
       } catch (error) {
         results.push({

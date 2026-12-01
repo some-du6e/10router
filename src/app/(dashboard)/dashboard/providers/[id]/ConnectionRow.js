@@ -96,8 +96,9 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
     Number(connection.errorCode) === 401
     || /(?:token.*(?:invalid|revoked|expired)|(?:invalid|revoked|expired).*token)/i.test(connection.lastError || "")
   );
-  const validationHref = safeHttpsUrl(connection.validationUrl) || safeHttpsUrl(connection.appealUrl);
-  const validationLabel = connection.validationUrl
+  const safeValidationUrl = safeHttpsUrl(connection.validationUrl);
+  const validationHref = safeValidationUrl || safeHttpsUrl(connection.appealUrl);
+  const validationLabel = safeValidationUrl
     ? (connection.validationLinkText || "Verify account")
     : (connection.appealLinkText || "Submit appeal");
   const secondaryDisplayName = connection.name?.trim() && connection.email?.trim() && connection.name.trim() !== connection.email.trim()
@@ -225,7 +226,7 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
                 {connection.lastError}
               </span>
             )}
-            {validationHref && connection.isActive !== false && (
+            {validationHref && (connection.isActive !== false || Boolean(connection.autoDisabledAt)) && (
               <a
                 href={validationHref}
                 target="_blank"

@@ -37,10 +37,48 @@ export function safeHttpsUrl(value: unknown): string | null {
   }
 }
 
+function isGoogleAccountsUrl(href: string): boolean {
+  try {
+    return new URL(href).hostname === "accounts.google.com";
+  } catch {
+    return false;
+  }
+}
+
+function unwrapObject(value: unknown): JsonObject | null {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const obj = asObject(item);
+      if (obj) return obj;
+    }
+    return null;
+  }
+  return asObject(value);
+}
+
 function parseJsonPayload(input: unknown): JsonObject | null {
   if (typeof input === "string") {
     const trimmed = input.trim();
     if (!trimmed) return null;
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        const parsed = unwrapObject(JSON.parse(trimmed));
+        if (parsed) return parsed;
+      } catch {
+        // Fall through to prefixed payloads like `[403]: {...}` or `[403]: [{...}]`.
+      }
+    }
+    if (trimmed.endsWith("]")) {
+      for (let i = trimmed.indexOf("["); i !== -1; i = trimmed.indexOf("[", i + 1)) {
+        if (i === 0) continue;
+        try {
+          const parsed = unwrapObject(JSON.parse(trimmed.slice(i)));
+          if (parsed) return parsed;
+        } catch {
+          // Keep scanning for the JSON array start.
+        }
+      }
+    }
     const jsonStart = trimmed.indexOf("{");
     if (jsonStart === -1) return null;
     try {
@@ -49,7 +87,7 @@ function parseJsonPayload(input: unknown): JsonObject | null {
       return null;
     }
   }
-  return asObject(input);
+  return unwrapObject(input);
 }
 
 /**
@@ -104,7 +142,7 @@ export function extractGoogleValidation(input: unknown): GoogleValidationInfo | 
         } else if (/appeal/i.test(desc)) {
           appealUrl = appealUrl || href;
           appealLinkText = appealLinkText || desc || null;
-        } else if (!validationUrl && (/verif/i.test(desc) || href.includes("accounts.google.com"))) {
+        } else if (!validationUrl && (/verif/i.test(desc) || isGoogleAccountsUrl(href))) {
           validationUrl = href;
           validationLinkText = validationLinkText || desc || null;
         }
