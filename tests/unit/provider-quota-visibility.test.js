@@ -23,7 +23,7 @@ describe("provider quota visibility", () => {
     },
   };
 
-  it("keeps Antigravity pool modelKey so hidden settings use stable quota ids", () => {
+  it("keeps Antigravity modelKey so hidden settings use stable quota ids", () => {
     const quotas = parseQuotaData("antigravity", data);
     expect(quotas.map((q) => q.modelKey)).toEqual([
       "gemini",

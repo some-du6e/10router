@@ -112,11 +112,13 @@ const createOpenAIModelsConfig = (url) => ({
 });
 
 const getStaticProviderModels = (providerId) =>
-  getModelsByProviderId(providerId).map((model) => ({
-    ...model,
-    id: model.id,
-    name: model.name || model.id,
-  }));
+  getModelsByProviderId(providerId)
+    .filter((model) => !model?.hidden)
+    .map((model) => ({
+      ...model,
+      id: model.id,
+      name: model.name || model.id,
+    }));
 
 // Generic custom resolver for OAuth providers that need refresh-on-401 + token persist.
 // Receives a `fetchFn(token)` and returns parsed models or throws.

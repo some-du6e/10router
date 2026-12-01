@@ -15,6 +15,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("Gemini 3.7 Antigravity tiers", () => {
+  it.each(["high", "medium", "low"])(
+    "maps the %s tier to the shared upstream model with matching thinking level",
+    (tier) => {
+      const publicModel = `gemini-3.7-flash-${tier}`;
+      const upstreamModel = getModelUpstreamId("ag", publicModel);
+      const body = {
+        model: stripThinkingSuffix(upstreamModel),
+        request: {
+          contents: [{ role: "user", parts: [{ text: "hello" }] }],
+          generationConfig: {},
+        },
+      };
+
+      applyThinking("antigravity", upstreamModel, body, "antigravity");
+      const finalBody = new AntigravityExecutor().transformRequest(
+        publicModel,
+        body,
+        true,
+        { projectId: "project", connectionId: "connection" }
+      );
+
+      expect(upstreamModel).toBe(`gemini-3.7-flash-tiered(${tier})`);
+      expect(finalBody.model).toBe("gemini-3.7-flash-tiered");
+      expect(finalBody.request.generationConfig.thinkingConfig).toEqual({
+        thinkingLevel: tier,
+        includeThoughts: true,
+      });
+    }
+  );
+});
+
 describe("Gemini 3.7 catalog", () => {
 
   it("exposes the direct Gemini 3.7 API models and pricing", () => {
@@ -23,7 +55,7 @@ describe("Gemini 3.7 catalog", () => {
     expect(MODEL_PRICING["gemini-3.7-flash"]).toMatchObject({ input: 1.5, output: 7.5 });
   });
 
-  it("keeps the standalone CLI Antigravity catalog synchronized with current models", () => {
+  it("keeps the standalone CLI Antigravity catalog synchronized", () => {
     const source = readFileSync(join(here, "../../cli/src/cli/menus/providers.js"), "utf8");
     const agCatalog = source.match(/\n  ag: \[([\s\S]*?)\n  \],/)?.[1] || "";
 

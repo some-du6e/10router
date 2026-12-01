@@ -5,10 +5,12 @@ import geminiRegistry from "../../open-sse/providers/registry/gemini.js";
 import { MODEL_PRICING } from "../../open-sse/providers/pricing.js";
 
 describe("Gemini 3.7 Flash Support & Config (#3286, #3281)", () => {
-  it("retires legacy gemini-3.7-flash tiers from antigravity in favor of current catalog", () => {
+  it("registers gemini-3.7-flash tiered models in antigravity provider registry", () => {
     const agIds = antigravityRegistry.models.map(m => m.id);
-    expect(agIds).not.toContain("gemini-3.7-flash-high");
-    expect(agIds).toContain("gemini-3.8-flash-high");
+    expect(agIds).toContain("gemini-3.7-flash-high");
+    expect(agIds).toContain("gemini-3.7-flash-medium");
+    expect(agIds).toContain("gemini-3.7-flash-low");
+    expect(agIds).not.toContain("gemini-3.7-flash");
   });
 
   it("registers gemini-3.7-flash in gemini provider registry", () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { parseQuotaData } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils.js";
+import { getModelsByProviderId } from "@/shared/constants/models.js";
 import antigravityRegistry from "../../open-sse/providers/registry/antigravity.js";
 import { getCapabilitiesForModel } from "../../open-sse/providers/capabilities.js";
 import { getPricingForModel } from "../../open-sse/providers/pricing.js";
@@ -240,6 +241,12 @@ describe("Antigravity quota summary and dashboard grouping", () => {
     expect(ids).toContain("gemini-3.1-flash-lite");
     expect(ids).not.toContain("claude-opus-4-6-thinking");
     expect(ids).not.toContain("claude-sonnet-4-6");
+
+    const visibleIds = getModelsByProviderId("antigravity").map((m) => m.id);
+    expect(visibleIds).toContain("claude-opus-5-5-high");
+    expect(visibleIds).toContain("gemini-3.8-flash-high");
+    expect(visibleIds).not.toContain("gemini-3.7-flash-high");
+    expect(visibleIds).not.toContain("gemini-3.6-flash-high");
 
     expect(getCapabilitiesForModel("antigravity", "claude-opus-5-5-high")).toMatchObject({
       reasoning: true,

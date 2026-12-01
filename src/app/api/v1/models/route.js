@@ -303,7 +303,7 @@ function outputAliasFor(providerId, conn) {
  */
 async function resolveProviderModelIds(providerId, conn, { skipDynamicFetch, skipLiveCatalogs, onLiveTimeout }) {
   const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
-  const result = staticModelIds(conn, PROVIDER_MODELS[staticAlias] || []);
+  const result = staticModelIds(conn, (PROVIDER_MODELS[staticAlias] || []).filter((m) => !m?.hidden));
   const isCompatibleProvider = isOpenAICompatibleProvider(providerId) || isAnthropicCompatibleProvider(providerId);
 
   if (isCompatibleProvider && result.rawModelIds.length === 0 && !skipDynamicFetch) {
@@ -414,6 +414,7 @@ export async function buildModelsList(kindFilter, options = {}) {
       const providerId = aliasToProviderId[alias] || alias;
       if (!providerMatchesKinds(providerId, kindFilter)) continue;
       for (const model of providerModels) {
+        if (model?.hidden) continue;
         if (!kindFilter.includes(modelKind(model))) continue;
         if (isDisabled(alias, model.id)) continue;
         models.push({
@@ -451,7 +452,7 @@ export async function buildModelsList(kindFilter, options = {}) {
     for (const [index, [providerId, conn]] of providers.entries()) {
       const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
       const outputAlias = outputAliasFor(providerId, conn);
-      const providerModels = PROVIDER_MODELS[staticAlias] || [];
+      const providerModels = (PROVIDER_MODELS[staticAlias] || []).filter((m) => !m?.hidden);
 
       // Build kind lookup for static models so we can filter even when only IDs are exposed
       const staticModelKindById = new Map(
