@@ -2,7 +2,7 @@
  * Unit tests for image generation handler
  *
  * Covers:
- *  - OpenAI-compatible format (openai, minimax, openrouter)
+ *  - OpenAI-compatible format (openai, minimax)
  *  - Gemini format (generateContent API)
  *  - Provider-specific formats (sdwebui)
  *  - Response normalization to OpenAI format
@@ -180,68 +180,6 @@ describe("handleImageGenerationCore", () => {
 
     const responseBody = await result.response.json();
     expect(responseBody.data).toHaveLength(2);
-  });
-
-  it("handles OpenRouter with HTTP-Referer header", async () => {
-    global.fetch.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          created: 1234567890,
-          data: [{ url: "https://example.com/or.png" }],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    );
-
-    const result = await handleImageGenerationCore({
-      body: { prompt: "A city" },
-      modelInfo: { provider: "openrouter", model: "openai/dall-e-3" },
-      credentials: { apiKey: "test-key" },
-      log: null,
-    });
-
-    expect(result.success).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith(
-      "https://openrouter.ai/api/v1/images/generations",
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          "HTTP-Referer": "https://endpoint-proxy.local",
-          "X-Title": "Endpoint Proxy",
-        }),
-      })
-    );
-  });
-
-  it("handles Vercel AI Gateway image generation as OpenAI-compatible", async () => {
-    global.fetch.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          created: 1234567890,
-          data: [{ url: "https://example.com/vercel-image.png" }],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    );
-
-    const result = await handleImageGenerationCore({
-      body: { prompt: "A watercolor castle", n: 1, size: "1024x1024" },
-      modelInfo: { provider: "vercel-ai-gateway", model: "openai/gpt-image-1" },
-      credentials: { apiKey: "vag-test-key" },
-      log: null,
-    });
-
-    expect(result.success).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith(
-      "https://ai-gateway.vercel.sh/v1/images/generations",
-      expect.objectContaining({
-        method: "POST",
-        headers: expect.objectContaining({
-          "Content-Type": "application/json",
-          Authorization: "Bearer vag-test-key",
-        }),
-        body: expect.stringContaining('"model":"openai/gpt-image-1"'),
-      })
-    );
   });
 
   it("handles HuggingFace binary response", async () => {

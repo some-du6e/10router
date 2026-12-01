@@ -35,16 +35,6 @@ const PROVIDER_MODELS = {
     { id: "qwen3-coder-flash" },
     { id: "vision-model" },
   ],
-  if: [
-    { id: "qwen3-coder-plus" },
-    { id: "kimi-k2" },
-    { id: "kimi-k2-thinking" },
-    { id: "deepseek-r1" },
-    { id: "deepseek-v3.2-chat" },
-    { id: "deepseek-v3.2-reasoner" },
-    { id: "minimax-m2" },
-    { id: "glm-4.7" },
-  ],
   ag: [
     { id: "claude-opus-5-5-high" },
     { id: "claude-opus-5-5-medium" },
@@ -102,9 +92,6 @@ const PROVIDER_MODELS = {
     { id: "gemini-2.5-flash" },
     { id: "gemini-2.5-flash-lite" },
   ],
-  openrouter: [
-    { id: "auto" },
-  ],
   glm: [
     { id: "glm-4.7" },
     { id: "glm-4.6v" },
@@ -123,13 +110,11 @@ const OAUTH_PROVIDERS = {
   codex: { id: "codex", alias: "cx", name: "OpenAI Codex" },
   github: { id: "github", alias: "gh", name: "GitHub Copilot" },
   antigravity: { id: "antigravity", alias: "ag", name: "Antigravity" },
-  iflow: { id: "iflow", alias: "if", name: "iFlow AI" },
   qwen: { id: "qwen", alias: "qw", name: "Qwen Code" },
   kiro: { id: "kiro", alias: "kr", name: "Kiro AI" },
 };
 
 const APIKEY_PROVIDERS = {
-  openrouter: { id: "openrouter", name: "OpenRouter" },
   glm: { id: "glm", name: "GLM Coding" },
   minimax: { id: "minimax", name: "Minimax Coding" },
   kimi: { id: "kimi", name: "Kimi" },

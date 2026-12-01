@@ -146,11 +146,11 @@ describe("handleChatCore clientSignal", () => {
     expect(remove).toHaveBeenCalledWith("abort", add.mock.calls[0][1]);
   });
 
-  // groq is not forceStream, so its replies go through the plain non-stream
+  // glm-cn is not forceStream, so its replies go through the plain non-stream
   // handler; openai and codex are, so theirs go through the forced SSE→JSON one.
   it.each([
-    ["an SSE body (plain non-stream handler)", "groq", "text/event-stream", 'data: {"choices":[{"delta":{"content":"h'],
-    ["a JSON body (plain non-stream handler)", "groq", "application/json", '{"choices":[{"message":{"content":"h'],
+    ["an SSE body (plain non-stream handler)", "glm-cn", "text/event-stream", 'data: {"choices":[{"delta":{"content":"h'],
+    ["a JSON body (plain non-stream handler)", "glm-cn", "application/json", '{"choices":[{"message":{"content":"h'],
     ["a forced SSE body (Chat Completions SSE to JSON)", "openai", "text/event-stream", 'data: {"choices":[{"delta":{"content":"h'],
     ["a forced Responses SSE body (Responses SSE to JSON)", "codex", "text/event-stream", 'event: response.created\ndata: {"type":"response.created","response":{"id":"r"}}\n\n'],
   ])("a hang-up while a non-stream request reads %s is a quiet 499", async (_name, provider, type, first) => {
@@ -167,9 +167,9 @@ describe("handleChatCore clientSignal", () => {
         setTimeout(() => c.error(Object.assign(new Error("socket hang up"), { code: "ECONNRESET" })), 20);
       },
     }), { headers: { "content-type": "text/event-stream" } }));
-    const result = await run(new AbortController().signal, { stream: false, provider: "groq" });
+    const result = await run(new AbortController().signal, { stream: false, provider: "glm-cn" });
     expect(result).toMatchObject({ success: false, status: 502 });
-    expect(result.error).toContain("Upstream SSE body from groq failed: socket hang up");
+    expect(result.error).toContain("Upstream SSE body from glm-cn failed: socket hang up");
     expect(appendLogMock.mock.calls.map((c) => c[0].status)).toContain("FAILED 502");
   });
 

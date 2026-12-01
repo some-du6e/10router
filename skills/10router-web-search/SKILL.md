@@ -1,6 +1,6 @@
 ---
 name: 10router-web-search
-description: Web search via 10router /v1/search using Tavily / Exa / Brave / Serper / SearXNG / Google PSE / Linkup / SearchAPI / You.com / Perplexity. Use when the user wants to search the web, look up information, find articles, or query a search engine.
+description: Web search via 10router /v1/search using Tavily / Exa / Brave / Serper / SearXNG / Google PSE / Linkup / SearchAPI / You.com. Use when the user wants to search the web, look up information, find articles, or query a search engine.
 ---
 
 # 10router — Web Search
@@ -81,7 +81,6 @@ All accept `query` + `max_results`. Optional fields vary:
 | `exa` | domain_filter (incl/excl), news category | — |
 | `brave-search` | country, language | — |
 | `serper` | country, language, news endpoint | — |
-| `perplexity` | country, language, domain_filter | — |
 | `linkup` | domain_filter, time_range | `depth: fast/standard/deep` (option) |
 | `google-pse` | country, language, time_range, offset | **`cx` required** (providerOptions) |
 | `searchapi` | country, language, pagination | — |

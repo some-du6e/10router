@@ -9,11 +9,8 @@ import {
   refreshGoogleToken,
   refreshCodexToken,
   refreshKiroToken,
-  refreshIflowToken,
   refreshGitHubToken,
   refreshCopilotToken,
-  refreshCodebuddyToken,
-  refreshCodebuddyIntlToken,
   refreshTraeToken,
   refreshZedToken,
   refreshWindsurfToken,
@@ -29,11 +26,8 @@ export {
   refreshGoogleToken,
   refreshCodexToken,
   refreshKiroToken,
-  refreshIflowToken,
   refreshGitHubToken,
   refreshCopilotToken,
-  refreshCodebuddyToken,
-  refreshCodebuddyIntlToken,
   refreshTraeToken,
   refreshZedToken,
   refreshWindsurfToken,
@@ -136,15 +130,12 @@ const REFRESH_HANDLERS = {
   antigravity: (c, log) => refreshGoogleToken(c.refreshToken, PROVIDERS.antigravity.clientId, PROVIDERS.antigravity.clientSecret, log),
   claude: (c, log) => refreshClaudeOAuthToken(c.refreshToken, log),
   codex: (c, log) => refreshCodexToken(c.refreshToken, log),
-  iflow: (c, log) => refreshIflowToken(c.refreshToken, log),
   github: (c, log) => refreshGitHubToken(c.refreshToken, log),
   kiro: (c, log) => refreshKiroToken(c.refreshToken, c.providerSpecificData, log),
   xai: (c, log) => refreshXaiToken(c.refreshToken, log),
   // Grok CLI shares xAI OAuth client + token endpoint (device-code tokens refresh the same way)
   "grok-cli": (c, log) => refreshXaiToken(c.refreshToken, log),
   gcli: (c, log) => refreshXaiToken(c.refreshToken, log),
-  "codebuddy-cn": (c, log) => refreshCodebuddyToken(c.refreshToken, log),
-  "codebuddy-intl": (c, log) => refreshCodebuddyIntlToken(c.refreshToken, log),
   trae: (c, log) => refreshTraeToken(c.refreshToken, c, log),
   cline: (c, log) => refreshClineToken(c.refreshToken, log),
   zed: () => refreshZedToken(),
@@ -204,9 +195,7 @@ export function formatProviderCredentials(provider, credentials, log) {
       };
 
     case "codex":
-    case "iflow":
     case "openai":
-    case "openrouter":
     case "xai":
     case "grok-cli":
       return {

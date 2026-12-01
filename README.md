@@ -111,14 +111,15 @@ For client setup, see [CLIENT-CONFIGURATION.md](CLIENT-CONFIGURATION.md).
 
 **OAuth:** Claude Code, Antigravity, Codex, GitHub Copilot, Cursor, Kimchi, Kiro, Vertex AI.
 
-**API key (40+):** OpenRouter, GLM, Kimi, MiniMax, OpenAI, Anthropic, Gemini, DeepSeek,
-Groq, xAI, Mistral, Perplexity, Together, Fireworks, Cerebras, Cohere, NVIDIA, SiliconFlow,
-Nebius, Chutes, Hyperbolic, plus custom OpenAI/Anthropic-compatible endpoints.
+**API key:** GLM, Kimi, MiniMax, OpenAI, Anthropic, Gemini, xAI, Volcengine Ark, BytePlus,
+OpenCode Go, plus custom OpenAI/Anthropic-compatible endpoints. Any other plain
+OpenAI-compatible API (OpenRouter, DeepSeek, Groq, Mistral, Together and the like) goes in
+as a custom OpenAI-compatible endpoint.
 
 **No auth:** OpenCode Free (passthrough proxy, models auto-fetched from `opencode.ai/zen/v1/models`).
 
-Discontinued upstream and no longer usable: iFlow free tier (2026), Qwen Code OAuth free
-tier (2026-04-15), Gemini CLI (shut down 2026-06-18).
+Discontinued upstream and no longer usable: Qwen Code OAuth free tier (2026-04-15),
+Gemini CLI (shut down 2026-06-18).
 
 ### Self-hosted providers
 

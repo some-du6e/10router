@@ -48,25 +48,26 @@ beforeEach(() => {
 
 describe("reserved prefixes", () => {
   it("covers built-in provider ids and aliases", () => {
-    for (const p of ["kimi", "groq", "openai", "kmc", "xmtp"]) expect(isReservedPrefix(p)).toBe(true);
+    for (const p of ["kimi", "openai", "kmc"]) expect(isReservedPrefix(p)).toBe(true);
     expect(isReservedPrefix("Kimi")).toBe(true);
     expect(isReservedPrefix("my-ep")).toBe(false);
+    // Removed providers free their names for a custom endpoint.
+    for (const p of ["groq", "openrouter", "deepseek", "xmtp"]) expect(isReservedPrefix(p)).toBe(false);
   });
 
   it("matches routing's reserved set: uiAlias-only names stay usable", async () => {
     const { default: REGISTRY } = await import("../../open-sse/providers/registry/index.js");
-    const routed = new Set(["xmtp", "xiaomi-tokenplan"]);
+    const routed = new Set();
     for (const e of REGISTRY) {
       routed.add(e.id);
       if (e.alias) routed.add(e.alias);
       for (const a of e.aliases || []) routed.add(a);
     }
     expect(RESERVED_PREFIXES).toEqual([...routed].map((n) => n.toLowerCase()).sort());
-    // perplexity-agent's uiAlias "pa" and voyage-ai's "voyage" aren't routed.
-    expect(isReservedPrefix("pa")).toBe(false);
+    // voyage-ai's uiAlias "voyage" isn't routed.
     expect(isReservedPrefix("voyage")).toBe(false);
     // Routed aliases stay reserved.
-    for (const p of ["ag", "bb", "cf"]) expect(isReservedPrefix(p)).toBe(true);
+    for (const p of ["ag", "cf"]) expect(isReservedPrefix(p)).toBe(true);
   });
 
   it("checks prefix format", () => {
@@ -78,8 +79,8 @@ describe("reserved prefixes", () => {
   });
 
   it("makePrefix avoids them when passed as taken", () => {
-    expect(makePrefix("Groq", RESERVED_PREFIXES)).not.toBe("groq");
-    expect(isReservedPrefix(makePrefix("Groq", RESERVED_PREFIXES))).toBe(false);
+    expect(makePrefix("Kimi", RESERVED_PREFIXES)).not.toBe("kimi");
+    expect(isReservedPrefix(makePrefix("Kimi", RESERVED_PREFIXES))).toBe(false);
   });
 
   it("flags a clash with another node but not with itself", () => {

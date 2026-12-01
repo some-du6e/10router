@@ -569,13 +569,6 @@ func applyThinkingFormat(fmt string, body *Value, cfg *thinkingCfg, caps Caps, s
 			}
 			body.Set("reasoning_effort", String(l))
 		}
-	case "tokenrouter":
-		if none || eff.mode == "auto" {
-			return
-		}
-		if l := toLevel(eff); l != "" {
-			body.Set("reasoning_effort", String(l))
-		}
 	}
 }
 

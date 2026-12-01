@@ -94,14 +94,10 @@ const providerConnections = [
     name: "Kiro AI",
     email: "alex@northstar.dev",
   }),
-  apiKey("demo-openrouter", "openrouter", "OpenRouter production", { hoursAgo: 1 }),
   apiKey("demo-openai", "openai", "OpenAI API", {
     providerSpecificData: { projectId: "proj_demo" },
   }),
   apiKey("demo-anthropic", "anthropic", "Anthropic API"),
-  apiKey("demo-groq", "groq", "Groq burst pool"),
-  apiKey("demo-mistral", "mistral", "Mistral fallback"),
-  apiKey("demo-deepseek", "deepseek", "DeepSeek batch"),
   apiKey("demo-xai", "xai", "xAI API", { hoursAgo: 3 }),
   apiKey("demo-luma", "openai-compatible-luma", "Luma Gateway", {
     providerSpecificData: {

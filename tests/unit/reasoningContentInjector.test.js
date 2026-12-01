@@ -45,15 +45,6 @@ describe("injectReasoningContent — DeepSeek thinking round-trip", () => {
     expect(out.messages[0].reasoning_content).toBe(original);
   });
 
-  it("applies provider-level rule for provider 'deepseek' (scope all)", () => {
-    const out = injectReasoningContent({
-      provider: "deepseek",
-      model: "deepseek-chat",
-      body: bodyWith([{ role: "assistant", content: "answer" }]),
-    });
-    expect(out.messages[0].reasoning_content).toBeDefined();
-  });
-
   it("matches deepseek model id case-insensitively for custom providers (#1543)", () => {
     const out = injectReasoningContent({
       provider: "openai-compatible-custom",
@@ -70,17 +61,6 @@ describe("injectReasoningContent — DeepSeek thinking round-trip", () => {
       body: bodyWith([{ role: "assistant", content: "answer" }]),
     });
     expect(out.messages[0].reasoning_content).toBeUndefined();
-  });
-
-  it("maps deepseek-v4-pro-none alias to disabled thinking and strips reasoning_effort", () => {
-    const out = injectReasoningContent({
-      provider: "deepseek",
-      model: "deepseek-v4-pro-none",
-      body: bodyWith([{ role: "user", content: "hi" }]),
-    });
-    expect(out.model).toBe("deepseek-v4-pro");
-    expect(out.extra_body.thinking.type).toBe("disabled");
-    expect(out.reasoning_effort).toBeUndefined();
   });
 });
 

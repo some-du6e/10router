@@ -39,7 +39,6 @@ const { handleSttCore } = await import("../../open-sse/handlers/sttCore.js");
 const { default: elevenLabs } = await import("../../open-sse/handlers/ttsProviders/elevenlabs.js");
 const { KiroExecutor } = await import("../../open-sse/executors/kiro.js");
 const { GithubExecutor } = await import("../../open-sse/executors/github.js");
-const { MimoFreeExecutor, __test__: mimo } = await import("../../open-sse/executors/mimo-free.js");
 const { CodexExecutor } = await import("../../open-sse/executors/codex.js");
 const { default: ZedExecutor } = await import("../../open-sse/executors/zed.js");
 const { QoderExecutor, __test__: qoder } = await import("../../open-sse/executors/qoder.js");
@@ -221,7 +220,7 @@ describe("executors report the upstream attempt in flight", () => {
 
   it("BaseExecutor reports nothing in flight while it backs off before a retry", async () => {
     const r = recorder();
-    const executor = new DefaultExecutor("openrouter");
+    const executor = new DefaultExecutor("glm-cn");
     executor.config = { ...executor.config, retry: { ...executor.config?.retry, 503: { attempts: 1, delayMs: 10 } } };
     fetchMock
       .mockResolvedValueOnce(new Response("overloaded", { status: 503 }))
@@ -336,31 +335,6 @@ describe("executors report the upstream attempt in flight", () => {
     });
     expect(result.response.ok).toBe(true);
     expect(r.seen).toEqual([["chat", "sent"], ["responses", "sent"]]);
-    expect(r.current).toBeGreaterThan(0);
-  });
-
-  it("MiMo reports nothing in flight while it bootstraps its token, and the chat call once sent", async () => {
-    mimo.resetJwtCache();
-    const r = recorder();
-    let chats = 0;
-    fetchMock.mockImplementation(async (url) => {
-      if (url === mimo.BOOTSTRAP_URL) {
-        r.at("bootstrap");
-        return new Response(JSON.stringify({ jwt: "header.payload.signature" }), { status: 200 });
-      }
-      r.at("chat");
-      // The first JWT is refused, so it bootstraps again and retries.
-      return ++chats === 1 ? new Response("expired", { status: 401 }) : sse();
-    });
-    const result = await new MimoFreeExecutor().execute({
-      model: "mimo-test",
-      body: { messages: [{ role: "user", content: "hi" }] },
-      stream: true,
-      credentials: {},
-      onUpstreamAttempt: r.hook,
-    });
-    expect(result.response.ok).toBe(true);
-    expect(r.seen).toEqual([["bootstrap", 0], ["chat", "sent"], ["bootstrap", 0], ["chat", "sent"]]);
     expect(r.current).toBeGreaterThan(0);
   });
 
@@ -497,14 +471,14 @@ describe("Kiro session replay", () => {
 describe("the client scope chatCore hands the executor", () => {
   async function scopeFor(apiKey) {
     let seen;
-    vi.spyOn(getExecutor("openrouter"), "execute").mockImplementationOnce(async ({ credentials }) => {
+    vi.spyOn(getExecutor("glm-cn"), "execute").mockImplementationOnce(async ({ credentials }) => {
       seen = credentials.clientScope;
       return { response: new Response(JSON.stringify({ id: "c1", object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } }), url: "https://upstream.example", headers: {}, transformedBody: null };
     });
-    const body = { model: "openrouter/model-a", stream: false, messages: [{ role: "user", content: "hi" }] };
+    const body = { model: "glm-cn/model-a", stream: false, messages: [{ role: "user", content: "hi" }] };
     const result = await handleChatCore({
       body: structuredClone(body),
-      modelInfo: { provider: "openrouter", model: "model-a" },
+      modelInfo: { provider: "glm-cn", model: "model-a" },
       credentials: { apiKey: "upstream-key" },
       log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       connectionId: "conn-a",

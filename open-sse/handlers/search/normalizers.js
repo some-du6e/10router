@@ -58,16 +58,6 @@ function normalizeBrave(data, _query, searchType) {
   return { results, totalResults: container?.totalCount ?? null };
 }
 
-function normalizePerplexity(data, _query, _searchType) {
-  const now = new Date().toISOString();
-  const items = data.results;
-  if (!Array.isArray(items)) return { results: [], totalResults: null };
-  const results = items.map((item, idx) =>
-    makeResult("perplexity", { title: item.title, url: item.url, snippet: item.snippet, published_at: item.date || item.last_updated }, idx, now)
-  );
-  return { results, totalResults: results.length };
-}
-
 // Exa can split a result's highlight budget over several excerpts.
 function exaHighlights(item) {
   if (!Array.isArray(item?.highlights)) return "";
@@ -291,7 +281,6 @@ function normalizeGlmSearch(data, _query, _searchType) {
 const NORMALIZERS = {
   "serper": normalizeSerper,
   "brave-search": normalizeBrave,
-  "perplexity": normalizePerplexity,
   "exa": normalizeExa,
   "tavily": normalizeTavily,
   "google-pse": normalizeGooglePse,

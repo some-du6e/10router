@@ -523,7 +523,7 @@
   {
    "model": "xmtp/model",
    "info": {
-    "provider": "xiaomi-tokenplan",
+    "provider": "openai-compatible-chat-0009",
     "model": "model"
    },
    "comboModels": null,
@@ -631,7 +631,7 @@
   {
    "model": "deepseek-r1",
    "info": {
-    "provider": "openrouter",
+    "provider": "openai",
     "model": "deepseek-r1"
    },
    "comboModels": null,

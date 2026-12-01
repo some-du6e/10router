@@ -154,7 +154,7 @@ describe("quota dashboard", () => {
 
   it("never lets an unlimited row decide status", () => {
     const vercel = buildAccount(
-      { id: "v", provider: "vercel-ai-gateway" },
+      { id: "v", provider: "grok-cli" },
       {
         quotas: [
           { name: "Used (USD)", unlimited: true, remainingPercentage: 100 },

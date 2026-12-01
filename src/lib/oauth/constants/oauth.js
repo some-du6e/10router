@@ -35,9 +35,6 @@ export const CODEX_PROFILE_CLAIM = "https://api.openai.com/profile";
 // of attempting to silently rotate.
 export const QODER_CONFIG = { ...PROVIDER_OAUTH["qoder"] };
 
-// iFlow OAuth Configuration (Authorization Code)
-export const IFLOW_CONFIG = { ...PROVIDER_OAUTH["iflow"] };
-
 // Antigravity OAuth Configuration (Standard OAuth2 with Google)
 // clientId/clientSecret from ANTIGRAVITY_OAUTH_CLIENT (shared.js) — not stored in registry
 // loadCodeAssistClientMetadata is dynamic (runtime platform detection)
@@ -110,12 +107,6 @@ export const CLINEPASS_CONFIG = { ...PROVIDER_OAUTH["clinepass"] };
 
 // GitLab Duo OAuth Configuration (Authorization Code Flow with PKCE)
 export const GITLAB_CONFIG = { ...PROVIDER_OAUTH["gitlab"] };
-
-// CodeBuddy (Tencent) OAuth Configuration (Browser OAuth Polling Flow)
-export const CODEBUDDY_CONFIG = { ...PROVIDER_OAUTH["codebuddy-cn"] };
-
-// CodeBuddy International — same shape as CN, .ai domain (mirror of codebuddy-cn).
-export const CODEBUDDY_INTL_CONFIG = { ...PROVIDER_OAUTH["codebuddy-intl"] };
 
 // Kimchi OAuth Configuration (Browser token callback flow)
 export const KIMCHI_CONFIG = { ...PROVIDER_OAUTH["kimchi"] };
@@ -203,7 +194,6 @@ export const PROVIDERS = {
   CLAUDE: "claude",
   CODEX: "codex",
   QODER: "qoder",
-  IFLOW: "iflow",
   ANTIGRAVITY: "antigravity",
   OPENAI: "openai",
   GITHUB: "github",
@@ -215,8 +205,6 @@ export const PROVIDERS = {
   CLINE: "cline",
   CLINEPASS: "clinepass",
   GITLAB: "gitlab",
-  CODEBUDDY: "codebuddy-cn",
-  CODEBUDDY_INTL: "codebuddy-intl",
   KIMCHI: "kimchi",
   GROK_CLI: "grok-cli",
   TRAE: "trae",

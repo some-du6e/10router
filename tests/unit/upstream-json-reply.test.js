@@ -99,7 +99,7 @@ const opts = () => {
   const body = { model: "claude-haiku-4-5", messages: [{ role: "user", content: "hi" }] };
   return {
     body,
-    modelInfo: { provider: "deepseek", model: "deepseek-chat" },
+    modelInfo: { provider: "glm-cn", model: "glm-4.7" },
     credentials: { apiKey: "sk-test" },
     clientRawRequest: { endpoint: "/v1/chat/completions", body, headers: {} },
     connectionId: "c1",

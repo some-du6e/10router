@@ -161,7 +161,6 @@ export const MODEL_PREFIX_PROVIDERS = [
   [/^gemini-/, "gemini"],
   [/^gpt-/, "openai"],
   [/^o[134]/, "openai"],
-  [/^deepseek-/, "openrouter"],
 ];
 
 /**

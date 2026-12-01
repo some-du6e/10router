@@ -1,20 +1,4 @@
 {
-  "alicode-intl": {
-    "baseUrl": "https://coding-intl.dashscope.aliyuncs.com/v1/chat/completions",
-    "headers": {},
-    "quirks": {
-      "preserveCacheControl": true
-    },
-    "format": "openai"
-  },
-  "alicode": {
-    "baseUrl": "https://coding.dashscope.aliyuncs.com/v1/chat/completions",
-    "headers": {},
-    "quirks": {
-      "preserveCacheControl": true
-    },
-    "format": "openai"
-  },
   "anthropic": {
     "baseUrl": "https://api.anthropic.com/v1/messages",
     "format": "claude",
@@ -61,27 +45,9 @@
     "headers": {},
     "format": "openai"
   },
-  "blackbox": {
-    "baseUrl": "https://api.blackbox.ai/v1/chat/completions",
-    "thinkingFormat": "openai",
-    "format": "openai"
-  },
   "byteplus": {
     "baseUrl": "https://ark.ap-southeast.bytepluses.com/api/coding/v3/chat/completions",
     "headers": {},
-    "format": "openai"
-  },
-  "cerebras": {
-    "baseUrl": "https://api.cerebras.ai/v1/chat/completions",
-    "validateUrl": "https://api.cerebras.ai/v1/models",
-    "quirks": {
-      "dropClientMetadata": true
-    },
-    "format": "openai"
-  },
-  "chutes": {
-    "baseUrl": "https://llm.chutes.ai/v1/chat/completions",
-    "validateUrl": "https://llm.chutes.ai/v1/models",
     "format": "openai"
   },
   "claude": {
@@ -165,29 +131,6 @@
     "thinkingFormat": "openai",
     "format": "openai"
   },
-  "codebuddy-cn": {
-    "baseUrl": "https://copilot.tencent.com/v2/chat/completions",
-    "forceStream": true,
-    "thinkingFormat": "openai",
-    "headers": {
-      "User-Agent": "CLI/2.108.1 CodeBuddy/2.108.1",
-      "X-Product": "SaaS",
-      "X-IDE-Type": "CLI",
-      "X-IDE-Name": "CLI",
-      "x-requested-with": "XMLHttpRequest",
-      "x-codebuddy-request": "1"
-    },
-    "auth": {
-      "combined": true,
-      "header": "Authorization",
-      "scheme": "bearer"
-    },
-    "usage": {
-      "url": "https://copilot.tencent.com/v2/billing/meter/get-user-resource"
-    },
-    "format": "openai",
-    "tokenUrl": "https://copilot.tencent.com/v2/plugin/auth/token"
-  },
   "codex": {
     "baseUrl": "https://chatgpt.com/backend-api/codex/responses",
     "format": "openai-responses",
@@ -204,20 +147,6 @@
     "clientId": "app_EMoamEEZ73f0CkXaXp7hrann",
     "tokenUrl": "https://auth.openai.com/oauth/token"
   },
-  "cohere": {
-    "baseUrl": "https://api.cohere.ai/v1/chat/completions",
-    "validateUrl": "https://api.cohere.ai/v1/models",
-    "format": "openai"
-  },
-  "commandcode": {
-    "baseUrl": "https://api.commandcode.ai/alpha/generate",
-    "format": "commandcode",
-    "forceStream": true,
-    "headers": {
-      "x-command-code-version": "0.25.7",
-      "x-cli-environment": "cli"
-    }
-  },
   "cursor": {
     "baseUrl": "https://api2.cursor.sh",
     "chatPath": "/aiserver.v1.ChatService/StreamUnifiedChatWithTools",
@@ -232,48 +161,6 @@
   },
   "deepgram": {
     "baseUrl": "https://api.deepgram.com/v1/listen",
-    "format": "openai"
-  },
-  "deepseek": {
-    "baseUrl": "https://api.deepseek.com/chat/completions",
-    "validateUrl": "https://api.deepseek.com/models",
-    "reasoningInject": {
-      "scope": "all"
-    },
-    "format": "openai",
-    "transports": [
-      {
-        "format": "openai",
-        "baseUrl": "https://api.deepseek.com/chat/completions",
-        "auth": {
-          "combined": true,
-          "header": "Authorization",
-          "scheme": "bearer"
-        }
-      },
-      {
-        "format": "claude",
-        "baseUrl": "https://api.deepseek.com/anthropic/v1/messages",
-        "headers": {
-          "Anthropic-Version": "2023-06-01",
-          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-        },
-        "auth": {
-          "combined": true,
-          "header": "x-api-key",
-          "scheme": "raw"
-        }
-      }
-    ]
-  },
-  "featherless": {
-    "baseUrl": "https://api.featherless.ai/v1/chat/completions",
-    "validateUrl": "https://api.featherless.ai/v1/models",
-    "format": "openai"
-  },
-  "fireworks": {
-    "baseUrl": "https://api.fireworks.ai/inference/v1/chat/completions",
-    "validateUrl": "https://api.fireworks.ai/inference/v1/models",
     "format": "openai"
   },
   "gemini": {
@@ -421,30 +308,6 @@
     "format": "grok-web",
     "authType": "cookie"
   },
-  "groq": {
-    "baseUrl": "https://api.groq.com/openai/v1/chat/completions",
-    "validateUrl": "https://api.groq.com/openai/v1/models",
-    "usage": {
-      "url": "https://api.groq.com/openai/v1/models"
-    },
-    "format": "openai"
-  },
-  "hyperbolic": {
-    "baseUrl": "https://api.hyperbolic.xyz/v1/chat/completions",
-    "validateUrl": "https://api.hyperbolic.xyz/v1/models",
-    "format": "openai"
-  },
-  "iflow": {
-    "baseUrl": "https://apis.iflow.cn/v1/chat/completions",
-    "thinkingFormat": "openai",
-    "headers": {
-      "User-Agent": "iFlow-Cli"
-    },
-    "format": "openai",
-    "clientId": "10009311001",
-    "clientSecret": "4Z3YjXycVsQvyGF1etiNlIBB4RsqSDtW",
-    "tokenUrl": "https://iflow.cn/oauth/token"
-  },
   "kilocode": {
     "baseUrl": "https://api.kilo.ai/api/openrouter/chat/completions",
     "headers": {},
@@ -545,11 +408,6 @@
       "qHost": "https://q.us-east-1.amazonaws.com",
       "limitsPath": "/getUsageLimits"
     }
-  },
-  "mimo-free": {
-    "baseUrl": "https://api.xiaomimimo.com/api/free-ai/openai/chat",
-    "noAuth": true,
-    "format": "openai"
   },
   "minimax-cn": {
     "baseUrl": "https://api.minimaxi.com/anthropic/v1/messages",
@@ -653,29 +511,6 @@
       }
     ]
   },
-  "mistral": {
-    "baseUrl": "https://api.mistral.ai/v1/chat/completions",
-    "validateUrl": "https://api.mistral.ai/v1/models",
-    "quirks": {
-      "dropClientMetadata": true
-    },
-    "format": "openai"
-  },
-  "mmf": {
-    "baseUrl": "https://api.xiaomimimo.com/api/free-ai/openai/chat",
-    "noAuth": true,
-    "format": "openai"
-  },
-  "nebius": {
-    "baseUrl": "https://api.studio.nebius.ai/v1/chat/completions",
-    "validateUrl": "https://api.studio.nebius.ai/v1/models",
-    "format": "openai"
-  },
-  "nvidia": {
-    "baseUrl": "https://integrate.api.nvidia.com/v1/chat/completions",
-    "validateUrl": "https://integrate.api.nvidia.com/v1/models",
-    "format": "openai"
-  },
   "ollama-local": {
     "baseUrl": "http://localhost:11434/api/chat",
     "format": "ollama"
@@ -747,29 +582,10 @@
     "noAuth": true,
     "format": "openai"
   },
-  "openrouter": {
-    "baseUrl": "https://openrouter.ai/api/v1/chat/completions",
-    "thinkingFormat": "openai",
-    "headers": {
-      "HTTP-Referer": "https://endpoint-proxy.local",
-      "X-Title": "Endpoint Proxy"
-    },
-    "format": "openai"
-  },
   "perplexity-web": {
     "baseUrl": "https://www.perplexity.ai/rest/sse/perplexity_ask",
     "format": "perplexity-web",
     "authType": "cookie"
-  },
-  "perplexity": {
-    "baseUrl": "https://api.perplexity.ai/chat/completions",
-    "validateUrl": "https://api.perplexity.ai/models",
-    "format": "openai"
-  },
-  "perplexity-agent": {
-    "baseUrl": "https://api.perplexity.ai/v1/responses",
-    "validateUrl": "https://api.perplexity.ai/v1/models",
-    "format": "openai-responses"
   },
   "qoder": {
     "baseUrl": "https://api3.qoder.sh/algo/api/v2/service/pro/sse/agent_chat_generation",
@@ -778,34 +594,6 @@
     "stallTimeoutMs": 120000,
     "usage": {
       "url": "https://openapi.qoder.sh/api/v2/quota/usage"
-    },
-    "format": "openai"
-  },
-  "siliconflow": {
-    "baseUrl": "https://api.siliconflow.com/v1/chat/completions",
-    "validateUrl": "https://api.siliconflow.com/v1/models",
-    "thinkingFormat": "openai",
-    "format": "openai"
-  },
-  "together": {
-    "baseUrl": "https://api.together.xyz/v1/chat/completions",
-    "validateUrl": "https://api.together.xyz/v1/models",
-    "format": "openai"
-  },
-  "venice": {
-    "baseUrl": "https://api.venice.ai/api/v1/chat/completions",
-    "validateUrl": "https://api.venice.ai/api/v1/models",
-    "thinkingFormat": "openai",
-    "format": "openai"
-  },
-  "vercel-ai-gateway": {
-    "baseUrl": "https://ai-gateway.vercel.sh/v1/chat/completions",
-    "thinkingFormat": "openai",
-    "retry": {
-      "429": 2
-    },
-    "usage": {
-      "url": "https://ai-gateway.vercel.sh/v1/credits"
     },
     "format": "openai"
   },
@@ -831,98 +619,6 @@
     "refreshUrl": "https://auth.x.ai/oauth2/token",
     "format": "openai"
   },
-  "xiaomi-mimo": {
-    "baseUrl": "https://api.xiaomimimo.com/v1/chat/completions",
-    "validateUrl": "https://api.xiaomimimo.com/v1/models",
-    "format": "openai",
-    "transports": [
-      {
-        "format": "openai",
-        "baseUrl": "https://api.xiaomimimo.com/v1/chat/completions",
-        "auth": {
-          "combined": true,
-          "header": "Authorization",
-          "scheme": "bearer"
-        }
-      },
-      {
-        "format": "claude",
-        "baseUrl": "https://api.xiaomimimo.com/anthropic/v1/messages",
-        "headers": {
-          "Anthropic-Version": "2023-06-01",
-          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-        },
-        "auth": {
-          "combined": true,
-          "header": "x-api-key",
-          "scheme": "raw"
-        }
-      }
-    ]
-  },
-  "xiaomi-tokenplan": {
-    "baseUrl": "https://token-plan-sgp.xiaomimimo.com/v1/chat/completions",
-    "regions": {
-      "sgp": "https://token-plan-sgp.xiaomimimo.com/v1",
-      "cn": "https://token-plan-cn.xiaomimimo.com/v1",
-      "ams": "https://token-plan-ams.xiaomimimo.com/v1"
-    },
-    "defaultRegion": "sgp",
-    "format": "openai",
-    "transports": [
-      {
-        "format": "openai",
-        "auth": {
-          "combined": true,
-          "header": "Authorization",
-          "scheme": "bearer"
-        }
-      },
-      {
-        "format": "claude",
-        "headers": {
-          "Anthropic-Version": "2023-06-01",
-          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-        },
-        "auth": {
-          "combined": true,
-          "header": "x-api-key",
-          "scheme": "raw"
-        }
-      }
-    ]
-  },
-  "alims-intl": {
-    "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
-    "headers": {},
-    "quirks": {
-      "preserveCacheControl": true
-    },
-    "format": "openai"
-  },
-  "codebuddy-intl": {
-    "baseUrl": "https://www.codebuddy.ai/v2/chat/completions",
-    "forceStream": true,
-    "thinkingFormat": "openai",
-    "headers": {
-      "User-Agent": "IDE/2.108.1 CodeBuddy/2.108.1",
-      "X-Product": "SaaS",
-      "X-IDE-Type": "IDE",
-      "X-IDE-Name": "IDE",
-      "x-requested-with": "XMLHttpRequest",
-      "x-codebuddy-request": "1"
-    },
-    "auth": {
-      "combined": true,
-      "header": "Authorization",
-      "scheme": "bearer"
-    },
-    "usage": {
-      "url": "https://www.codebuddy.ai/v2/billing/meter/get-user-resource"
-    },
-    "format": "openai",
-    "tokenUrl": "https://www.codebuddy.ai/v2/plugin/auth/token"
-  },
   "zed": {
     "baseUrl": "https://cloud.zed.dev/completions",
     "format": "openai",
@@ -939,49 +635,5 @@
       "url": "https://cloud.zed.dev/client/users/me"
     },
     "modelsUrl": "https://cloud.zed.dev/models"
-  },
-  "baidu": {
-    "baseUrl": "https://qianfan.baidubce.com/v2/chat/completions",
-    "validateUrl": "https://qianfan.baidubce.com/v2/models",
-    "format": "openai"
-  },
-  "kilo-gateway": {
-    "baseUrl": "https://api.kilo.ai/api/gateway/chat/completions",
-    "validateUrl": "https://api.kilo.ai/api/gateway/models",
-    "format": "openai"
-  },
-  "sambanova": {
-    "baseUrl": "https://api.sambanova.ai/v1/chat/completions",
-    "validateUrl": "https://api.sambanova.ai/v1/models",
-    "format": "openai"
-  },
-  "tencent": {
-    "baseUrl": "https://api.hunyuan.cloud.tencent.com/v1/chat/completions",
-    "validateUrl": "https://api.hunyuan.cloud.tencent.com/v1/models",
-    "format": "openai"
-  },
-  "morph": {
-    "baseUrl": "https://api.morphllm.com/v1/chat/completions",
-    "validateUrl": "https://api.morphllm.com/v1/models",
-    "format": "openai"
-  },
-  "poolside": {
-    "baseUrl": "https://inference.poolside.ai/v1/chat/completions",
-    "validateUrl": "https://inference.poolside.ai/v1/models",
-    "format": "openai"
-  },
-  "tokenrouter": {
-    "baseUrl": "https://api.tokenrouter.com/v1/chat/completions",
-    "validateUrl": "https://api.tokenrouter.com/v1/models",
-    "thinkingFormat": "tokenrouter",
-    "format": "openai"
-  },
-  "alitp-intl": {
-    "baseUrl": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
-    "headers": {},
-    "quirks": {
-      "preserveCacheControl": true
-    },
-    "format": "openai"
   }
 }

@@ -9,6 +9,7 @@ import { formatRetryAfter, checkFallbackError, getQuotaCooldown, isModelLockActi
 import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, HEADERS_TIMEOUT } from "open-sse/config/errorConfig.js";
 import { isBackoffText } from "open-sse/utils/errorClass.js";
 import { resolveProviderId, FREE_PROVIDERS } from "@/shared/constants/providers.js";
+import { isRemovedProvider } from "./removedProviders.js";
 import { planCanServeModel } from "@/shared/utils/planCapability.js";
 import { SPREAD_NOTE } from "@/shared/utils/connectionStatus.js";
 import { endSpreadProbe } from "./spreadLeases.js";
@@ -502,6 +503,12 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
   const avoidIds = new Set(Array.isArray(options?.avoidConnectionIds) ? options.avoidConnectionIds : []);
   // Resolve alias to provider ID (e.g., "kc" -> "kilocode") so aliases share a lock
   const providerId = resolveProviderId(provider);
+  // A connection saved for a provider that has since been removed is ignored:
+  // with no registry entry its request would go to the default (OpenAI) upstream.
+  if (isRemovedProvider(providerId)) {
+    log.warn("AUTH", `Unknown provider ${provider}; its saved connections are ignored`);
+    return null;
+  }
 
   // Acquire this provider's mutex to prevent race conditions
   const currentMutex = selectionMutexes.get(providerId) || Promise.resolve();

@@ -154,10 +154,10 @@ describe("auto combos", () => {
 
   it("blocks pay-per-token, free-tier and custom providers by default", async () => {
     const ctx = await setup(
-      ["openai/gpt-9", "openrouter/openai/gpt-9", "mine/gpt-9", "cx/gpt-9", "kr/gpt-9"],
+      ["openai/gpt-9", "xai/gpt-9", "mine/gpt-9", "cx/gpt-9", "kr/gpt-9"],
       [
         { provider: "openai", authType: "apikey" },
-        { provider: "openrouter", authType: "apikey" },
+        { provider: "xai", authType: "apikey" },
         { provider: "openai-compatible-mine", authType: "apikey", prefix: "mine" },
         ...SUBS,
       ],
@@ -168,16 +168,16 @@ describe("auto combos", () => {
     await ctx.updateSettings({ autoComboBlockedBilling: ["subscription"] });
     await expect(ctx.getAutoComboModels("gpt-9")).resolves.toEqual([
       "kr/gpt-9",
-      "openrouter/openai/gpt-9",
       "mine/gpt-9",
       "openai/gpt-9",
+      "xai/gpt-9",
     ]);
   });
 
   it("classes providers listed under a uiAlias by their real billing", async () => {
-    // perplexity-agent is pay per token and lists models as pa/...
-    const ctx = await setup(["pa/anthropic/claude-opus-4-8", "cc/claude-opus-4-8"], [
-      { provider: "perplexity-agent", authType: "apikey" },
+    // voyage-ai is pay per token and lists models as voyage/...
+    const ctx = await setup(["voyage/claude-opus-4-8", "cc/claude-opus-4-8"], [
+      { provider: "voyage-ai", authType: "apikey" },
       { provider: "claude" },
     ]);
 

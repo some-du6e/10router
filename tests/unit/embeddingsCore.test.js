@@ -210,33 +210,6 @@ describe("buildEmbeddingsUrl", () => {
     expect(url).toBe("https://api.openai.com/v1/embeddings");
   });
 
-  it("openrouter → https://openrouter.ai/api/v1/embeddings", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(makeProviderResponse(VALID_EMBEDDING_RESPONSE));
-
-    await handleEmbeddingsCore(makeOptions({
-      modelInfo: { provider: "openrouter", model: "openai/text-embedding-ada-002" },
-      credentials: { apiKey: "sk-or-test" },
-    }));
-
-    const [url] = vi.mocked(fetch).mock.calls[0];
-    expect(url).toBe("https://openrouter.ai/api/v1/embeddings");
-  });
-
-  it("vercel-ai-gateway → https://ai-gateway.vercel.sh/v1/embeddings", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(makeProviderResponse(VALID_EMBEDDING_RESPONSE));
-
-    await handleEmbeddingsCore(makeOptions({
-      modelInfo: { provider: "vercel-ai-gateway", model: "openai/text-embedding-3-small" },
-      credentials: { apiKey: "vag-test-key" },
-    }));
-
-    const [url, init] = vi.mocked(fetch).mock.calls[0];
-    const sent = JSON.parse(init.body);
-    expect(url).toBe("https://ai-gateway.vercel.sh/v1/embeddings");
-    expect(init.headers.Authorization).toBe("Bearer vag-test-key");
-    expect(sent.model).toBe("openai/text-embedding-3-small");
-  });
-
   it("openai-compatible-* → uses baseUrl from providerSpecificData", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(makeProviderResponse(VALID_EMBEDDING_RESPONSE));
 
@@ -336,20 +309,6 @@ describe("buildEmbeddingsHeaders", () => {
 
     const [, init] = vi.mocked(fetch).mock.calls[0];
     expect(init.headers["Authorization"]).toBe("Bearer at-mytoken");
-  });
-
-  it("openrouter → adds HTTP-Referer and X-Title headers", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(makeProviderResponse(VALID_EMBEDDING_RESPONSE));
-
-    await handleEmbeddingsCore(makeOptions({
-      modelInfo: { provider: "openrouter", model: "openai/text-embedding-ada-002" },
-      credentials: { apiKey: "sk-or-key" },
-    }));
-
-    const [, init] = vi.mocked(fetch).mock.calls[0];
-    expect(init.headers["HTTP-Referer"]).toBeDefined();
-    expect(init.headers["X-Title"]).toBeDefined();
-    expect(init.headers["Authorization"]).toBe("Bearer sk-or-key");
   });
 
   it("openai-compatible-* → Authorization: Bearer only (no extra headers)", async () => {

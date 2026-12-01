@@ -37,7 +37,6 @@ on:
       - "tests/unit/xai-video-core.test.js"
       - "tests/unit/gemini-native-endpoint.test.js"
       - "tests/unit/proxy-fetch-headers-timeout.test.js"
-      - "tests/unit/devin-cli-executor.test.js"
       - ".github/workflows/api-key-budgets.yml"
   workflow_dispatch:
 
@@ -81,7 +80,6 @@ jobs:
           unit/xai-video-core.test.js
           unit/gemini-native-endpoint.test.js
           unit/proxy-fetch-headers-timeout.test.js
-          unit/devin-cli-executor.test.js
       - name: Lint
         run: >
           ./node_modules/.bin/eslint
@@ -129,7 +127,6 @@ jobs:
           open-sse/executors/default.js
           open-sse/executors/github.js
           open-sse/executors/kiro.js
-          open-sse/executors/mimo-free.js
           open-sse/executors/qoder.js
           open-sse/executors/vertex.js
           open-sse/executors/windsurf.js
@@ -167,10 +164,8 @@ jobs:
           tests/unit/xai-video-core.test.js
           tests/unit/gemini-native-endpoint.test.js
           tests/unit/proxy-fetch-headers-timeout.test.js
-          tests/unit/devin-cli-executor.test.js
           open-sse/config/errorConfig.js
           open-sse/utils/proxyFetch.js
-          open-sse/executors/devin-cli.js
           open-sse/handlers/chatCore/sseToJsonHandler.js
           "src/app/api/v1beta/models/[...path]/route.js"
       # Fails only on errors in the .ts files this change touches, so unrelated

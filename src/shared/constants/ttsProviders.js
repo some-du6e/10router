@@ -18,15 +18,6 @@ export const TTS_PROVIDER_CONFIG = {
     voiceKey: "openai-tts-voices",
     voicesPerModel: true,
   },
-  "openrouter": {
-    hasLanguageDropdown: false,
-    hasModelSelector: true,
-    hasBrowseButton: false,
-    voiceSource: "hardcoded",
-    modelKey: "openrouter-tts-models",
-    voiceKey: "openrouter-tts-voices",
-    voicesPerModel: true,
-  },
   "elevenlabs": {
     hasLanguageDropdown: false,
     hasModelSelector: true,
@@ -49,17 +40,6 @@ export const TTS_PROVIDER_CONFIG = {
     voiceSource: "api-language", // from API with language picker
   },
   // ── Config-driven providers (load models from providers.js → ttsConfig.models) ──
-  "nvidia": {
-    hasModelSelector: true,
-    hasBrowseButton: false,
-    hasVoiceIdInput: true,
-    voiceSource: "config",
-  },
-  "hyperbolic": {
-    hasModelSelector: true,
-    hasBrowseButton: false,
-    voiceSource: "config",
-  },
   "deepgram": {
     hasModelSelector: false,
     hasBrowseButton: true,
@@ -133,18 +113,6 @@ export const TTS_PROVIDER_CONFIG = {
     voiceSource: "hardcoded",
     modelKey: "gemini-tts-models",
     voiceKey: "gemini-tts-voices",
-    voicesPerModel: true,
-  },
-  "xiaomi-mimo": {
-    hasLanguageDropdown: false,
-    hasModelSelector: true,
-    hasBrowseButton: false,
-    hasVoiceIdInput: false,
-    hasStyleInput: true, // style/voice instructions (role: user)
-    hasLanguageHint: true, // language dropdown (Auto-detect default); voices are language-independent
-    languageOptions: ["Chinese", "English"],
-    voiceSource: "hardcoded",
-    modelKey: "xiaomi-mimo-tts-models",
     voicesPerModel: true,
   },
 };

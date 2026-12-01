@@ -35,7 +35,7 @@ Provider-agnostic SSE engine: one OpenAI-style request → any provider (LLM cha
 
 - OpenAI bridge is lossy (thinking, non-base64 images, tool ids, is_error) — prefer a direct route for fragile pairs.
 - `registry/index.js` is an auto-generated static import list; regenerate it (don't hand-edit) after adding a `registry/{id}.js`. REGISTRY_TEMPLATE is excluded by design.
-- Special binary/protobuf formats (kiro EventStream, cursor protobuf, commandcode NDJSON) don't round-trip through OpenAI — handle in their executor.
+- Special binary/protobuf formats (kiro EventStream, cursor protobuf) don't round-trip through OpenAI — handle in their executor.
 
 ## Enforced stream rules
 

@@ -218,8 +218,6 @@ export async function GET(request, { params }) {
         "kimi",
         "kimi-coding",
         "kilocode",
-        "codebuddy-cn",
-        "codebuddy-intl",
         "qoder",
         "grok-cli",
       ];
@@ -371,7 +369,7 @@ export async function POST(request, { params }) {
       }
 
       // Providers that don't use PKCE for device code
-      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode", "codebuddy-cn", "codebuddy-intl"];
+      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode"];
       let result;
       if (provider === "codex") {
         if (typeof deviceCode !== "string" || typeof extraData?.userCode !== "string" || !extraData.userCode) {

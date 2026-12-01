@@ -5,9 +5,7 @@ import openaiCompatNode from "./openaiCompatNode.js";
 import selfhostedEmbedding from "./selfhostedEmbedding.js";
 
 const OPENAI_COMPAT_PROVIDERS = [
-  "openai", "openrouter", "mistral", "voyage-ai", "fireworks",
-  "together", "nebius", "github", "nvidia", "jina-ai",
-  "vercel-ai-gateway",
+  "openai", "voyage-ai", "github", "jina-ai",
 ];
 
 const ADAPTERS = {

@@ -62,8 +62,8 @@ flowchart LR
     end
 
     subgraph Upstreams[Upstream Providers]
-        P1[OAuth Providers\nClaude/Codex/Gemini/Qwen/iFlow/GitHub/Kiro/Cursor/Antigravity]
-        P2[API Key Providers\nOpenAI/Anthropic/OpenRouter/GLM/Kimi/MiniMax]
+        P1[OAuth Providers\nClaude/Codex/Gemini/Qwen/GitHub/Kiro/Cursor/Antigravity]
+        P2[API Key Providers\nOpenAI/Anthropic/GLM/Kimi/MiniMax]
         P3[Compatible Nodes\nOpenAI-compatible / Anthropic-compatible]
     end
 

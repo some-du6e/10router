@@ -31,7 +31,7 @@ async function runTransform(chunks, targetFormat = FORMATS.OPENAI) {
     createSSETransformStreamWithLogger(
       targetFormat,
       FORMATS.OPENAI_RESPONSES,
-      "deepseek",
+      "glm-cn",
       null,
       null,
       "deepseek-flash",

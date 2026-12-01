@@ -8,7 +8,7 @@ import REGISTRY from "open-sse/providers/registry/index.js";
 // `uiAlias` is display-only and isn't routed, so it's not reserved.
 type RegistryNames = { id?: unknown; alias?: unknown; aliases?: unknown[] };
 
-const LOCAL_PROVIDER_ALIASES = ["xmtp", "xiaomi-tokenplan"];
+const LOCAL_PROVIDER_ALIASES: string[] = [];
 
 const reserved = new Set<string>(LOCAL_PROVIDER_ALIASES);
 for (const entry of REGISTRY as readonly RegistryNames[]) {

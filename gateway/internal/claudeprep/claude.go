@@ -8,8 +8,7 @@ import (
 // Port of translateRequest (open-sse/translator/index.ts) for a Claude body
 // to a Claude target, and of prepareClaudeRequest
 // (open-sse/translator/formats/claude.js) for a provider that is neither
-// claude, anthropic-compatible-* nor deepseek: no thinking-block rewrite, no
-// cloaking.
+// claude nor anthropic-compatible-*: no thinking-block rewrite, no cloaking.
 
 func (p *prep) translate(body *Value) *Value {
 	// stripContentTypes: no strip list for a node's models.

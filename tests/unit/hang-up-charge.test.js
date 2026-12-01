@@ -60,7 +60,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 beforeAll(async () => {
   await db.updateSettings({ requireApiKey: true });
   await db.updatePricing({
-    openrouter: { "gpt-hangup": { input: 1, output: 1 } },
+    "glm-cn": { "gpt-hangup": { input: 1, output: 1 } },
     openai: { "gpt-hangup": { input: 1, output: 1 } },
     codex: { "gpt-5.3-codex": { input: 1, output: 1 } },
   });
@@ -86,8 +86,8 @@ async function newKey(name) {
   return db.getApiKeyById(created.id);
 }
 
-// openrouter is fetched the way the client asked; openai and codex are always fetched as a stream.
-function request(key, body, signal, model = "openrouter/gpt-hangup") {
+// glm-cn is fetched the way the client asked; openai and codex are always fetched as a stream.
+function request(key, body, signal, model = "glm-cn/gpt-hangup") {
   return new Request("http://localhost/v1/chat/completions", {
     method: "POST",
     signal,
@@ -306,7 +306,7 @@ describe("no attempt in flight, no charge", () => {
     // Like Cursor or Trae, which buffer through generation and answer 500/502 when cut.
     const key = await newKey("synthesized-error");
     const c = client();
-    vi.spyOn(getExecutor("openrouter"), "execute").mockImplementationOnce(c.after(1100, ({ signal }) => new Promise((resolve) => {
+    vi.spyOn(getExecutor("glm-cn"), "execute").mockImplementationOnce(c.after(1100, ({ signal }) => new Promise((resolve) => {
       onAbort(signal, () => resolve({ response: new Response("{\"error\":\"aborted\"}", { status: 500 }), url: "https://upstream.example", headers: {}, transformedBody: null }));
     })));
     // Streaming too: such an executor generates before its stream starts.
@@ -405,7 +405,7 @@ describe("work an executor does while the body is read", () => {
   it("can't clear the attempt being read", async () => {
     const key = await newKey("body-phase-report");
     const c = client();
-    vi.spyOn(getExecutor("openrouter"), "execute").mockImplementationOnce(c.after(1100, async ({ signal, onUpstreamAttempt }) => {
+    vi.spyOn(getExecutor("glm-cn"), "execute").mockImplementationOnce(c.after(1100, async ({ signal, onUpstreamAttempt }) => {
       // A retry run from inside the body (as Kiro's repair does) backing off.
       setTimeout(() => onUpstreamAttempt?.(0), 50);
       return { response: stalledBody({ signal }, "application/json", "{\"id\":"), url: "https://upstream.example", headers: {}, transformedBody: null };
@@ -433,7 +433,7 @@ describe("work an executor does while the body is read", () => {
 
 describe("hang-up around a token refresh", () => {
   const unauthorized = () => new Response("{\"error\":\"expired\"}", { status: 401 });
-  const refreshed = () => vi.spyOn(getExecutor("openrouter"), "refreshCredentials").mockResolvedValue({ accessToken: "refreshed-token" });
+  const refreshed = () => vi.spyOn(getExecutor("glm-cn"), "refreshCredentials").mockResolvedValue({ accessToken: "refreshed-token" });
 
   it("charges a hang-up while the retry after the refresh is in flight", async () => {
     const key = await newKey("refresh-retry-in-flight");
