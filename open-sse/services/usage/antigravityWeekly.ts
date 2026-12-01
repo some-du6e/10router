@@ -6,7 +6,12 @@
 
 import { createHash } from "node:crypto";
 import { U, parseResetTime, fetchWithTimeout } from "./shared.js";
-import { ANTIGRAVITY_IDE_USER_AGENT } from "../../providers/shared.js";
+
+// Google's daily-cloudcode-pa v1internal:retrieveUserQuotaSummary omits the
+// "Gemini Models" group (gemini-weekly + gemini-5h) when sent an
+// `antigravity/ide/...` User-Agent, returning only 3p (Claude/GPT) buckets.
+// The hub/cli client User-Agent returns both Gemini and 3p groups.
+export const ANTIGRAVITY_QUOTA_SUMMARY_USER_AGENT = "antigravity/hub/2.25.0 darwin/arm64";
 
 const WEEKLY_CACHE_TTL_MS = 180_000;
 const MAX_CACHE_ENTRIES = 256;
@@ -191,7 +196,7 @@ export async function fetchAntigravityQuotaSummary(
           method: "POST",
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
+            "User-Agent": ANTIGRAVITY_QUOTA_SUMMARY_USER_AGENT,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({

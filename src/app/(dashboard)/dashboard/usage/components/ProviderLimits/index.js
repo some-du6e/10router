@@ -308,9 +308,14 @@ export default function ProviderLimits() {
   }
 
   function summaryCard(filter) {
-    const shown = groups.filter(
-      (group) => filter === "all" || group.id === filter,
+    const activeGroups = groups.filter((group) =>
+      group.accounts.some((account) => account.isActive !== false),
     );
+    const allGroups = activeGroups.length > 0 ? activeGroups : groups;
+    const shown =
+      filter === "all"
+        ? allGroups
+        : groups.filter((group) => group.id === filter);
     return (
     <Card padding="none" className="overflow-hidden">
       <div
