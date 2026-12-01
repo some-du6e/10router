@@ -15,6 +15,7 @@ export {
 import { AI_PROVIDERS, isOpenAICompatibleProvider } from "./providers.js";
 import {
   PROVIDER_MODELS as MODELS,
+  isValidModel as isValidModelLoose,
   getModelsByProviderId as getAllModelsByProviderId,
 } from "open-sse/config/providerModels.js";
 
@@ -33,9 +34,7 @@ const PASSTHROUGH_PROVIDERS = new Set(
 export function isValidModel(aliasOrId, modelId) {
   if (isOpenAICompatibleProvider(aliasOrId)) return true;
   if (PASSTHROUGH_PROVIDERS.has(aliasOrId)) return true;
-  const models = MODELS[aliasOrId];
-  if (!models) return false;
-  return models.some(m => m.id === modelId);
+  return isValidModelLoose(aliasOrId, modelId);
 }
 
 // Legacy AI_MODELS for backward compatibility
