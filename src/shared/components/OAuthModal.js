@@ -73,6 +73,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const popupRef = useRef(null);
   const codexProxyRef = useRef(false);
   const signInAttemptRef = useRef(null);
+  const exchangeControllerRef = useRef(null);
   const openedRef = useRef(false);
   const { copied, copy } = useCopyToClipboard();
 
@@ -84,6 +85,8 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const cancelSignIn = useCallback(() => {
     signInAttemptRef.current?.abort();
     signInAttemptRef.current = null;
+    exchangeControllerRef.current?.abort();
+    exchangeControllerRef.current = null;
     if (codexProxyRef.current) {
       codexProxyRef.current = false;
       queueCodexProxyOperation(stopCodexProxy);
@@ -113,10 +116,14 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   // Resolves true once the connection is saved.
   const exchangeTokens = useCallback(async (code, state) => {
     if (!authData) return false;
+    exchangeControllerRef.current?.abort();
+    const controller = new AbortController();
+    exchangeControllerRef.current = controller;
     try {
       const res = await fetch(`/api/oauth/${provider}/exchange`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           code,
           redirectUri: authData.redirectUri,
@@ -127,6 +134,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
       });
 
       const data = await res.json();
+      if (controller.signal.aborted) return false;
       if (!res.ok) {
         const safeValidationUrl = safeHttpsUrl(data.validationUrl);
         const actionUrl = safeValidationUrl || safeHttpsUrl(data.appealUrl);
@@ -142,9 +150,14 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
       onSuccess?.(data);
       return true;
     } catch (err) {
+      if (controller.signal.aborted || err?.name === "AbortError") return false;
       setError(err.message);
       setStep("error");
       return false;
+    } finally {
+      if (exchangeControllerRef.current === controller) {
+        exchangeControllerRef.current = null;
+      }
     }
   }, [authData, provider, onSuccess, oauthMeta]);
 
@@ -479,6 +492,8 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
       // Guard against StrictMode/effect re-runs auto-opening multiple tabs.
       if (openedRef.current) return;
       openedRef.current = true;
+      exchangeControllerRef.current?.abort();
+      exchangeControllerRef.current = null;
       setAuthData(null);
       setCallbackUrl("");
       setError(null);
