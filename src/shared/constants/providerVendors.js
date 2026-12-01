@@ -20,7 +20,7 @@
 export const VENDORS = [
   { id: "openai", name: "OpenAI", icon: "openai", color: "#000000", routes: [["codex", "Codex"], ["openai", "API"], ["azure", "Azure"]] },
   { id: "anthropic", name: "Anthropic", icon: "anthropic", color: "#D97757", routes: [["claude", "Claude Code"], ["anthropic", "API"]] },
-  { id: "google", name: "Google", icon: "gemini", color: "#4285F4", routes: [["antigravity", "Antigravity"], ["gemini", "API"], ["vertex", "Vertex"], ["vertex-partner", "Partner"], ["nanobanana", "NanoBanana"], ["google-tts", "TTS"], ["google-pse", "Search"]] },
+  { id: "google", name: "Google", icon: "gemini", color: "#4285F4", routes: [["antigravity", "Antigravity"], ["gemini", "API"], ["vertex", "Vertex"], ["vertex-partner", "Partner"], ["google-tts", "TTS"], ["google-pse", "Search"]] },
   { id: "xai", name: "xAI", icon: "xai", color: "#000000", routes: [["grok-cli", "Grok CLI"], ["xai", "API"], ["grok-web", "Web"]] },
   { id: "zai", name: "Z.ai / GLM", icon: "glm", color: "#3B82F6", routes: [["glm", "Coding Plan"], ["glm-cn", "API (CN)"]] },
   { id: "moonshot", name: "Moonshot", icon: "kimi", color: "#000000", routes: [["kimi", "Kimi"], ["kimchi", "Kimchi"]] },
@@ -50,7 +50,7 @@ export const RANK_ORDER = [
   // "Don't care"
   "together", "fireworks", "ollama", "cline", "kilo", "chutes", "siliconflow", "nebius",
   "hyperbolic", "featherless", "venice", "baidu", "blackbox", "morph", "poolside", "qoder",
-  "codebuddy", "commandcode", "alitp-intl", "bazaarlink", "api-airforce", "llm7", "local-device", "searxng",
+  "codebuddy", "commandcode", "alitp-intl", "local-device", "searxng",
 ];
 
 const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));

@@ -60,7 +60,6 @@ import p58 from "./minimax-cn.js";
 import p59 from "./minimax.js";
 import p60 from "./mistral.js";
 import p61 from "./mmf.js";
-import p62 from "./nanobanana.js";
 import p63 from "./nebius.js";
 import p64 from "./nvidia.js";
 import p65 from "./ollama-local.js";
@@ -103,12 +102,8 @@ import p100 from "./codebuddy-intl.js";
 // Re-enable by uncommenting both the import and the array entry below.
 // import p102 from "./trae.js";
 import p103 from "./zed.js";
-import p105 from "./api-airforce.js";
 import p106 from "./baidu.js";
-import p107 from "./bazaarlink.js";
-import p108 from "./bluesminds.js";
 import p109 from "./kilo-gateway.js";
-import p110 from "./llm7.js";
 import p111 from "./sambanova.js";
 import p112 from "./tencent.js";
 import p113 from "./morph.js";
@@ -187,7 +182,6 @@ export default [
   p59,
   p60,
   p61,
-  p62,
   p63,
   p64,
   p65,
@@ -228,12 +222,8 @@ export default [
   p100,
   // p102, // trae — hidden, no tool calling
   p103,
-  p105,
   p106,
-  p107,
-  p108,
   p109,
-  p110,
   p111,
   p112,
   p113,

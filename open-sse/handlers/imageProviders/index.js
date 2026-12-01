@@ -5,7 +5,6 @@ import codex from "./codex.js";
 import sdwebui from "./sdwebui.js";
 import comfyui from "./comfyui.js";
 import huggingface from "./huggingface.js";
-import nanobanana from "./nanobanana.js";
 import falAi from "./falAi.js";
 import stabilityAi from "./stabilityAi.js";
 import blackForestLabs from "./blackForestLabs.js";
@@ -25,7 +24,6 @@ const ADAPTERS = {
   sdwebui,
   comfyui,
   huggingface,
-  nanobanana,
   antigravity,
   "fal-ai": falAi,
   "stability-ai": stabilityAi,
