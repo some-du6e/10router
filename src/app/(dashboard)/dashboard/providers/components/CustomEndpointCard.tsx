@@ -148,7 +148,7 @@ export default function CustomEndpointCard({
             </div>
           </div>
         </div>
-        <div className="mt-3 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
+        <div className="mt-3 -mb-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto overflow-y-hidden pb-1">
           {protocolLabels(provider).map((label) => (
             <span key={label} className={PILL}>{label}</span>
           ))}

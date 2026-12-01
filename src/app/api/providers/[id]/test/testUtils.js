@@ -13,6 +13,7 @@ import {
 } from "open-sse/services/oauthCredentialManager.js";
 import { refreshTokenByProvider } from "open-sse/services/tokenRefresh.js";
 import { isInvalidHeaderValueError, sanitizeSecrets } from "open-sse/utils/redact.js";
+import { extractGoogleValidation, extractIneligibleTierValidation } from "open-sse/utils/googleValidation.js";
 import {
   ANTIGRAVITY_CONFIG,
   KIRO_CONFIG,
@@ -190,9 +191,50 @@ async function probeCloudCodeAssistAccess(connection, accessToken, effectiveProx
     body: JSON.stringify({ metadata: getOAuthClientMetadata() }),
   }, effectiveProxy);
 
-  if (res.ok) return { valid: true, error: null };
+  if (res.ok) {
+    const bodyText = typeof res.text === "function" ? await res.text().catch(() => "") : "";
+    if (bodyText) {
+      try {
+        const parsed = JSON.parse(bodyText);
+        const hasProject = Boolean(
+          (typeof parsed?.cloudaicompanionProject === "string" && parsed.cloudaicompanionProject.trim())
+          || (typeof parsed?.cloudaicompanionProject?.id === "string" && parsed.cloudaicompanionProject.id.trim())
+        );
+        const hasAllowedTier = Array.isArray(parsed?.allowedTiers) && parsed.allowedTiers.length > 0;
+        if (!hasProject && !hasAllowedTier) {
+          const validation = extractIneligibleTierValidation(parsed);
+          if (validation) {
+            return {
+              valid: false,
+              error: validation.message,
+              validationUrl: validation.validationUrl,
+              validationLinkText: validation.validationLinkText,
+              appealUrl: validation.appealUrl,
+              appealLinkText: validation.appealLinkText,
+              status: 403,
+            };
+          }
+        }
+      } catch {
+        // Non-JSON or empty 200 OK body still counts as valid
+      }
+    }
+    return { valid: true, error: null };
+  }
 
   const bodyText = await res.text().catch(() => "");
+  const validation = extractGoogleValidation(bodyText);
+  if (validation) {
+    return {
+      valid: false,
+      error: validation.message,
+      validationUrl: validation.validationUrl,
+      validationLinkText: validation.validationLinkText,
+      appealUrl: validation.appealUrl,
+      appealLinkText: validation.appealLinkText,
+      status: res.status,
+    };
+  }
   return {
     valid: false,
     error: parseProviderErrorMessage(bodyText, `API returned ${res.status}`),
@@ -456,8 +498,13 @@ async function probeOAuthConnection(connection, effectiveProxy, refresh) {
   return withoutStatus(result);
 }
 
-function withoutStatus({ valid, error, warning }) {
-  return warning ? { valid, error, warning } : { valid, error };
+function withoutStatus({ valid, error, warning, validationUrl, validationLinkText, appealUrl, appealLinkText }) {
+  const out = warning ? { valid, error, warning } : { valid, error };
+  if (validationUrl) out.validationUrl = validationUrl;
+  if (validationLinkText) out.validationLinkText = validationLinkText;
+  if (appealUrl) out.appealUrl = appealUrl;
+  if (appealLinkText) out.appealLinkText = appealLinkText;
+  return out;
 }
 
 /** One probe with `accessToken`: { valid, error, warning?, status }. */
@@ -913,6 +960,10 @@ export async function testSingleConnection(id) {
         ? new Date().toISOString()
         : null
       : new Date().toISOString(),
+    validationUrl: result.valid ? null : (result.validationUrl || null),
+    validationLinkText: result.valid ? null : (result.validationLinkText || null),
+    appealUrl: result.valid ? null : (result.appealUrl || null),
+    appealLinkText: result.valid ? null : (result.appealLinkText || null),
   };
 
   // An OAuth result describes the tokens the test ended with, so it is recorded
@@ -922,5 +973,13 @@ export async function testSingleConnection(id) {
     await updateProviderConnection(id, updateData, { refreshTokenUsed: result.rowRefreshToken });
   }
 
-  return { valid: result.valid, error: result.error, refreshed: !!result.refreshed, latencyMs, testedAt: new Date().toISOString() };
+  return {
+    valid: result.valid,
+    error: result.error,
+    ...(result.validationUrl ? { validationUrl: result.validationUrl, validationLinkText: result.validationLinkText } : {}),
+    ...(result.appealUrl ? { appealUrl: result.appealUrl, appealLinkText: result.appealLinkText } : {}),
+    refreshed: !!result.refreshed,
+    latencyMs,
+    testedAt: new Date().toISOString(),
+  };
 }

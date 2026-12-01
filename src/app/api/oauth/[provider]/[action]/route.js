@@ -445,6 +445,15 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {
     console.log("OAuth POST error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const payload = { error: error.message };
+    if (typeof error?.validationUrl === "string" && error.validationUrl.startsWith("https://")) {
+      payload.validationUrl = error.validationUrl;
+      if (typeof error?.validationLinkText === "string") payload.validationLinkText = error.validationLinkText;
+    }
+    if (typeof error?.appealUrl === "string" && error.appealUrl.startsWith("https://")) {
+      payload.appealUrl = error.appealUrl;
+      if (typeof error?.appealLinkText === "string") payload.appealLinkText = error.appealLinkText;
+    }
+    return NextResponse.json(payload, { status: 500 });
   }
 }

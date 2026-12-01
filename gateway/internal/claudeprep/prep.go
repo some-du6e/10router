@@ -385,7 +385,7 @@ func detectClientTool(h map[string]string, body *Value) string {
 	}
 	initiator = asciiLower("x-initiator", initiator)
 	originator := asciiLower("originator", h["originator"])
-	if body.Get("userAgent").Is("antigravity") {
+	if body.Get("userAgent").Is("antigravity") || strings.Contains(ua, "antigravity/") {
 		return "antigravity"
 	}
 	switch {

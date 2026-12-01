@@ -1,3 +1,10 @@
+import {
+  extractGoogleValidation,
+  extractIneligibleTierValidation,
+  formatGoogleValidationError,
+  type GoogleValidationInfo,
+} from "open-sse/utils/googleValidation.js";
+
 interface SetupConfig {
   userInfoUrl: string;
   loadCodeAssistEndpoint: string;
@@ -6,6 +13,24 @@ interface SetupConfig {
 }
 
 type JsonObject = Record<string, unknown>;
+
+export interface AntigravityValidationError extends Error {
+  validationUrl?: string | null;
+  validationLinkText?: string | null;
+  appealUrl?: string | null;
+  appealLinkText?: string | null;
+  learnMoreUrl?: string | null;
+}
+
+function validationError(info: GoogleValidationInfo): AntigravityValidationError {
+  const err = new Error(formatGoogleValidationError(info)) as AntigravityValidationError;
+  err.validationUrl = info.validationUrl;
+  err.validationLinkText = info.validationLinkText;
+  err.appealUrl = info.appealUrl;
+  err.appealLinkText = info.appealLinkText;
+  err.learnMoreUrl = info.learnMoreUrl;
+  return err;
+}
 
 function object(value: unknown): JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -38,7 +63,12 @@ export async function completeAntigravitySetup(
   };
   const request = async (url: string, options: RequestInit, label: string): Promise<JsonObject> => {
     const response = await fetch(url, { ...options, signal });
-    if (!response.ok) throw new Error(`${label} failed (${response.status}). Reconnect Antigravity to retry.`);
+    if (!response.ok) {
+      const bodyText = await response.text().catch(() => "");
+      const validation = extractGoogleValidation(bodyText);
+      if (validation) throw validationError(validation);
+      throw new Error(`${label} failed (${response.status}). Reconnect Antigravity to retry.`);
+    }
     return object(await response.json());
   };
 
@@ -54,6 +84,11 @@ export async function completeAntigravitySetup(
   if (existingProject) return { userInfo, projectId: existingProject };
 
   const tiers = Array.isArray(loaded.allowedTiers) ? loaded.allowedTiers.map(object) : [];
+  const ineligibleValidation = extractIneligibleTierValidation(loaded);
+  if (ineligibleValidation && tiers.length === 0) {
+    throw validationError(ineligibleValidation);
+  }
+
   const tierId = text(tiers.find(tier => tier.isDefault === true && text(tier.id))?.id)
     || text(object(loaded.currentTier).id) || "legacy-tier";
   let operation = await request(config.onboardUserEndpoint, {
@@ -61,10 +96,16 @@ export async function completeAntigravitySetup(
   }, "Antigravity onboarding");
 
   const settle = () => {
-    if (operation.error) throw new Error("Antigravity onboarding was refused. Check your account eligibility and reconnect.");
+    if (operation.error) {
+      const opValidation = extractGoogleValidation(operation.error);
+      if (opValidation) throw validationError(opValidation);
+      throw new Error("Antigravity onboarding was refused. Check your account eligibility and reconnect.");
+    }
     if (operation.done !== true) return undefined;
     const projectId = projectFrom(operation.response);
-    if (!projectId) throw new Error("Antigravity onboarding completed without a project ID.");
+    if (!projectId) {
+      throw new Error("Antigravity onboarding completed without a project ID.");
+    }
     return { userInfo, projectId };
   };
 

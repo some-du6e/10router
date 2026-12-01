@@ -29,6 +29,7 @@ import { jsonReplyToSse } from "./chatCore/jsonToSse.js";
 import { SSE_HEADERS_CORS } from "../utils/sseConstants.js";
 import { handleStreamingResponse, buildOnStreamComplete } from "./chatCore/streamingHandler.js";
 import { detectClientTool, isNativePassthrough } from "../utils/clientDetector.js";
+import { isGoogleValidationRequired } from "../utils/googleValidation.js";
 import { dedupeTools } from "../utils/toolDeduper.js";
 import { getCapabilitiesForModel } from "../providers/capabilities.js";
 import { stripUnsupportedModalities } from "../translator/concerns/modality.js";
@@ -303,7 +304,10 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
   // Skip all translation/normalization — only model and Bearer are swapped
   const clientTool = detectClientTool(clientRawRequest?.headers || {}, body);
   // A two-path node routes some models to its other API; those need translating.
-  const passthrough = isNativePassthrough(clientTool, provider) && (!useTransport?.compatibleRoute || targetFormat === sourceFormat);
+  // Gateway-mode Antigravity CLI/App speaks openai/gemini wire format, never raw v1internal.
+  const passthrough = isNativePassthrough(clientTool, provider)
+    && (clientTool !== "antigravity" || targetFormat === sourceFormat)
+    && (!useTransport?.compatibleRoute || targetFormat === sourceFormat);
 
   // Expose raw client headers to translators/executors for session-id resolution
   if (credentials) {
@@ -566,8 +570,21 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
     return isUpstreamHeadersTimeout(error) ? { ...failed, headersTimeout: { stream: error.stream === true } } : failed;
   }
 
-  // Handle 401/403 - try token refresh (skip for noAuth providers)
-  if (!executor.noAuth && (providerResponse.status === HTTP_STATUS.UNAUTHORIZED || providerResponse.status === HTTP_STATUS.FORBIDDEN)) {
+  // Handle 401/403 - try token refresh (skip for noAuth providers and Google VALIDATION_REQUIRED 403s,
+  // where refreshing the OAuth token cannot clear an interactive account verification gate)
+  let skipRefreshForValidation = false;
+  if (
+    !executor.noAuth &&
+    providerResponse.status === HTTP_STATUS.FORBIDDEN &&
+    (provider === "antigravity" || provider === "gemini-cli") &&
+    typeof providerResponse.clone === "function"
+  ) {
+    const previewBody = await providerResponse.clone().text().catch(() => "");
+    if (isGoogleValidationRequired(previewBody)) {
+      skipRefreshForValidation = true;
+    }
+  }
+  if (!executor.noAuth && !skipRefreshForValidation && (providerResponse.status === HTTP_STATUS.UNAUTHORIZED || providerResponse.status === HTTP_STATUS.FORBIDDEN)) {
     // That attempt is over; nothing is in flight until the retry goes out.
     attemptStart = 0;
     authRetried = true;

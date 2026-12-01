@@ -38,6 +38,7 @@ export async function GET(request) {
     
     for (const [provider, providerModels] of Object.entries(PROVIDER_MODELS)) {
       for (const model of providerModels) {
+        if (model?.hidden) continue;
         addModel({
           name: `models/${provider}/${model.id}`,
           displayName: model.name || model.id,

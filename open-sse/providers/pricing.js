@@ -12,6 +12,7 @@
 export const MODEL_PRICING = {
   // === Anthropic / Claude ===
   "claude-opus-5-5": { input: 4.00, output: 20.00, cached: 0.20, reasoning: 20.00, cache_creation: 5.00 },
+  "claude-sonnet-5-5": { input: 2.00, output: 10.00, cached: 0.20, reasoning: 10.00, cache_creation: 2.50 },
   "claude-fable-5-1": { input: 10.00, output: 50.00, cached: 0.25, reasoning: 50.00, cache_creation: 12.50 },
   "claude-sonnet-5": { input: 2.00, output: 10.00, cached: 0.20, reasoning: 10.00, cache_creation: 2.50 },
   "claude-opus-4-6":              { input: 5.00,  output: 25.00, cached: 0.50,  reasoning: 25.00,  cache_creation: 6.25  },
@@ -298,6 +299,8 @@ export const PATTERN_PRICING = [
   { pattern: "*-codex",         pricing: { input: 1.75,  output: 14.00, cached: 0.175, reasoning: 14.00,  cache_creation: 1.75  } },
 
   // --- Claude ---
+  { pattern: "claude-opus-5-5*", pricing: { input: 4.00, output: 20.00, cached: 0.20, reasoning: 20.00, cache_creation: 5.00 } },
+  { pattern: "claude-sonnet-5-5*", pricing: { input: 2.00, output: 10.00, cached: 0.20, reasoning: 10.00, cache_creation: 2.50 } },
   { pattern: "claude-opus-*",   pricing: { input: 5.00,  output: 25.00, cached: 0.50,  reasoning: 25.00,  cache_creation: 6.25  } },
   { pattern: "claude-sonnet-*", pricing: { input: 3.00,  output: 15.00, cached: 0.30,  reasoning: 15.00,  cache_creation: 3.75  } },
   { pattern: "claude-haiku-*",  pricing: { input: 1.00,  output: 5.00,  cached: 0.10,  reasoning: 5.00,   cache_creation: 1.25  } },

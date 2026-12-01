@@ -17,6 +17,7 @@ import { getRoutingQuotas, getResetState, pickSoonestReset } from "./soonestRese
 import * as log from "../utils/logger.js";
 import { getNextAccountReset, PROVIDER_RESET_PREFIX, extractProviderMessage } from "./accountFailureSummary.js";
 import { isLimitError } from "open-sse/utils/limitHold.js";
+import { extractGoogleValidation } from "open-sse/utils/googleValidation.js";
 import { warmJitterMs, warmRetryAt } from "open-sse/services/cacheAffinity.js";
 import { CACHE_AFFINITY, HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 
@@ -910,7 +911,21 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
   }
   if (!shouldFallback) return { shouldFallback: false, cooldownMs: 0 };
 
-  const reason = typeof errorText === "string" ? errorText.slice(0, 100) : "Provider error";
+  const validation = extractGoogleValidation(errorText);
+  const hadValidationLink = Boolean(conn?.validationUrl || conn?.appealUrl);
+  const validationUpdate = validation
+    ? {
+      validationUrl: validation.validationUrl || null,
+      validationLinkText: validation.validationLinkText || null,
+      appealUrl: validation.appealUrl || null,
+      appealLinkText: validation.appealLinkText || null,
+    }
+    : hadValidationLink
+      ? { validationUrl: null, validationLinkText: null, appealUrl: null, appealLinkText: null }
+      : {};
+  const reason = validation
+    ? validation.message
+    : (typeof errorText === "string" ? errorText.slice(0, 100) : "Provider error");
   const lockUpdate = keptLock ? { [getModelLockKey(model)]: conn[getModelLockKey(model)] } : buildModelLockUpdate(githubResetAtMs ? null : model, cooldownMs);
   const providerResetAtMs = githubResetAtMs || resetsAtMs;
   const lockScope = githubResetAtMs ? "__all" : model || "__all";
@@ -950,7 +965,12 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     }),
     testStatus: "unavailable",
     // A kept lock keeps the error it was set for, which the all-locked answer reports.
-    ...(keptLock ? {} : { lastError: reason, errorCode: status, lastErrorAt: new Date().toISOString() }),
+    ...(keptLock ? {} : {
+      lastError: reason,
+      errorCode: status,
+      lastErrorAt: new Date().toISOString(),
+      ...validationUpdate,
+    }),
     backoffLevel: newBackoffLevel ?? backoffLevel,
     ...authFailStreak,
   };
@@ -1009,7 +1029,8 @@ export async function clearAccountError(connectionId, currentConnection, model =
   const noteServed = authEvents.demoteKeys.delete(connectionId) || firstThisBoot
     || otherRecords.some(([, r]) => !(conn.authDemoteOkAt >= r.firstAt));
   const demoteWrite = demoteRecord || noteServed;
-  if (!conn.testStatus && !conn.lastError && !conn.errorCode && allLockKeys.length === 0 && !conn.authFailCount && !demoteWrite) return;
+  const hasValidationLink = Boolean(conn.validationUrl || conn.appealUrl);
+  if (!conn.testStatus && !conn.lastError && !conn.errorCode && !hasValidationLink && allLockKeys.length === 0 && !conn.authFailCount && !demoteWrite) return;
 
   // Keys to clear: current model's lock + all expired locks
   const keysToClear = allLockKeys.filter(k => {
@@ -1020,7 +1041,7 @@ export async function clearAccountError(connectionId, currentConnection, model =
     return expiry && new Date(expiry).getTime() <= now;   // expired
   });
 
-  if (keysToClear.length === 0 && conn.testStatus !== "unavailable" && !conn.lastError && !conn.errorCode && !conn.authFailCount && !demoteWrite) return;
+  if (keysToClear.length === 0 && conn.testStatus !== "unavailable" && !conn.lastError && !conn.errorCode && !hasValidationLink && !conn.authFailCount && !demoteWrite) return;
 
   // Check if any active locks remain after clearing
   const remainingActiveLocks = allLockKeys.filter(k => {
@@ -1045,6 +1066,12 @@ export async function clearAccountError(connectionId, currentConnection, model =
       lastError: null,
       errorCode: null,
       lastErrorAt: null,
+      ...(hasValidationLink ? {
+        validationUrl: null,
+        validationLinkText: null,
+        appealUrl: null,
+        appealLinkText: null,
+      } : {}),
       backoffLevel: 0
     });
   }

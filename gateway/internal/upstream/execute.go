@@ -54,7 +54,9 @@ type Result struct {
 // Execute is DefaultExecutor.execute for a Messages-path node: BaseExecutor's
 // send with the status retries, then up to maxBetaRetries resends without
 // the beta flags a 400 named, re-running Prepare each time, the last with
-// none at all. A client that left ends it with ctx's error; a failure Node
+// none at all. OAuth token refresh (and chatCore's Google 403 VALIDATION_REQUIRED
+// refresh skip) apply only to OAuth providers outside this Messages-path sender.
+// A client that left ends it with ctx's error; a failure Node
 // would word or retry its own way (a network error, a redirect) wraps
 // ErrNetwork, and the caller hands the request to Node.
 func (s *Sender) Execute(ctx context.Context, in Input) (Result, error) {
