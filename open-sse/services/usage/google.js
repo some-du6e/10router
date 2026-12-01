@@ -5,6 +5,7 @@
 import { CLIENT_METADATA } from "../../config/appConstants.js";
 import { ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_OAUTH_CLIENT } from "../../providers/shared.js";
 import { U, parseResetTime, normalizeCloudCodeProjectId, fetchWithTimeout } from "./shared.js";
+import { fetchAntigravityQuotaSummary } from "./antigravityWeekly.js";
 
 // Antigravity API config (from Quotio) — urls from registry, oauth client + dynamic UA kept here
 const ANTIGRAVITY_CONFIG = {
@@ -170,6 +171,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
       : Object.entries(data.models && typeof data.models === "object" ? data.models : {});
 
     for (const [modelKey, info] of entries) {
+      if (/^tab_/i.test(String(modelKey))) continue;
       const quotaInfo = (info && typeof info === "object" && info.quotaInfo) || info;
       if (!quotaInfo || typeof quotaInfo !== "object") continue;
       const rawFraction = quotaInfo.remainingFraction;
@@ -191,6 +193,48 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         unlimited: false,
         displayName: info.displayName || modelKey,
       };
+    }
+
+    // Best-effort grouped 5h + weekly summary (retrieveUserQuotaSummary).
+    // Never fails usage reporting if unavailable.
+    const summaryQuotas = await fetchAntigravityQuotaSummary(accessToken, projectId, proxyOptions);
+    if (summaryQuotas && Object.keys(summaryQuotas).length > 0) {
+      const mergedSummary = { ...summaryQuotas };
+      const modelEntries = Object.entries(quotas);
+      const geminiModels = modelEntries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image"));
+      const claudeGptModels = modelEntries.filter(([k]) => k.startsWith("claude-") || k.startsWith("gpt-"));
+
+      if (mergedSummary.gemini_session && geminiModels.length > 0) {
+        const allGeminiExhausted = geminiModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
+        if (allGeminiExhausted && mergedSummary.gemini_session.remainingPercentage > 0) {
+          const maxResetAt = geminiModels.reduce((max, [, q]) =>
+            !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
+          );
+          mergedSummary.gemini_session = {
+            ...mergedSummary.gemini_session,
+            used: mergedSummary.gemini_session.total,
+            remainingPercentage: 0,
+            ...(maxResetAt ? { resetAt: maxResetAt } : {}),
+          };
+        }
+      }
+
+      if (mergedSummary.claude_gpt_session && claudeGptModels.length > 0) {
+        const allClaudeExhausted = claudeGptModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
+        if (allClaudeExhausted && mergedSummary.claude_gpt_session.remainingPercentage > 0) {
+          const maxResetAt = claudeGptModels.reduce((max, [, q]) =>
+            !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
+          );
+          mergedSummary.claude_gpt_session = {
+            ...mergedSummary.claude_gpt_session,
+            used: mergedSummary.claude_gpt_session.total,
+            remainingPercentage: 0,
+            ...(maxResetAt ? { resetAt: maxResetAt } : {}),
+          };
+        }
+      }
+
+      Object.assign(quotas, mergedSummary);
     }
 
     return {

@@ -5,7 +5,9 @@ const proxyAwareFetch = vi.fn(async (url) => ({
   status: 200,
   json: async () => url.includes(":loadCodeAssist")
     ? { cloudaicompanionProject: "project-1", currentTier: { name: "Pro" } }
-    : { models: {} },
+    : url.includes(":retrieveUserQuotaSummary")
+      ? { groups: [] }
+      : { models: {} },
   text: async () => "{}",
 }));
 
@@ -13,18 +15,25 @@ vi.mock("../../open-sse/utils/proxyFetch.js", () => ({
   proxyAwareFetch,
 }));
 
+const { _clearAntigravitySummaryCache } = await import("../../open-sse/services/usage/antigravityWeekly.js");
+
 describe("Antigravity usage headers", () => {
-  beforeEach(() => proxyAwareFetch.mockClear());
+  beforeEach(() => {
+    proxyAwareFetch.mockClear();
+    _clearAntigravitySummaryCache();
+  });
 
   it("uses the official IDE user agent and omits router-only source headers", async () => {
     const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
 
     await getAntigravityUsage("access-token", {});
 
-    expect(proxyAwareFetch).toHaveBeenCalledTimes(2);
+    expect(proxyAwareFetch).toHaveBeenCalledTimes(3);
     for (const [, options] of proxyAwareFetch.mock.calls) {
       expect(options.headers["User-Agent"]).toBe("antigravity/ide/2.11.0 darwin/arm64");
       expect(options.headers).not.toHaveProperty("x-request-source");
+      expect(options.headers).not.toHaveProperty("X-Client-Name");
+      expect(options.headers).not.toHaveProperty("X-Client-Version");
     }
   });
 

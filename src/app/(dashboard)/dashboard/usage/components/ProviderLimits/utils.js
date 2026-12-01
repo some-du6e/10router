@@ -386,16 +386,118 @@ export function parseQuotaData(provider, data) {
 
       case "antigravity":
         if (data.quotas) {
-          Object.entries(data.quotas).forEach(([modelKey, quota]) => {
+          const entries = Object.entries(data.quotas).filter(
+            ([k, q]) => q && typeof q === "object" && !/^tab_/i.test(k),
+          );
+          const summaryKeys = new Set([
+            "gemini_session",
+            "gemini_weekly",
+            "claude_gpt_session",
+            "claude_gpt_weekly",
+          ]);
+          const geminiModels = entries.filter(
+            ([k]) => !summaryKeys.has(k) && k.startsWith("gemini-") && !k.includes("image"),
+          );
+          const claudeGptModels = entries.filter(
+            ([k]) => !summaryKeys.has(k) && (k.startsWith("claude-") || k.startsWith("gpt-")),
+          );
+          const imageModels = entries.filter(
+            ([k]) => !summaryKeys.has(k) && k.includes("image"),
+          );
+          const otherModels = entries.filter(
+            ([k]) =>
+              !summaryKeys.has(k) &&
+              !k.startsWith("gemini-") &&
+              !k.startsWith("claude-") &&
+              !k.startsWith("gpt-") &&
+              !k.includes("image"),
+          );
+
+          const effRemaining = (q) =>
+            q.remainingPercentage !== undefined
+              ? q.remainingPercentage
+              : calculatePercentage(q.used, q.total);
+          const pushRow = (modelKey, quota, fallbackName) => {
             normalizedQuotas.push({
-              name: quota.displayName || modelKey,
-              modelKey: modelKey, // Keep modelKey for sorting
+              name: fallbackName || quota.displayName || modelKey,
+              modelKey,
               used: quota.used || 0,
               total: quota.total || 0,
               resetAt: quota.resetAt || null,
               remainingPercentage: quota.remainingPercentage,
             });
+          };
+
+          const geminiSession = data.quotas.gemini_session;
+          const geminiWeekly = data.quotas.gemini_weekly;
+          const claudeSession = data.quotas.claude_gpt_session;
+          const claudeWeekly = data.quotas.claude_gpt_weekly;
+
+          // 1. Gemini 5h pool
+          let emittedGemini5h = null;
+          if (geminiSession) {
+            pushRow("gemini_session", geminiSession, geminiSession.displayName || "Gemini (5h)");
+            emittedGemini5h = geminiSession;
+          } else if (geminiModels.length > 0) {
+            const rep = geminiModels.reduce((min, cur) =>
+              effRemaining(cur[1]) < effRemaining(min[1]) ? cur : min,
+            )[1];
+            const isDupWeekly =
+              Boolean(geminiWeekly) &&
+              Boolean(rep.resetAt) &&
+              rep.resetAt === geminiWeekly.resetAt &&
+              effRemaining(rep) === 0;
+            if (!isDupWeekly) {
+              pushRow("gemini", rep, "Gemini (5h)");
+              emittedGemini5h = rep;
+            }
+          }
+
+          // 2. Gemini weekly pool
+          if (geminiWeekly) {
+            pushRow("gemini_weekly", geminiWeekly, geminiWeekly.displayName || "Gemini (Weekly)");
+          }
+
+          // 3. Claude & GPT 5h pool
+          if (claudeSession) {
+            pushRow("claude_gpt_session", claudeSession, claudeSession.displayName || "Claude & GPT (5h)");
+          } else if (claudeGptModels.length > 0) {
+            const rep = claudeGptModels.reduce((min, cur) =>
+              effRemaining(cur[1]) < effRemaining(min[1]) ? cur : min,
+            )[1];
+            const isDupWeekly =
+              Boolean(claudeWeekly) &&
+              Boolean(rep.resetAt) &&
+              rep.resetAt === claudeWeekly.resetAt &&
+              effRemaining(rep) === 0;
+            if (!isDupWeekly) {
+              pushRow("claude_gpt", rep, "Claude & GPT (5h)");
+            }
+          }
+
+          // 4. Claude & GPT weekly pool
+          if (claudeWeekly) {
+            pushRow("claude_gpt_weekly", claudeWeekly, claudeWeekly.displayName || "Claude & GPT (Weekly)");
+          }
+
+          // 5. Image generation models — skip when sharing the exact same bucket as Gemini 5h
+          imageModels.forEach(([modelKey, quota]) => {
+            const sameAsGemini =
+              emittedGemini5h &&
+              Boolean(quota.resetAt) &&
+              quota.resetAt === emittedGemini5h.resetAt &&
+              Math.round(effRemaining(quota)) === Math.round(effRemaining(emittedGemini5h));
+            if (!sameAsGemini) {
+              pushRow(modelKey, quota);
+            }
           });
+
+          // 6. Any other uncategorized models
+          if (!claudeSession && !claudeWeekly) {
+            otherModels.forEach(([modelKey, quota]) => {
+              pushRow(modelKey, quota);
+            });
+          }
         }
         break;
 
@@ -636,17 +738,24 @@ export function parseQuotaData(provider, data) {
     return [];
   }
 
-  // Sort quotas according to PROVIDER_MODELS order
+  // Sort quotas according to PROVIDER_MODELS order (keep Antigravity pool rows first)
+  const ANTIGRAVITY_POOL_ORDER = {
+    gemini_session: 0,
+    gemini: 0,
+    gemini_weekly: 1,
+    claude_gpt_session: 2,
+    claude_gpt: 2,
+    claude_gpt_weekly: 3,
+  };
   const modelOrder = getModelsByProviderId(provider);
-  if (modelOrder.length > 0) {
-    const orderMap = new Map(modelOrder.map((m, i) => [m.id, i]));
-    
+  if (modelOrder.length > 0 || provider.toLowerCase() === "antigravity") {
+    const orderMap = new Map(modelOrder.map((m, i) => [m.id, i + 10]));
+
     normalizedQuotas.sort((a, b) => {
-      // Use modelKey for antigravity, otherwise use name
       const keyA = a.modelKey || a.name;
       const keyB = b.modelKey || b.name;
-      const orderA = orderMap.get(keyA) ?? 999;
-      const orderB = orderMap.get(keyB) ?? 999;
+      const orderA = ANTIGRAVITY_POOL_ORDER[keyA] ?? orderMap.get(keyA) ?? 999;
+      const orderB = ANTIGRAVITY_POOL_ORDER[keyB] ?? orderMap.get(keyB) ?? 999;
       return orderA - orderB;
     });
   }

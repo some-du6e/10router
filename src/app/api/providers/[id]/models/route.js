@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getProviderConnectionById } from "@/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
-import { GEMINI_CONFIG } from "@/lib/oauth/constants/oauth";
+import { GEMINI_CONFIG, ANTIGRAVITY_CONFIG } from "@/lib/oauth/constants/oauth";
+import { ANTIGRAVITY_IDE_USER_AGENT } from "open-sse/providers/shared.js";
+import { normalizeCloudCodeProjectId } from "open-sse/services/usage/shared.js";
 import { refreshGoogleToken, refreshCodexToken, saveRefreshedCredentials, updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveOllamaLocalHost } from "open-sse/config/providers.js";
 import { getModelsByProviderId } from "open-sse/config/providerModels.js";
@@ -14,6 +16,7 @@ import { toProxyOptions } from "@/lib/network/proxyRouting.js";
 import { resolveCursorModels } from "open-sse/services/cursorModels.js";
 
 const GEMINI_CLI_MODELS_URL = "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
+const ANTIGRAVITY_MODELS_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
 
 // The /codex/models endpoint gates each entry by minimal_client_version against this
 // value, and codex CLI's own manifest (openai/codex codex-rs/models-manager/models.json)
@@ -25,6 +28,35 @@ const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_ve
 const parseOpenAIStyleModels = (data) => {
   if (Array.isArray(data)) return data;
   return data?.data || data?.models || data?.results || [];
+};
+
+const parseAntigravityModels = (data) => {
+  if (!data?.models || typeof data.models !== "object" || Array.isArray(data.models)) {
+    return parseGeminiCliModels(data);
+  }
+  const seenDisplayNames = new Set();
+  const entries = Object.entries(data.models)
+    .filter(([id, info]) => !info?.isInternal && !info?.disabled && !/^tab_/i.test(id));
+  // Prefer canonical IDs (e.g. gemini-3.5-flash-lite) over legacy aliases (gemini-2.5-flash*)
+  // when Google gives multiple IDs the exact same displayName.
+  entries.sort(([idA], [idB]) => {
+    const legacyA = /^gemini-2\.5-/.test(idA) ? 1 : 0;
+    const legacyB = /^gemini-2\.5-/.test(idB) ? 1 : 0;
+    return legacyA - legacyB;
+  });
+  const models = [];
+  for (const [id, info] of entries) {
+    const displayName = info?.displayName?.trim();
+    if (displayName) {
+      if (seenDisplayNames.has(displayName)) continue;
+      seenDisplayNames.add(displayName);
+    }
+    models.push({
+      id,
+      name: displayName || info?.name || id,
+    });
+  }
+  return models;
 };
 
 const parseGeminiCliModels = (data) => {
@@ -81,29 +113,51 @@ const createOpenAIModelsConfig = (url) => ({
 });
 
 const getStaticProviderModels = (providerId) =>
-  getModelsByProviderId(providerId).map((model) => ({
-    ...model,
-    id: model.id,
-    name: model.name || model.id,
-  }));
+  getModelsByProviderId(providerId)
+    .filter((model) => !model?.hidden)
+    .map((model) => ({
+      ...model,
+      id: model.id,
+      name: model.name || model.id,
+    }));
+
+const resolveConnectionRoute = async (connection) => {
+  const route = toProxyOptions(
+    await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider),
+  );
+  if (route.blockedReason) {
+    return { blockedReason: route.blockedReason, fetchImpl: null, proxyOptions: null };
+  }
+  const useRoute = Boolean(
+    route.vercelRelayUrl || route.direct || (route.connectionProxyEnabled && route.connectionProxyUrl),
+  );
+  const fetchImpl = useRoute
+    ? async (url, options) => (await import("open-sse/utils/proxyFetch.js")).proxyAwareFetch(url, options, route)
+    : fetch;
+  return { blockedReason: null, fetchImpl, proxyOptions: useRoute ? route : null };
+};
 
 // Generic custom resolver for OAuth providers that need refresh-on-401 + token persist.
-// Receives a `fetchFn(token)` and returns parsed models or throws.
+// Receives a `fetchFn(token, connection, fetchImpl)` and returns parsed models or throws.
 const buildOAuthResolver = ({ refreshFn, fetchFn, parseFn, errorLabel }) => async (connection) => {
   const { accessToken, refreshToken } = connection;
   if (!accessToken) {
     return { error: "No valid token found", status: 401 };
   }
+  const { blockedReason, fetchImpl, proxyOptions } = await resolveConnectionRoute(connection);
+  if (blockedReason) {
+    return { error: `Request blocked: ${blockedReason}`, status: 502 };
+  }
   let warning;
   try {
-    let response = await fetchFn(accessToken, connection);
+    let response = await fetchFn(accessToken, connection, fetchImpl);
     if (!response.ok && (response.status === 401 || response.status === 403) && refreshToken) {
-      const refreshed = await refreshFn(connection);
+      const refreshed = await refreshFn(connection, proxyOptions);
       if (refreshed?.accessToken) {
         await saveRefreshedCredentials(connection.id, refreshed);
         connection.accessToken = refreshed.accessToken;
         if (refreshed.refreshToken) connection.refreshToken = refreshed.refreshToken;
-        response = await fetchFn(refreshed.accessToken, connection);
+        response = await fetchFn(refreshed.accessToken, connection, fetchImpl);
       }
     }
     if (response.ok) {
@@ -143,8 +197,8 @@ const PROVIDER_MODELS_CONFIG = {
   },
   codex: {
     customResolver: buildOAuthResolver({
-      refreshFn: (conn) => refreshCodexToken(conn.refreshToken),
-      fetchFn: (token) => fetch(CODEX_MODELS_URL, {
+      refreshFn: (conn, proxyOptions) => refreshCodexToken(conn.refreshToken, proxyOptions),
+      fetchFn: (token, _conn, fetchImpl = fetch) => fetchImpl(CODEX_MODELS_URL, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -158,13 +212,27 @@ const PROVIDER_MODELS_CONFIG = {
     })
   },
   antigravity: {
-    url: "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:models",
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    authHeader: "Authorization",
-    authPrefix: "Bearer ",
-    body: {},
-    parseResponse: (data) => data.models || []
+    customResolver: buildOAuthResolver({
+      refreshFn: (conn, proxyOptions) =>
+        refreshGoogleToken(conn.refreshToken, ANTIGRAVITY_CONFIG.clientId, ANTIGRAVITY_CONFIG.clientSecret, proxyOptions),
+      fetchFn: (token, conn, fetchImpl = fetch) => {
+        const projectId =
+          normalizeCloudCodeProjectId(conn.projectId) ||
+          normalizeCloudCodeProjectId(conn.providerSpecificData?.projectId);
+        const body = projectId ? { project: projectId } : {};
+        return fetchImpl(ANTIGRAVITY_MODELS_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`,
+            "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
+          },
+          body: JSON.stringify(body),
+        });
+      },
+      parseFn: parseAntigravityModels,
+      errorLabel: "Failed to fetch Antigravity models",
+    })
   },
   github: {
     url: "https://api.githubcopilot.com/models",

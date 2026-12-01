@@ -59,8 +59,8 @@ describe("Gemini 3.7 catalog", () => {
     const source = readFileSync(join(here, "../../cli/src/cli/menus/providers.js"), "utf8");
     const agCatalog = source.match(/\n  ag: \[([\s\S]*?)\n  \],/)?.[1] || "";
 
-    expect(agCatalog).toContain("gemini-3.7-flash-high");
-    expect(agCatalog).toContain("gemini-3.7-flash-medium");
-    expect(agCatalog).toContain("gemini-3.7-flash-low");
+    expect(agCatalog).toContain("claude-opus-5-5-high");
+    expect(agCatalog).toContain("claude-sonnet-5-5-high");
+    expect(agCatalog).toContain("gemini-3.8-flash-high");
   });
 });
