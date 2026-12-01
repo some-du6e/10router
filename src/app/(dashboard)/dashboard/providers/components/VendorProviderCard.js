@@ -89,14 +89,22 @@ export default function VendorProviderCard({ vendor, routes }) {
     const el = pillStripRef.current;
     if (!expanded || !el) return;
     const onWheel = (event) => {
+      if (event.ctrlKey) return;
       if (el.scrollWidth <= el.clientWidth) return;
       if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const lineHeight = 16;
+      const deltaPx =
+        event.deltaMode === 1
+          ? event.deltaY * lineHeight
+          : event.deltaMode === 2
+            ? event.deltaY * el.clientWidth
+            : event.deltaY;
       const maxScroll = el.scrollWidth - el.clientWidth;
-      const canScrollRight = event.deltaY > 0 && el.scrollLeft < maxScroll - 1;
-      const canScrollLeft = event.deltaY < 0 && el.scrollLeft > 1;
+      const canScrollRight = deltaPx > 0 && el.scrollLeft < maxScroll - 1;
+      const canScrollLeft = deltaPx < 0 && el.scrollLeft > 1;
       if (!canScrollRight && !canScrollLeft) return;
       event.preventDefault();
-      el.scrollLeft += event.deltaY;
+      el.scrollLeft += deltaPx;
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
