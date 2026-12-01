@@ -3,6 +3,7 @@ import { getProviderConnectionById } from "@/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
 import { GEMINI_CONFIG, ANTIGRAVITY_CONFIG } from "@/lib/oauth/constants/oauth";
 import { ANTIGRAVITY_IDE_USER_AGENT } from "open-sse/providers/shared.js";
+import { normalizeCloudCodeProjectId } from "open-sse/services/usage/shared.js";
 import { refreshGoogleToken, refreshCodexToken, saveRefreshedCredentials, updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveOllamaLocalHost } from "open-sse/config/providers.js";
 import { getModelsByProviderId } from "open-sse/config/providerModels.js";
@@ -120,23 +121,43 @@ const getStaticProviderModels = (providerId) =>
       name: model.name || model.id,
     }));
 
+const resolveConnectionRoute = async (connection) => {
+  const route = toProxyOptions(
+    await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider),
+  );
+  if (route.blockedReason) {
+    return { blockedReason: route.blockedReason, fetchImpl: null, proxyOptions: null };
+  }
+  const useRoute = Boolean(
+    route.vercelRelayUrl || route.direct || (route.connectionProxyEnabled && route.connectionProxyUrl),
+  );
+  const fetchImpl = useRoute
+    ? async (url, options) => (await import("open-sse/utils/proxyFetch.js")).proxyAwareFetch(url, options, route)
+    : fetch;
+  return { blockedReason: null, fetchImpl, proxyOptions: useRoute ? route : null };
+};
+
 // Generic custom resolver for OAuth providers that need refresh-on-401 + token persist.
-// Receives a `fetchFn(token)` and returns parsed models or throws.
+// Receives a `fetchFn(token, connection, fetchImpl)` and returns parsed models or throws.
 const buildOAuthResolver = ({ refreshFn, fetchFn, parseFn, errorLabel }) => async (connection) => {
   const { accessToken, refreshToken } = connection;
   if (!accessToken) {
     return { error: "No valid token found", status: 401 };
   }
+  const { blockedReason, fetchImpl, proxyOptions } = await resolveConnectionRoute(connection);
+  if (blockedReason) {
+    return { error: `Request blocked: ${blockedReason}`, status: 502 };
+  }
   let warning;
   try {
-    let response = await fetchFn(accessToken, connection);
+    let response = await fetchFn(accessToken, connection, fetchImpl);
     if (!response.ok && (response.status === 401 || response.status === 403) && refreshToken) {
-      const refreshed = await refreshFn(connection);
+      const refreshed = await refreshFn(connection, proxyOptions);
       if (refreshed?.accessToken) {
         await saveRefreshedCredentials(connection.id, refreshed);
         connection.accessToken = refreshed.accessToken;
         if (refreshed.refreshToken) connection.refreshToken = refreshed.refreshToken;
-        response = await fetchFn(refreshed.accessToken, connection);
+        response = await fetchFn(refreshed.accessToken, connection, fetchImpl);
       }
     }
     if (response.ok) {
@@ -176,8 +197,8 @@ const PROVIDER_MODELS_CONFIG = {
   },
   codex: {
     customResolver: buildOAuthResolver({
-      refreshFn: (conn) => refreshCodexToken(conn.refreshToken),
-      fetchFn: (token) => fetch(CODEX_MODELS_URL, {
+      refreshFn: (conn, proxyOptions) => refreshCodexToken(conn.refreshToken, proxyOptions),
+      fetchFn: (token, _conn, fetchImpl = fetch) => fetchImpl(CODEX_MODELS_URL, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -192,11 +213,14 @@ const PROVIDER_MODELS_CONFIG = {
   },
   antigravity: {
     customResolver: buildOAuthResolver({
-      refreshFn: (conn) => refreshGoogleToken(conn.refreshToken, ANTIGRAVITY_CONFIG.clientId, ANTIGRAVITY_CONFIG.clientSecret),
-      fetchFn: (token, conn) => {
-        const projectId = conn.projectId || conn.providerSpecificData?.projectId;
+      refreshFn: (conn, proxyOptions) =>
+        refreshGoogleToken(conn.refreshToken, ANTIGRAVITY_CONFIG.clientId, ANTIGRAVITY_CONFIG.clientSecret, proxyOptions),
+      fetchFn: (token, conn, fetchImpl = fetch) => {
+        const projectId =
+          normalizeCloudCodeProjectId(conn.projectId) ||
+          normalizeCloudCodeProjectId(conn.providerSpecificData?.projectId);
         const body = projectId ? { project: projectId } : {};
-        return fetch(ANTIGRAVITY_MODELS_URL, {
+        return fetchImpl(ANTIGRAVITY_MODELS_URL, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

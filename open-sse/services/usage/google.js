@@ -199,41 +199,42 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
     // Never fails usage reporting if unavailable.
     const summaryQuotas = await fetchAntigravityQuotaSummary(accessToken, projectId, proxyOptions);
     if (summaryQuotas && Object.keys(summaryQuotas).length > 0) {
+      const mergedSummary = { ...summaryQuotas };
       const modelEntries = Object.entries(quotas);
       const geminiModels = modelEntries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image"));
       const claudeGptModels = modelEntries.filter(([k]) => k.startsWith("claude-") || k.startsWith("gpt-"));
 
-      if (summaryQuotas.gemini_session && geminiModels.length > 0) {
+      if (mergedSummary.gemini_session && geminiModels.length > 0) {
         const allGeminiExhausted = geminiModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
-        if (allGeminiExhausted && summaryQuotas.gemini_session.remainingPercentage > 0) {
+        if (allGeminiExhausted && mergedSummary.gemini_session.remainingPercentage > 0) {
           const maxResetAt = geminiModels.reduce((max, [, q]) =>
             !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
           );
-          summaryQuotas.gemini_session = {
-            ...summaryQuotas.gemini_session,
-            used: summaryQuotas.gemini_session.total,
+          mergedSummary.gemini_session = {
+            ...mergedSummary.gemini_session,
+            used: mergedSummary.gemini_session.total,
             remainingPercentage: 0,
             ...(maxResetAt ? { resetAt: maxResetAt } : {}),
           };
         }
       }
 
-      if (summaryQuotas.claude_gpt_session && claudeGptModels.length > 0) {
+      if (mergedSummary.claude_gpt_session && claudeGptModels.length > 0) {
         const allClaudeExhausted = claudeGptModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
-        if (allClaudeExhausted && summaryQuotas.claude_gpt_session.remainingPercentage > 0) {
+        if (allClaudeExhausted && mergedSummary.claude_gpt_session.remainingPercentage > 0) {
           const maxResetAt = claudeGptModels.reduce((max, [, q]) =>
             !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
           );
-          summaryQuotas.claude_gpt_session = {
-            ...summaryQuotas.claude_gpt_session,
-            used: summaryQuotas.claude_gpt_session.total,
+          mergedSummary.claude_gpt_session = {
+            ...mergedSummary.claude_gpt_session,
+            used: mergedSummary.claude_gpt_session.total,
             remainingPercentage: 0,
             ...(maxResetAt ? { resetAt: maxResetAt } : {}),
           };
         }
       }
 
-      Object.assign(quotas, summaryQuotas);
+      Object.assign(quotas, mergedSummary);
     }
 
     return {

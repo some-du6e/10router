@@ -267,4 +267,92 @@ describe("Antigravity quota summary and dashboard grouping", () => {
       output: 10,
     });
   });
+
+  it("does not poison cached quota summary when reconciling exhausted per-model quotas", async () => {
+    let modelFraction = 0;
+    proxyAwareFetch.mockImplementation(async (url) => {
+      if (String(url).includes(":loadCodeAssist")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            cloudaicompanionProject: "proj-1",
+            currentTier: { name: "Antigravity" },
+          }),
+        };
+      }
+      if (String(url).includes(":retrieveUserQuotaSummary")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            groups: [
+              {
+                displayName: "Gemini Models",
+                buckets: [
+                  {
+                    bucketId: "gemini-5h",
+                    window: "5h",
+                    resetTime: "2026-12-01T09:00:00Z",
+                    remainingFraction: 0.75,
+                  },
+                ],
+              },
+            ],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          models: {
+            "gemini-3-flash": {
+              displayName: "Gemini 3 Flash",
+              quotaInfo: { remainingFraction: modelFraction, resetTime: "2026-12-01T09:00:00Z" },
+            },
+          },
+        }),
+      };
+    });
+
+    // First poll: all Gemini models exhausted -> reconciled to 0%
+    const first = await getAntigravityUsage("token-cache-test", {});
+    expect(first.quotas.gemini_session.remainingPercentage).toBe(0);
+
+    // Second poll within cache TTL: models recovered -> cached summary must still hold 75%
+    modelFraction = 0.75;
+    const second = await getAntigravityUsage("token-cache-test", {});
+    expect(second.quotas.gemini_session.remainingPercentage).toBeCloseTo(75, 5);
+  });
+
+  it("does not collapse rows whose resetAt is null", () => {
+    const rows = parseQuotaData("antigravity", {
+      quotas: {
+        "gemini-3-flash": {
+          displayName: "Gemini 3 Flash",
+          used: 1000,
+          total: 1000,
+          remainingPercentage: 0,
+          resetAt: null,
+        },
+        gemini_weekly: {
+          displayName: "Gemini (Weekly)",
+          used: 500,
+          total: 1000,
+          remainingPercentage: 50,
+          resetAt: null,
+        },
+        "gemini-3.1-flash-image": {
+          displayName: "Gemini 3.1 Flash Image",
+          used: 1000,
+          total: 1000,
+          remainingPercentage: 0,
+          resetAt: null,
+        },
+      },
+    });
+
+    expect(rows.map((r) => r.modelKey)).toEqual(["gemini", "gemini_weekly", "gemini-3.1-flash-image"]);
+  });
 });

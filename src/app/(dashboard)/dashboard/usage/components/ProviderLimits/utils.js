@@ -444,6 +444,7 @@ export function parseQuotaData(provider, data) {
             )[1];
             const isDupWeekly =
               Boolean(geminiWeekly) &&
+              Boolean(rep.resetAt) &&
               rep.resetAt === geminiWeekly.resetAt &&
               effRemaining(rep) === 0;
             if (!isDupWeekly) {
@@ -466,6 +467,7 @@ export function parseQuotaData(provider, data) {
             )[1];
             const isDupWeekly =
               Boolean(claudeWeekly) &&
+              Boolean(rep.resetAt) &&
               rep.resetAt === claudeWeekly.resetAt &&
               effRemaining(rep) === 0;
             if (!isDupWeekly) {
@@ -482,6 +484,7 @@ export function parseQuotaData(provider, data) {
           imageModels.forEach(([modelKey, quota]) => {
             const sameAsGemini =
               emittedGemini5h &&
+              Boolean(quota.resetAt) &&
               quota.resetAt === emittedGemini5h.resetAt &&
               Math.round(effRemaining(quota)) === Math.round(effRemaining(emittedGemini5h));
             if (!sameAsGemini) {

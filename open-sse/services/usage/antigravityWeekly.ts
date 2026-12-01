@@ -4,10 +4,12 @@
  * Failure never breaks existing per-model quota reporting.
  */
 
+import { createHash } from "node:crypto";
 import { U, parseResetTime, fetchWithTimeout } from "./shared.js";
 import { ANTIGRAVITY_IDE_USER_AGENT } from "../../providers/shared.js";
 
 const WEEKLY_CACHE_TTL_MS = 180_000;
+const MAX_CACHE_ENTRIES = 256;
 
 export interface AntigravityQuotaEntry {
   used: number;
@@ -25,7 +27,31 @@ type CacheEntry =
 const summaryCache = new Map<string, CacheEntry>();
 
 function cacheKey(accessToken: string, projectId: string | null | undefined): string {
-  return `${accessToken}::${projectId || ""}`;
+  const tokenHash = createHash("sha256").update(accessToken).digest("hex");
+  return `${tokenHash}::${projectId || ""}`;
+}
+
+function cloneQuotas(
+  quotas: Record<string, AntigravityQuotaEntry>,
+): Record<string, AntigravityQuotaEntry> {
+  const copy: Record<string, AntigravityQuotaEntry> = {};
+  for (const [key, entry] of Object.entries(quotas)) {
+    copy[key] = { ...entry };
+  }
+  return copy;
+}
+
+function pruneSummaryCache(now: number): void {
+  for (const [k, entry] of summaryCache.entries()) {
+    if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+      summaryCache.delete(k);
+    }
+  }
+  while (summaryCache.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = summaryCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    summaryCache.delete(oldestKey);
+  }
 }
 
 export function _clearAntigravitySummaryCache(): void {
@@ -146,11 +172,13 @@ export async function fetchAntigravityQuotaSummary(
   projectId: string | null | undefined,
   proxyOptions: unknown = null,
 ): Promise<Record<string, AntigravityQuotaEntry>> {
+  const now = Date.now();
+  pruneSummaryCache(now);
   const key = cacheKey(accessToken, projectId);
 
   const hit = summaryCache.get(key);
-  if (hit?.promise) return hit.promise;
-  if (hit && hit.expiresAt > Date.now()) return hit.result;
+  if (hit?.promise) return cloneQuotas(await hit.promise);
+  if (hit && hit.expiresAt > now) return cloneQuotas(hit.result);
 
   const promise = (async () => {
     try {
@@ -188,11 +216,12 @@ export async function fetchAntigravityQuotaSummary(
   try {
     const result = await promise;
     if (result && Object.keys(result).length > 0) {
-      summaryCache.set(key, { result, expiresAt: Date.now() + WEEKLY_CACHE_TTL_MS });
+      summaryCache.set(key, { result: cloneQuotas(result), expiresAt: Date.now() + WEEKLY_CACHE_TTL_MS });
+      pruneSummaryCache(Date.now());
     } else {
       summaryCache.delete(key);
     }
-    return result;
+    return cloneQuotas(result);
   } catch {
     summaryCache.delete(key);
     return {};
