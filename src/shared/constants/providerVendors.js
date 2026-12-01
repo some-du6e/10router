@@ -50,7 +50,7 @@ export const RANK_ORDER = [
   // "Don't care"
   "together", "fireworks", "ollama", "cline", "kilo", "chutes", "siliconflow", "nebius",
   "hyperbolic", "featherless", "venice", "baidu", "blackbox", "morph", "poolside", "qoder",
-  "codebuddy", "commandcode", "alitp-intl", "bazaarlink", "api-airforce", "llm7", "local-device", "searxng",
+  "codebuddy", "commandcode", "alitp-intl", "local-device", "searxng",
 ];
 
 const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));
