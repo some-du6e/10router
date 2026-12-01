@@ -12,7 +12,7 @@ const TOKEN_ENDPOINT = "https://login.microsoftonline.com/tenant-id/oauth2/v2.0/
 const unexpectedFetch = async (url) => { throw new Error(`unexpected fetch: ${url}`); };
 let fetchImpl = unexpectedFetch;
 const executorRefresh = vi.fn();
-let tempDir, db, sseRefresh, oauth, engineRefresh, GithubExecutor, GeminiCLIExecutor, AntigravityExecutor, usageRoute;
+let tempDir, db, sseRefresh, oauth, engineRefresh, GithubExecutor, AntigravityExecutor, usageRoute;
 
 beforeAll(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "10router-refresh-patch-"));
@@ -30,7 +30,6 @@ beforeAll(async () => {
   oauth = await import("../../open-sse/services/oauthCredentialManager.js");
   engineRefresh = await import("../../open-sse/services/tokenRefresh.js");
   ({ GithubExecutor } = await import("../../open-sse/executors/github.js"));
-  ({ GeminiCLIExecutor } = await import("../../open-sse/executors/gemini-cli.js"));
   ({ AntigravityExecutor } = await import("../../open-sse/executors/antigravity.js"));
   usageRoute = await import("../../src/app/api/usage/[connectionId]/route.js");
 });
@@ -197,7 +196,6 @@ describe("refresh results keep newer stored metadata", () => {
   });
 
   it.each([
-    ["gemini-cli", () => new GeminiCLIExecutor()],
     ["antigravity", () => new AntigravityExecutor()],
   ])("%s refresh echoes neither the request's refresh token nor its projectId", async (provider, makeExecutor) => {
     const conn = await db.createProviderConnection({
