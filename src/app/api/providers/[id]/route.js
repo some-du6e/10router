@@ -143,7 +143,15 @@ export async function PUT(request, { params }) {
     if (isActive !== undefined) updateData.isActive = isActive;
     if (apiKey && existing.authType === "apikey") updateData.apiKey = apiKey;
     if (testStatus !== undefined) updateData.testStatus = testStatus;
-    if (lastError !== undefined) updateData.lastError = lastError;
+    if (lastError !== undefined) {
+      updateData.lastError = lastError;
+      if (lastError === null) {
+        updateData.validationUrl = null;
+        updateData.validationLinkText = null;
+        updateData.appealUrl = null;
+        updateData.appealLinkText = null;
+      }
+    }
     if (lastErrorAt !== undefined) updateData.lastErrorAt = lastErrorAt;
     if (errorCode !== undefined) updateData.errorCode = errorCode;
     // Subscription price for the API-value badge. null clears it (hides the

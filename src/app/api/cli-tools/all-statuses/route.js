@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { GET as claudeGet } from "../claude-settings/route";
 import { GET as codexGet } from "../codex-settings/route";
+import { GET as antigravityGet } from "../antigravity-settings/route";
 import { GET as opencodeGet } from "../opencode-settings/route";
 import { GET as droidGet } from "../droid-settings/route";
 import { GET as openclawGet } from "../openclaw-settings/route";
@@ -19,6 +20,7 @@ import { GET as devinGet } from "../devin-settings/route";
 const STATUS_GETTERS = {
   claude: claudeGet,
   codex: codexGet,
+  antigravity: antigravityGet,
   opencode: opencodeGet,
   droid: droidGet,
   openclaw: openclawGet,

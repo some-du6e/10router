@@ -14,6 +14,7 @@ import {
   parsePastedCallback,
   PROXY_OAUTH_PROVIDERS,
 } from "@/shared/utils/oauthCallbackBinding.js";
+import { safeHttpsUrl } from "open-sse/utils/googleValidation.js";
 
 const openWindow = (url, target, features) => window.open(url, target, features);
 const CODEX_CALLBACK_URL = "http://127.0.0.1:1455/auth/callback";
@@ -60,6 +61,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const [authData, setAuthData] = useState(null);
   const [callbackUrl, setCallbackUrl] = useState("");
   const [error, setError] = useState(null);
+  const [errorAction, setErrorAction] = useState(null);
   const [isDeviceCode, setIsDeviceCode] = useState(false);
   const [deviceData, setDeviceData] = useState(null);
   const [polling, setPolling] = useState(false);
@@ -71,6 +73,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const popupRef = useRef(null);
   const codexProxyRef = useRef(false);
   const signInAttemptRef = useRef(null);
+  const exchangeControllerRef = useRef(null);
   const openedRef = useRef(false);
   const { copied, copy } = useCopyToClipboard();
 
@@ -82,6 +85,8 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const cancelSignIn = useCallback(() => {
     signInAttemptRef.current?.abort();
     signInAttemptRef.current = null;
+    exchangeControllerRef.current?.abort();
+    exchangeControllerRef.current = null;
     if (codexProxyRef.current) {
       codexProxyRef.current = false;
       queueCodexProxyOperation(stopCodexProxy);
@@ -111,10 +116,14 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   // Resolves true once the connection is saved.
   const exchangeTokens = useCallback(async (code, state) => {
     if (!authData) return false;
+    exchangeControllerRef.current?.abort();
+    const controller = new AbortController();
+    exchangeControllerRef.current = controller;
     try {
       const res = await fetch(`/api/oauth/${provider}/exchange`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           code,
           redirectUri: authData.redirectUri,
@@ -125,15 +134,30 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (controller.signal.aborted) return false;
+      if (!res.ok) {
+        const safeValidationUrl = safeHttpsUrl(data.validationUrl);
+        const actionUrl = safeValidationUrl || safeHttpsUrl(data.appealUrl);
+        const actionLabel = safeValidationUrl
+          ? (data.validationLinkText || "Verify your account")
+          : (data.appealLinkText || "Submit appeal");
+        setErrorAction(actionUrl ? { url: actionUrl, label: actionLabel } : null);
+        throw new Error(data.error);
+      }
 
+      setErrorAction(null);
       setStep("success");
       onSuccess?.(data);
       return true;
     } catch (err) {
+      if (controller.signal.aborted || err?.name === "AbortError") return false;
       setError(err.message);
       setStep("error");
       return false;
+    } finally {
+      if (exchangeControllerRef.current === controller) {
+        exchangeControllerRef.current = null;
+      }
     }
   }, [authData, provider, onSuccess, oauthMeta]);
 
@@ -244,6 +268,8 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   // Start OAuth flow
   const startOAuthFlow = useCallback(async (codexMethod) => {
     if (!provider) return;
+    exchangeControllerRef.current?.abort();
+    exchangeControllerRef.current = null;
     if (provider === "codex" && !codexMethod) {
       setStep("choose");
       return;
@@ -251,6 +277,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
     let attemptSignal;
     try {
       setError(null);
+      setErrorAction(null);
 
       // Trae/Windsurf: proxy OAuth (browser mode) — handled by dedicated flow.
       // Paste-token mode is handled by handleManualSubmit (no /authorize call).
@@ -467,9 +494,12 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
       // Guard against StrictMode/effect re-runs auto-opening multiple tabs.
       if (openedRef.current) return;
       openedRef.current = true;
+      exchangeControllerRef.current?.abort();
+      exchangeControllerRef.current = null;
       setAuthData(null);
       setCallbackUrl("");
       setError(null);
+      setErrorAction(null);
       setIsDeviceCode(false);
       setDeviceData(null);
       setPolling(false);
@@ -644,6 +674,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const handleManualSubmit = async () => {
     try {
       setError(null);
+      setErrorAction(null);
 
       // Paste-token mode (Trae/Windsurf): token goes straight to /exchange
       if (authMode === "paste-token" && PASTE_TOKEN_PROVIDERS[provider]) {
@@ -953,9 +984,23 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
               <span className="material-symbols-outlined text-3xl text-red-600">error</span>
             </div>
             <h3 className="text-lg font-semibold mb-2">Connection Failed</h3>
-            <p className="text-sm text-red-600 mb-4">{error}</p>
+            <p className="text-sm text-red-600 mb-4 break-words">{error}</p>
+            {errorAction && (
+              <div className="mb-4">
+                <a
+                  href={errorAction.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90 transition-opacity"
+                >
+                  <span>{errorAction.label}</span>
+                  <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+                </a>
+              </div>
+            )}
             <div className="flex gap-2">
               <Button onClick={() => {
+                setErrorAction(null);
                 if (provider === "codex") {
                   cancelSignIn();
                   setAuthData(null);

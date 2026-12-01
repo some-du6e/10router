@@ -24,8 +24,8 @@ export function detectClientTool(headers = {}, body = {}) {
   const initiator = (headers["x-initiator"] || headers["X-Initiator"] || "").toLowerCase();
   const originator = (headers["originator"] || "").toLowerCase();
 
-  // Antigravity: detected via body field (not header)
-  if (body.userAgent === "antigravity") return "antigravity";
+  // Antigravity: detected via body field (v1internal) or CLI/App gateway User-Agent
+  if (body.userAgent === "antigravity" || ua.includes("antigravity/")) return "antigravity";
 
   // GitHub Copilot / OAI compatible extension using Copilot chat headers
   if (ua.includes("githubcopilotchat") || openaiIntent === "conversation-panel" || initiator === "user") {

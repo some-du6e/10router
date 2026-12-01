@@ -39,6 +39,7 @@ export function writeConfig<T>(db: ConfigWriteDb, fn: () => T): T {
 const RUNTIME_FIELD_PREFIXES: readonly string[] = ["modelLock_", "modelLimit_", "modelNoHeaders_", "providerReset_", "authDemote_", "authFail"];
 const RUNTIME_FIELDS: ReadonlySet<string> = new Set([
   "updatedAt", "backoffLevel", "lastError", "lastErrorAt", "errorCode", "testStatus", "lastTested",
+  "validationUrl", "validationLinkText", "appealUrl", "appealLinkText",
   "lastUsedAt", "consecutiveUseCount", "rateLimitedUntil", "authDemoteOkAt", "autoDisabledAt", "autoDisabledReason",
   "accessToken", "refreshToken", "expiresAt", "expiresIn", "tokenType", "idToken", "lastRefreshAt",
   "lastPingAt", "lastPingedResetAt", "lastPingedResetKey",

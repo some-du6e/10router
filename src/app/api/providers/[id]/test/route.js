@@ -16,6 +16,10 @@ export async function POST(request, { params }) {
       error: result.error,
       refreshed: result.refreshed || false,
       latencyMs: result.latencyMs || 0,
+      ...(result.validationUrl ? { validationUrl: result.validationUrl } : {}),
+      ...(result.validationLinkText ? { validationLinkText: result.validationLinkText } : {}),
+      ...(result.appealUrl ? { appealUrl: result.appealUrl } : {}),
+      ...(result.appealLinkText ? { appealLinkText: result.appealLinkText } : {}),
     });
   } catch (error) {
     console.log("Error testing connection:", error);
