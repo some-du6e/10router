@@ -268,6 +268,8 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   // Start OAuth flow
   const startOAuthFlow = useCallback(async (codexMethod) => {
     if (!provider) return;
+    exchangeControllerRef.current?.abort();
+    exchangeControllerRef.current = null;
     if (provider === "codex" && !codexMethod) {
       setStep("choose");
       return;
