@@ -16,7 +16,6 @@ on:
       - "open-sse/utils/tokenExpiry.js"
       - "open-sse/executors/github.js"
       - "open-sse/executors/antigravity.js"
-      - "open-sse/executors/gemini-cli.js"
       - "open-sse/services/kiroModels.js"
       - "src/lib/oauth/kiroExternalIdp.js"
       - "open-sse/handlers/chatCore.js"
@@ -116,7 +115,6 @@ jobs:
           open-sse/utils/tokenExpiry.js
           open-sse/executors/github.js
           open-sse/executors/antigravity.js
-          open-sse/executors/gemini-cli.js
           tests/unit/gateway-refresh-persistence.test.js
           tests/unit/refresh-metadata-patch.test.js
           tests/unit/kiro-external-idp.test.js
