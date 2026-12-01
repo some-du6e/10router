@@ -666,11 +666,6 @@
     "noAuth": true,
     "format": "openai"
   },
-  "nanobanana": {
-    "baseUrl": "https://api.nanobananaapi.ai/v1/chat/completions",
-    "validateUrl": "https://api.nanobananaapi.ai/v1/models",
-    "format": "openai"
-  },
   "nebius": {
     "baseUrl": "https://api.studio.nebius.ai/v1/chat/completions",
     "validateUrl": "https://api.studio.nebius.ai/v1/models",

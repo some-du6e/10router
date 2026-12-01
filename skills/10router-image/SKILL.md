@@ -78,7 +78,6 @@ Common fields above work everywhere. These add/override:
 | `gemini` (nano-banana) | — | Only `prompt`; ignores `size`/`n` |
 | `codex` (gpt-5.4-image) | `image`, `images[]`, `image_detail`, `output_format`, `background` | SSE stream; **ChatGPT Plus/Pro required** |
 | `huggingface` | — | Only `prompt`; returns single image |
-| `nanobanana` | `image`, `images[]` (edit mode) | `size` → aspect ratio; async polling |
 | `fal-ai` | `image` (img2img) | `n` → `num_images`; `size` → ratio; async |
 | `stability-ai` | `style` (preset), `output_format` | `size` → `aspect_ratio` |
 | `black-forest-labs` (FLUX) | `image` (ref) | `size` → exact `width`/`height`; async |

@@ -4,7 +4,7 @@
  * Covers:
  *  - OpenAI-compatible format (openai, minimax, openrouter)
  *  - Gemini format (generateContent API)
- *  - Provider-specific formats (nanobanana, sdwebui)
+ *  - Provider-specific formats (sdwebui)
  *  - Response normalization to OpenAI format
  *  - Error handling (missing prompt, invalid model)
  */
@@ -154,57 +154,6 @@ describe("handleImageGenerationCore", () => {
         }),
       })
     );
-  });
-
-  it("generates image with NanoBanana format", async () => {
-    vi.useFakeTimers();
-    global.fetch
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ code: 200, data: { taskId: "task-123" } }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            data: {
-              successFlag: 1,
-              response: { resultImageUrl: "https://example.com/nanobanana.png" },
-            },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        )
-      );
-
-    const pending = handleImageGenerationCore({
-      body: { prompt: "A robot", n: 2, size: "1024x1792" },
-      modelInfo: { provider: "nanobanana", model: "nanobanana-flash" },
-      credentials: { apiKey: "test-key" },
-      log: null,
-    });
-
-    await vi.advanceTimersByTimeAsync(1500);
-    const result = await pending;
-
-    expect(result.success).toBe(true);
-    const fetchCall = global.fetch.mock.calls[0];
-    const requestBody = JSON.parse(fetchCall[1].body);
-    expect(requestBody.type).toBe("TEXTTOIAMGE");
-    expect(requestBody.numImages).toBe(2);
-    expect(requestBody.image_size).toBe("9:16");
-    expect(global.fetch).toHaveBeenNthCalledWith(
-      2,
-      "https://api.nanobananaapi.ai/api/v1/nanobanana/record-info?taskId=task-123",
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: "Bearer test-key",
-        }),
-      })
-    );
-
-    const responseBody = await result.response.json();
-    expect(responseBody.data[0].url).toBe("https://example.com/nanobanana.png");
   });
 
   it("generates image with SD WebUI format", async () => {

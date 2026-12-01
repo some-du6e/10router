@@ -498,7 +498,6 @@ export async function POST(request) {
         case "ollama":
         case "ollama-local":
         case "assemblyai":
-        case "nanobanana":
         case "chutes":
         case "xiaomi-mimo":
         case "xiaomi-tokenplan":
