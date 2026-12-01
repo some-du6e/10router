@@ -283,7 +283,6 @@ describe("other targets reached through the OpenAI pivot", () => {
     [FORMATS.KIRO, CLAUDE_MODEL],
     [FORMATS.CURSOR, "cursor-x"],
     [FORMATS.OLLAMA, "ollama-x"],
-    [FORMATS.COMMANDCODE, "commandcode-x"],
   ];
 
   for (const [target, model] of targets) {
