@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -76,10 +76,39 @@ EndpointPill.propTypes = {
 export default function VendorProviderCard({ vendor, routes }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  const pillStripRef = useRef(null);
 
   const activeCount = routes.filter((r) => r.connected > 0 || r.isReady).length;
   const visible = expanded ? routes : routes.slice(0, VISIBLE_PILLS);
   const hiddenCount = routes.length - visible.length;
+
+  // Let vertical mouse-wheel scrolling pan an expanded pill strip horizontally
+  // while it still has horizontal room, without hijacking normal page scroll
+  // on collapsed cards or past the ends of the strip.
+  useEffect(() => {
+    const el = pillStripRef.current;
+    if (!expanded || !el) return;
+    const onWheel = (event) => {
+      if (event.ctrlKey) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const lineHeight = 16;
+      const deltaPx =
+        event.deltaMode === 1
+          ? event.deltaY * lineHeight
+          : event.deltaMode === 2
+            ? event.deltaY * el.clientWidth
+            : event.deltaY;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const canScrollRight = deltaPx > 0 && el.scrollLeft < maxScroll - 1;
+      const canScrollLeft = deltaPx < 0 && el.scrollLeft > 1;
+      if (!canScrollRight && !canScrollLeft) return;
+      event.preventDefault();
+      el.scrollLeft += deltaPx;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [expanded]);
 
   // The card navigates on click, but is not itself a <Link>: it contains the
   // endpoint pills (links) and the +N button, and nesting interactive elements
@@ -139,7 +168,11 @@ export default function VendorProviderCard({ vendor, routes }) {
             </div>
           </div>
         </div>
-        <div className="mt-3 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
+        <div
+          ref={pillStripRef}
+          onClick={(e) => e.stopPropagation()}
+          className="mt-3 -mb-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto overflow-y-hidden pb-1"
+        >
           {visible.map((route) => (
             <EndpointPill key={route.id} route={route} />
           ))}
