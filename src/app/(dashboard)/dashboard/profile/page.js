@@ -25,7 +25,7 @@ function getLocaleFromCookie() {
 const DEFAULT_BLOCKED_BILLING = ["payg", "freeTier", "custom"];
 const AUTO_COMBO_BILLING_OPTIONS = [
   { set: "subscription", label: "Subscriptions", hint: "Flat-rate plans you log in to: Claude Code, Codex, Copilot" },
-  { set: "free", label: "Free", hint: "No billing at all: Kiro, Gemini CLI, OpenCode" },
+  { set: "free", label: "Free", hint: "No billing at all: Kiro, OpenCode" },
   { set: "custom", label: "Custom endpoints", hint: "Endpoints you added yourself. Off by default since most bill per token" },
   { set: "freeTier", label: "Free tiers", hint: "Free up to a limit, then paid: OpenRouter, Gemini API" },
   { set: "payg", label: "Pay per token", hint: "API keys billed by usage: OpenAI, Anthropic, Groq" },

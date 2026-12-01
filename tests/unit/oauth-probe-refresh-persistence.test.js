@@ -111,7 +111,7 @@ describe("connection tests save a token refresh as soon as it succeeds", () => {
     expectTokensSaved();
   });
 
-  it.each(["gemini-cli", "antigravity", "cline"])("saves %s rotation when its probe throws", async (provider) => {
+  it.each(["antigravity", "cline"])("saves %s rotation when its probe throws", async (provider) => {
     get.mockResolvedValue({ ...connection, provider });
     expired.mockReturnValue(true);
     stubFetch(tokenReply, new Error("provider unreachable"));
@@ -119,7 +119,7 @@ describe("connection tests save a token refresh as soon as it succeeds", () => {
     expectTokensSaved();
   });
 
-  it.each(["gemini-cli", "antigravity"])("saves %s rotation when its probe returns 403", async (provider) => {
+  it.each(["antigravity"])("saves %s rotation when its probe returns 403", async (provider) => {
     get.mockResolvedValue({ ...connection, provider });
     expired.mockReturnValue(true);
     stubFetch(tokenReply, () => Response.json({ error: { message: "Project denied" } }, { status: 403 }));
@@ -244,7 +244,7 @@ describe("connection tests save a token refresh as soon as it succeeds", () => {
 });
 
 describe("connection tests share the request path's refresh lock", () => {
-  it.each(["claude", "gemini-cli", "antigravity", "kiro", "cline"])("refreshes %s inside withCredentialRefreshLock", async (provider) => {
+  it.each(["claude", "antigravity", "kiro", "cline"])("refreshes %s inside withCredentialRefreshLock", async (provider) => {
     get.mockResolvedValue({ ...connection, provider });
     expired.mockReturnValue(true);
     stubFetch(tokenReply, status(200));
@@ -254,7 +254,7 @@ describe("connection tests share the request path's refresh lock", () => {
   });
 
   it("takes a refresh a request already started instead of spending the token again", async () => {
-    get.mockResolvedValue({ ...connection, provider: "gemini-cli" });
+    get.mockResolvedValue({ ...connection, provider: "antigravity" });
     expired.mockReturnValue(true);
     lock.mockImplementation(async () => ({ accessToken: "new-access", refreshToken: "new-refresh", expiresIn: 3600 }));
     const fetch = stubFetch(status(200));

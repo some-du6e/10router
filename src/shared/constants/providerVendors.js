@@ -20,7 +20,7 @@
 export const VENDORS = [
   { id: "openai", name: "OpenAI", icon: "openai", color: "#000000", routes: [["codex", "Codex"], ["openai", "API"], ["azure", "Azure"]] },
   { id: "anthropic", name: "Anthropic", icon: "anthropic", color: "#D97757", routes: [["claude", "Claude Code"], ["anthropic", "API"]] },
-  { id: "google", name: "Google", icon: "gemini", color: "#4285F4", routes: [["gemini-cli", "Gemini CLI"], ["gemini", "API"], ["vertex", "Vertex"], ["antigravity", "Antigravity"], ["vertex-partner", "Partner"], ["nanobanana", "NanoBanana"], ["google-tts", "TTS"], ["google-pse", "Search"]] },
+  { id: "google", name: "Google", icon: "gemini", color: "#4285F4", routes: [["antigravity", "Antigravity"], ["gemini", "API"], ["vertex", "Vertex"], ["vertex-partner", "Partner"], ["nanobanana", "NanoBanana"], ["google-tts", "TTS"], ["google-pse", "Search"]] },
   { id: "xai", name: "xAI", icon: "xai", color: "#000000", routes: [["grok-cli", "Grok CLI"], ["xai", "API"], ["grok-web", "Web"]] },
   { id: "zai", name: "Z.ai / GLM", icon: "glm", color: "#3B82F6", routes: [["glm", "Coding Plan"], ["glm-cn", "API (CN)"]] },
   { id: "moonshot", name: "Moonshot", icon: "kimi", color: "#000000", routes: [["kimi", "Kimi"], ["kimchi", "Kimchi"]] },

@@ -197,7 +197,7 @@ describe("the next combo model gets the client's Gemini thinking settings", () =
 
   it("the request envelope gets no generationConfig the client didn't send", async () => {
     const clientBody = { request: { contents: [{ role: "user", parts: [{ text: "hi" }] }] } };
-    await runAttempts(clientBody, [["gemini-cli", "thinking-model(high)", "gemini-cli"], ["gemini-cli", "thinking-model", "gemini-cli"]]);
+    await runAttempts(clientBody, [["antigravity", "thinking-model(high)", "antigravity"], ["antigravity", "thinking-model", "antigravity"]]);
     expect(sent[0].request.generationConfig.thinkingConfig).toBeTruthy();
     expect(sent[1].request.generationConfig).toBeUndefined();
   });

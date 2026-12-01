@@ -4,7 +4,7 @@ const { clearScreen } = require("./display");
 
 // Provider alias order: OAuth first, then API Key (matches ModelSelectModal)
 const PROVIDER_ALIAS_ORDER = [
-  "cc", "ag", "cx", "if", "qw", "gc", "gh", "kr",
+  "cc", "ag", "cx", "if", "qw", "gh", "kr",
   "openrouter", "glm", "kimi", "minimax", "openai", "anthropic", "gemini"
 ];
 
@@ -15,7 +15,6 @@ const PROVIDER_ALIAS_NAMES = {
   cx: "OpenAI Codex",
   if: "iFlow AI",
   qw: "Qwen Code",
-  gc: "Gemini CLI",
   gh: "GitHub Copilot",
   kr: "Kiro AI",
   openrouter: "OpenRouter",

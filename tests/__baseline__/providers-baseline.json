@@ -33,7 +33,7 @@
     },
     "retry": {
       "429": {
-        "attempts": 3
+        "attempts": 6
       },
       "500": {
         "attempts": 3
@@ -276,19 +276,6 @@
     "validateUrl": "https://api.fireworks.ai/inference/v1/models",
     "format": "openai"
   },
-  "gemini-cli": {
-    "baseUrl": "https://cloudcode-pa.googleapis.com/v1internal",
-    "format": "gemini-cli",
-    "cliVersion": "0.34.0",
-    "apiClient": "google-genai-sdk/1.41.0 gl-node/v22.19.0",
-    "usage": {
-      "quotaUrl": "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
-      "loadCodeAssistUrl": "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist"
-    },
-    "clientId": "681255809395-oo8ft2oprdrnp9e3aqf6av3hmdib135j.apps.googleusercontent.com",
-    "clientSecret": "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",
-    "tokenUrl": "https://oauth2.googleapis.com/token"
-  },
   "gemini": {
     "baseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
     "format": "gemini",
@@ -437,6 +424,9 @@
   "groq": {
     "baseUrl": "https://api.groq.com/openai/v1/chat/completions",
     "validateUrl": "https://api.groq.com/openai/v1/models",
+    "usage": {
+      "url": "https://api.groq.com/openai/v1/models"
+    },
     "format": "openai"
   },
   "hyperbolic": {
@@ -719,6 +709,9 @@
   "opencode-go": {
     "baseUrl": "https://opencode.ai/zen/go/v1/chat/completions",
     "headers": {},
+    "usage": {
+      "url": "https://opencode.ai/zen/go/v1/usage"
+    },
     "format": "openai",
     "transports": [
       {

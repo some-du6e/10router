@@ -88,13 +88,6 @@ const providerConnections = [
     hoursAgo: 0.5,
   }),
   connection({
-    id: "demo-gemini-cli",
-    provider: "gemini-cli",
-    authType: "oauth",
-    name: "Gemini CLI",
-    email: "alex@northstar.dev",
-  }),
-  connection({
     id: "demo-kiro",
     provider: "kiro",
     authType: "oauth",

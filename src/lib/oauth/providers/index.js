@@ -8,7 +8,6 @@ import claude from "./claude.js";
 import codex from "./codex.js";
 import xai from "./xai.js";
 import grokCli from "./grok-cli.js";
-import geminiCli from "./gemini-cli.js";
 import antigravity from "./antigravity.js";
 import iflow from "./iflow.js";
 import qoder from "./qoder.js";
@@ -33,7 +32,6 @@ const PROVIDERS = {
   codex,
   xai,
   "grok-cli": grokCli,
-  "gemini-cli": geminiCli,
   antigravity,
   iflow,
   qoder,

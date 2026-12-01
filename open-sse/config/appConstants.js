@@ -3,9 +3,9 @@ import { PROVIDERS, PROVIDER_OAUTH } from "./providers.js";
 import { ANTIGRAVITY_IDE_USER_AGENT } from "../providers/shared.js";
 import { createRequire } from "module";
 
-// === Gemini CLI === derive từ registry gemini-cli.transport
-export const GEMINI_CLI_VERSION = PROVIDERS["gemini-cli"]?.cliVersion;
-export const GEMINI_CLI_API_CLIENT = PROVIDERS["gemini-cli"]?.apiClient;
+// === Gemini CLI identity constants (retained for custom endpoint impersonation presets) ===
+export const GEMINI_CLI_VERSION = "0.34.0";
+export const GEMINI_CLI_API_CLIENT = "google-genai-sdk/1.41.0 gl-node/v22.19.0";
 
 // Map Node arch to Gemini CLI arch string (x64/x86/arm64/...)
 function geminiCLIArch() {
@@ -164,12 +164,8 @@ export const ANTIGRAVITY_HEADERS = {
   "User-Agent": ANTIGRAVITY_IDE_USER_AGENT
 };
 
-// Cloud Code Assist API endpoints differ by client ecosystem.
+// Cloud Code Assist API endpoints (Antigravity).
 export const CLOUD_CODE_API = {
-  "gemini-cli": {
-    loadCodeAssist: "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
-    onboardUser: "https://cloudcode-pa.googleapis.com/v1internal:onboardUser",
-  },
   // Project discovery (loadCodeAssist/onboardUser) stays on PROD — the daily host
   // rejects these auth/onboarding calls. Only chat traffic uses the daily host
   // (see transport.apiEndpoint in registry/antigravity.js, set to bypass prod 429).

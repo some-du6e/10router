@@ -97,7 +97,7 @@ export function releaseConnection(connectionId) {
  * @returns {boolean}
  */
 function needsProjectId(provider) {
-  return provider === "antigravity" || provider === "gemini-cli";
+  return provider === "antigravity";
 }
 
 /**
