@@ -14,7 +14,6 @@ import {
 import { refreshTokenByProvider } from "open-sse/services/tokenRefresh.js";
 import { isInvalidHeaderValueError, sanitizeSecrets } from "open-sse/utils/redact.js";
 import {
-  GEMINI_CONFIG,
   ANTIGRAVITY_CONFIG,
   KIRO_CONFIG,
   CLAUDE_CONFIG,
@@ -38,13 +37,6 @@ const OAUTH_TEST_CONFIG = {
     body: JSON.stringify({ model: "gpt-5.3-codex", input: [], stream: false, store: false }),
     // 400 (bad request) means auth succeeded; only 401/403 means token is bad
     acceptStatuses: [400],
-    refreshable: true,
-  },
-  "gemini-cli": {
-    url: "https://www.googleapis.com/oauth2/v1/userinfo?alt=json",
-    method: "GET",
-    authHeader: "Authorization",
-    authPrefix: "Bearer ",
     refreshable: true,
   },
   antigravity: {
@@ -174,15 +166,6 @@ async function probeClineAccessToken(accessToken) {
   return res;
 }
 
-const CLOUD_CODE_ASSIST_TEST_URL = "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist";
-const CLOUD_CODE_ASSIST_TEST_BODY = JSON.stringify({
-  metadata: {
-    ideType: "IDE_UNSPECIFIED",
-    platform: "PLATFORM_UNSPECIFIED",
-    pluginType: "GEMINI",
-  },
-});
-
 function parseProviderErrorMessage(bodyText, fallback) {
   if (!bodyText) return fallback;
   try {
@@ -197,19 +180,14 @@ function parseProviderErrorMessage(bodyText, fallback) {
 }
 
 async function probeCloudCodeAssistAccess(connection, accessToken, effectiveProxy = null) {
-  const isAntigravity = connection.provider === "antigravity";
-  const userAgent = connection.provider === "antigravity"
-    ? ANTIGRAVITY_CONFIG.loadCodeAssistUserAgent
-    : "google-api-nodejs-client/9.15.1 gemini-cli/0.34.0";
-
-  const res = await fetchWithConnectionProxy(isAntigravity ? ANTIGRAVITY_CONFIG.loadCodeAssistEndpoint : CLOUD_CODE_ASSIST_TEST_URL, {
+  const res = await fetchWithConnectionProxy(ANTIGRAVITY_CONFIG.loadCodeAssistEndpoint, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${accessToken}`,
       "Content-Type": "application/json",
-      "User-Agent": userAgent,
+      "User-Agent": ANTIGRAVITY_CONFIG.loadCodeAssistUserAgent,
     },
-    body: isAntigravity ? JSON.stringify({ metadata: getOAuthClientMetadata() }) : CLOUD_CODE_ASSIST_TEST_BODY,
+    body: JSON.stringify({ metadata: getOAuthClientMetadata() }),
   }, effectiveProxy);
 
   if (res.ok) return { valid: true, error: null };
@@ -254,8 +232,8 @@ async function requestTokenRefresh(connection) {
   const refreshToken = connection.refreshToken;
 
   try {
-    if (provider === "gemini-cli" || provider === "antigravity") {
-      const config = provider === "gemini-cli" ? GEMINI_CONFIG : ANTIGRAVITY_CONFIG;
+    if (provider === "antigravity") {
+      const config = ANTIGRAVITY_CONFIG;
       const response = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -484,7 +462,7 @@ function withoutStatus({ valid, error, warning }) {
 
 /** One probe with `accessToken`: { valid, error, warning?, status }. */
 async function probeOAuthAccess(connection, config, accessToken, effectiveProxy) {
-  if (connection.provider === "gemini-cli" || connection.provider === "antigravity") {
+  if (connection.provider === "antigravity") {
     return probeCloudCodeAssistAccess(connection, accessToken, effectiveProxy);
   }
 

@@ -44,11 +44,11 @@ describe("sanitizeNodeQuirks: new keys", () => {
 });
 
 describe("client presets match the executors' own identity", () => {
-  it("uses the same versions as the Claude, Codex and Gemini CLI executors", () => {
+  it("uses the same versions as the Claude and Codex executors", () => {
     expect(CLIENT_VERSIONS.claudeCode).toBe(CLAUDE_CLI_VERSION);
     expect(MIMIC_HEADERS.codex).toContain(PROVIDERS.codex.headers["User-Agent"]);
-    expect(CLIENT_VERSIONS.geminiCli).toBe(PROVIDERS["gemini-cli"].cliVersion);
-    expect(CLIENT_VERSIONS.geminiApiClient).toBe(PROVIDERS["gemini-cli"].apiClient);
+    expect(CLIENT_VERSIONS.geminiCli).toBe("0.34.0");
+    expect(CLIENT_VERSIONS.geminiApiClient).toBe("google-genai-sdk/1.41.0 gl-node/v22.19.0");
   });
 });
 
