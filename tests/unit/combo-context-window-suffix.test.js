@@ -11,7 +11,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 // the raw id, matched nothing, and the request died as "Invalid model format".
 const originalDataDir = process.env.DATA_DIR;
 const COMBO_NAME = "claude-opus-5";
-const COMBO_MODELS = ["cc/claude-opus-5", "tokenrouter/anthropic/claude-opus-5"];
+const COMBO_MODELS = ["cc/claude-opus-5", "kr/claude-opus-5"];
 
 async function setupDb() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "10router-combo-suffix-"));
@@ -53,7 +53,7 @@ describe("combo lookup with a context-window selector", () => {
 
     await expect(ctx.getComboModels("claude-opus-5[1m]")).resolves.toEqual([
       "cc/claude-opus-5",
-      "tokenrouter/anthropic/claude-opus-5",
+      "kr/claude-opus-5",
     ]);
   });
 
@@ -63,7 +63,7 @@ describe("combo lookup with a context-window selector", () => {
 
     await expect(ctx.getComboModels("claude-opus-5")).resolves.toEqual([
       "cc/claude-opus-5",
-      "tokenrouter/anthropic/claude-opus-5",
+      "kr/claude-opus-5",
     ]);
   });
 

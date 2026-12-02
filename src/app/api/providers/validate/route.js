@@ -5,7 +5,7 @@ import { applyUrlOverrides } from "@/shared/utils/endpointOverrides.js";
 import { pickTestModel } from "@/app/api/providers/[id]/requests/pick.js";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider, isCustomEmbeddingProvider, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getDefaultModel, getModelsByProviderId } from "open-sse/config/providerModels.js";
-import { resolveOllamaLocalHost, resolveXiaomiTokenplanBaseUrl, PROVIDERS } from "open-sse/config/providers.js";
+import { resolveOllamaLocalHost, PROVIDERS } from "open-sse/config/providers.js";
 import { openaiToCommandCodeRequest } from "open-sse/translator/request/openai-to-commandcode.js";
 import { resolveQoderCredentials, resolveQoderModels } from "open-sse/services/qoderModels.js";
 import { normalizeProviderId } from "@/lib/providerNormalization";
@@ -391,13 +391,6 @@ export async function POST(request) {
           isValid = openaiRes.ok;
           break;
 
-        case "vercel-ai-gateway":
-          const vercelAiGatewayRes = await fetch("https://ai-gateway.vercel.sh/v1/models", {
-            headers: { "Authorization": `Bearer ${apiKey}` },
-          });
-          isValid = vercelAiGatewayRes.ok;
-          break;
-
         case "anthropic":
           const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
             method: "POST",
@@ -420,25 +413,15 @@ export async function POST(request) {
           isValid = geminiRes.ok;
           break;
 
-        case "openrouter":
-          const openrouterRes = await fetch("https://openrouter.ai/api/v1/models", {
-            headers: { "Authorization": `Bearer ${apiKey}` },
-          });
-          isValid = openrouterRes.ok;
-          break;
-
         case "glm":
         case "glm-cn":
         case "kimi":
         case "minimax":
         case "minimax-cn":
-        case "alicode-intl":
-        case "alims-intl":
-        case "alicode":
         case "agentrouter": {
           // Use baseUrl from PROVIDERS (DRY); separate openai-format vs claude-format flow
           const cfg = PROVIDERS[provider];
-          const isOpenAiFormat = provider === "glm-cn" || provider === "alicode" || provider === "alicode-intl" || provider === "alims-intl";
+          const isOpenAiFormat = provider === "glm-cn";
 
           if (isOpenAiFormat) {
             const testModel = getDefaultModel(provider);
@@ -465,50 +448,17 @@ export async function POST(request) {
           }
           break;
         }
-        case "volcengine-ark":
-        case "byteplus": {
-          const res = await fetch(PROVIDERS[provider]?.baseUrl, {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${apiKey}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              model: getDefaultModel(provider),
-              max_tokens: 1,
-              messages: [{ role: "user", content: "test" }],
-            }),
-          });
-          isValid = res.status !== 401 && res.status !== 403;
-          break;
-        }
 
-        case "deepseek":
-        case "groq":
         case "xai":
-        case "mistral":
-        case "perplexity":
-        case "together":
-        case "fireworks":
-        case "cerebras":
-        case "cohere":
-        case "nebius":
-        case "siliconflow":
-        case "hyperbolic":
         case "ollama":
         case "ollama-local":
-        case "assemblyai":
-        case "chutes":
-        case "xiaomi-mimo":
-        case "xiaomi-tokenplan":
-        case "nvidia": {
+        case "assemblyai": {
           const endpoints = {
             ...Object.fromEntries(
               Object.entries(PROVIDERS).filter(([, t]) => t.validateUrl).map(([id, t]) => [id, t.validateUrl])
             ),
             // dynamic URLs (depend on providerSpecificData) — kept inline
             "ollama-local": `${resolveOllamaLocalHost({ providerSpecificData })}/api/tags`,
-            "xiaomi-tokenplan": `${resolveXiaomiTokenplanBaseUrl({ providerSpecificData })}/models`,
           };
           const headers = {};
           if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
@@ -516,9 +466,6 @@ export async function POST(request) {
           // xai returns 400 for bad key, 403 for valid-but-no-credit. Other providers use 401.
           if (provider === "xai") {
             isValid = res.status === 200 || res.status === 403;
-          } else if (provider === "xiaomi-tokenplan") {
-            // /models returns 403 for valid keys lacking list permission; only 401 means invalid
-            isValid = res.status !== 401;
           } else {
             isValid = res.ok;
           }
@@ -567,24 +514,6 @@ export async function POST(request) {
             headers: { "Authorization": `Token ${apiKey}` },
           });
           isValid = res.ok;
-          break;
-        }
-
-        case "blackbox": {
-          const res = await fetch("https://api.blackbox.ai/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${apiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "gpt-4o",
-              messages: [{ role: "user", content: "test" }],
-              max_tokens: 10,
-            }),
-          });
-          // Returns 401 for invalid key, 200 for valid, 400 for malformed
-          isValid = res.status === 200 || res.status === 400;
           break;
         }
 

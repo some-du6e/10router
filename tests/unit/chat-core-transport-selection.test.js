@@ -171,7 +171,7 @@ describe("chatCore transport selection", () => {
     expect(request.credentials.runtimeTransport).toBeUndefined();
   });
 
-  // deepseek doesn't forceStream, so the client's request alone decides the upstream shape.
+  // glm-cn doesn't forceStream, so the client's request alone decides the upstream shape.
   it("fetches stream: true with Accept: application/json upstream as a stream", async () => {
     executeMock.mockResolvedValue({
       response: new Response("data: {}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } }),
@@ -179,18 +179,18 @@ describe("chatCore transport selection", () => {
       headers: {},
       transformedBody: {},
     });
-    const body = { model: "deepseek-chat", stream: true, messages: [{ role: "user", content: "Hello" }] };
+    const body = { model: "glm-4.7", stream: true, messages: [{ role: "user", content: "Hello" }] };
     const { handleChatCore } = await import("../../open-sse/handlers/chatCore.js");
-    await handleChatCore(makeOptions(body, "deepseek", "deepseek-chat"));
+    await handleChatCore(makeOptions(body, "glm-cn", "glm-4.7"));
 
     expect(executeMock.mock.calls[0][0].stream).toBe(true);
     expect(handleNonStreamingResponseMock).not.toHaveBeenCalled();
   });
 
   it("fetches a stream-less body with Accept: application/json upstream as JSON", async () => {
-    const body = { model: "deepseek-chat", messages: [{ role: "user", content: "Hello" }] };
+    const body = { model: "glm-4.7", messages: [{ role: "user", content: "Hello" }] };
     const { handleChatCore } = await import("../../open-sse/handlers/chatCore.js");
-    await handleChatCore(makeOptions(body, "deepseek", "deepseek-chat"));
+    await handleChatCore(makeOptions(body, "glm-cn", "glm-4.7"));
 
     expect(executeMock.mock.calls[0][0].stream).toBe(false);
   });

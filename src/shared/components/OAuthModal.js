@@ -293,8 +293,6 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         "kimi",
         "kimi-coding",
         "kilocode",
-        "codebuddy-cn",
-        "codebuddy-intl",
         "qoder",
         "grok-cli",
       ];

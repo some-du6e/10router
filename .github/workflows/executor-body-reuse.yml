@@ -8,7 +8,6 @@ on:
       - "open-sse/executors/default.js"
       - "open-sse/executors/kiro.js"
       - "open-sse/executors/ollama-local.js"
-      - "open-sse/executors/xiaomi-tokenplan.js"
       - "open-sse/services/provider.js"
       - "open-sse/handlers/chatCore.js"
       - "src/sse/handlers/chat.ts"

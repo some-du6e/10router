@@ -9,7 +9,6 @@ import codex from "./codex.js";
 import xai from "./xai.js";
 import grokCli from "./grok-cli.js";
 import antigravity from "./antigravity.js";
-import iflow from "./iflow.js";
 import qoder from "./qoder.js";
 import github from "./github.js";
 import kiro from "./kiro.js";
@@ -19,8 +18,6 @@ import kilocode from "./kilocode.js";
 import cline from "./cline.js";
 import clinepass from "./clinepass.js";
 import gitlab from "./gitlab.js";
-import codebuddyCn from "./codebuddy-cn.js";
-import codebuddyIntl from "./codebuddy-intl.js";
 import kimchi from "./kimchi.js";
 import trae from "./trae.js";
 import windsurf from "./windsurf.js";
@@ -33,7 +30,6 @@ const PROVIDERS = {
   xai,
   "grok-cli": grokCli,
   antigravity,
-  iflow,
   qoder,
   github,
   kiro,
@@ -43,8 +39,6 @@ const PROVIDERS = {
   cline,
   clinepass,
   gitlab,
-  "codebuddy-cn": codebuddyCn,
-  "codebuddy-intl": codebuddyIntl,
   kimchi,
   trae,
   windsurf,

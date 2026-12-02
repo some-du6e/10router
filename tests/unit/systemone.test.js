@@ -12,11 +12,10 @@ const body = { model: "oc/jev-1.13-free", state: "Payment failed", questions: { 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("System One decision routing", () => {
-  it("registers free, paid and OpenRouter Jev lanes", () => {
+  it("registers free and paid Jev lanes", () => {
     for (const [provider, alias, model] of [
       ["opencode", "oc", "jev-1.13-free"],
       ["opencode-zen", "ocz", "jev-1.13"],
-      ["openrouter", "openrouter", "typesafe/jev-1.13"],
     ]) {
       expect(PROVIDER_MEDIA[provider].serviceKinds).toContain("systemone");
       expect(PROVIDER_MODELS[alias]).toContainEqual(expect.objectContaining({ id: model, kind: "systemone" }));
@@ -38,14 +37,6 @@ describe("System One decision routing", () => {
     expect(url).toBe("https://opencode.ai/zen/v1/systemone");
     expect(JSON.parse(init.body)).toEqual({ ...body, model: "jev-1.13-free" });
     expect(init.headers["x-opencode-session"]).toMatch(/^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/);
-  });
-
-  it("uses the OpenRouter key without OpenCode session headers", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(Response.json({ answers: {} }));
-    vi.stubGlobal("fetch", fetchMock);
-    await handleSystemoneCore({ body, modelInfo: { provider: "openrouter", model: "typesafe/jev-1.13" }, credentials: { apiKey: "or-key" } });
-    expect(fetchMock).toHaveBeenCalledWith("https://openrouter.ai/api/v1/systemone", expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer or-key" }) }), undefined);
-    expect(fetchMock.mock.calls[0][1].headers["x-opencode-session"]).toBeUndefined();
   });
 
   it("rejects invalid inputs and unsupported providers before fetching", async () => {

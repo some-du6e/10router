@@ -25,17 +25,11 @@ export const VENDORS = [
   { id: "zai", name: "Z.ai / GLM", icon: "glm", color: "#3B82F6", routes: [["glm", "Coding Plan"], ["glm-cn", "API (CN)"]] },
   { id: "moonshot", name: "Moonshot", icon: "kimi", color: "#000000", routes: [["kimi", "Kimi"], ["kimchi", "Kimchi"]] },
   { id: "minimax", name: "MiniMax", icon: "minimax", color: "#F23F5D", routes: [["minimax", "Coding"], ["minimax-cn", "API (CN)"]] },
-  { id: "alibaba", name: "Alibaba / Qwen", icon: "alicode-intl", color: "#615CED", routes: [["alicode-intl", "Coding"], ["alicode", "Coding (CN)"], ["alims-intl", "Studio"]] },
   { id: "amazon", name: "Amazon", icon: "kiro", color: "#FF9900", routes: [["kiro", "Kiro"], ["aws-polly", "Polly"]] },
   { id: "microsoft", name: "Microsoft", icon: "github", color: "#000000", routes: [["github", "Copilot"], ["edge-tts", "Edge TTS"]] },
-  { id: "bytedance", name: "ByteDance", icon: "byteplus", color: "#325AB4", routes: [["byteplus", "BytePlus"], ["volcengine-ark", "Ark"]] },
-  { id: "perplexity", name: "Perplexity", icon: "perplexity", color: "#20808D", routes: [["perplexity", "API"], ["perplexity-agent", "Agent"], ["perplexity-web", "Web"]] },
-  { id: "xiaomi", name: "Xiaomi MiMo", icon: "xiaomi-mimo", color: "#FF6900", routes: [["xiaomi-mimo", "API"], ["xiaomi-tokenplan", "Token Plan"]] },
   { id: "ollama", name: "Ollama", icon: "ollama", color: "#000000", routes: [["ollama", "Cloud"], ["ollama-local", "Local"]] },
   { id: "opencode", name: "OpenCode", icon: "opencode", color: "#000000", routes: [["opencode", "Free"], ["opencode-go", "Go"]] },
   { id: "cline", name: "Cline", icon: "cline", color: "#4B5563", routes: [["cline", "OAuth"], ["clinepass", "ClinePass"]] },
-  { id: "codebuddy", name: "CodeBuddy", icon: "codebuddy-intl", color: "#4F46E5", routes: [["codebuddy-intl", "Intl"], ["codebuddy-cn", "CN"]] },
-  { id: "kilo", name: "Kilo", icon: "kilocode", color: "#F59E0B", routes: [["kilocode", "Kilo Code"], ["kilo-gateway", "Gateway"]] },
 ];
 
 // The user's own ranking (2026-10-18, from the "Rank vendors" picker in
@@ -43,14 +37,12 @@ export const VENDORS = [
 // Keys are card ids: a vendor id for a grouped card, else the registry id.
 // The second block is the "don't care" pile, by rough popularity.
 export const RANK_ORDER = [
-  "anthropic", "openai", "openrouter", "xai", "cursor", "opencode", "groq", "microsoft",
-  "zai", "cerebras", "amazon", "deepseek", "moonshot", "vercel-ai-gateway", "tokenrouter", "cloudflare-ai",
-  "nvidia", "cohere", "tencent", "google", "minimax", "bytedance", "perplexity", "alibaba",
-  "xiaomi", "mistral",
+  "anthropic", "openai", "xai", "cursor", "opencode", "microsoft",
+  "zai", "amazon", "moonshot", "cloudflare-ai",
+  "google", "minimax", "perplexity-web",
   // "Don't care"
-  "together", "fireworks", "ollama", "cline", "kilo", "chutes", "siliconflow", "nebius",
-  "hyperbolic", "featherless", "venice", "baidu", "blackbox", "morph", "poolside", "qoder",
-  "codebuddy", "commandcode", "alitp-intl", "local-device", "searxng",
+  "ollama", "cline", "kilocode", "qoder",
+  "commandcode", "local-device", "searxng",
 ];
 
 const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));
@@ -59,8 +51,9 @@ const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));
 export const UNRANKED = RANK_ORDER.length;
 export const rankOf = (id) => RANK.get(id) ?? UNRANKED;
 
-// User-added endpoints land with the gateways, right after OpenRouter.
-export const CUSTOM_ENDPOINT_RANK = rankOf("openrouter") + 0.5;
+// User-added endpoints (which replace the removed plain OpenAI-compatible
+// providers) land right after OpenAI.
+export const CUSTOM_ENDPOINT_RANK = rankOf("openai") + 0.5;
 
 // registryId -> vendor, for "is this endpoint already on a vendor card?"
 export const VENDOR_BY_ROUTE = Object.fromEntries(

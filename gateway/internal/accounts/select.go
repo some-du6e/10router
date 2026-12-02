@@ -140,6 +140,8 @@ func stickyLimit(s Settings, provider string) (float64, error) {
 }
 
 // Select is getProviderCredentials for an openai-compatible node's keys.
+// Any other provider, a removed one (removedProviders.js) included, is a
+// decline, so Node answers it.
 // It holds the provider's mutex for the whole pick, as Node does, so a
 // round-robin pick reads and writes its counters alone.
 func (a *Accounts) Select(ctx context.Context, provider, model string, s Settings, o SelectOptions) (Pick, error) {

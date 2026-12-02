@@ -286,7 +286,7 @@ describe("a model id no upstream can be asked for", () => {
     const res = await handleSystemone(new Request("http://localhost/v1/systemone", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
-      body: JSON.stringify({ model: "openrouter/", state: {}, questions: { q: "?" } }),
+      body: JSON.stringify({ model: "oc/", state: {}, questions: { q: "?" } }),
     }));
     expect(res.status).toBe(400);
     expect(upstream.credentials).not.toHaveBeenCalled();

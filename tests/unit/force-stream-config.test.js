@@ -121,7 +121,7 @@ describe("forceStream provider config", () => {
       expect(PROVIDERS[id]?.forceStream, `${id} forced`).toBe(true);
     }
     // a sample of others must NOT force
-    for (const id of ["deepseek", "claude", "gemini", "openrouter"]) {
+    for (const id of ["glm-cn", "claude", "gemini", "xai"]) {
       expect(PROVIDERS[id]?.forceStream, `${id} not forced`).not.toBe(true);
     }
   });

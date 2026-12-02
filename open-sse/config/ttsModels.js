@@ -33,21 +33,6 @@ const GEMINI_VOICES = [
   "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat",
 ].map((id) => ({ id, name: id, type: "tts" }));
 
-// Xiaomi MiMo preset voices (from https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/speech-synthesis-v2.5).
-// Voice id is passed via `audio.voice`; `mimo_default` = default (冰糖 on CN cluster, Mia elsewhere).
-// Voices are language-independent — the spoken language is a separate hint, not bound to the voice.
-const MIMO_VOICES = [
-  { id: "mimo_default", name: "mimo_default" },
-  { id: "冰糖",           name: "冰糖" },
-  { id: "茉莉",           name: "茉莉" },
-  { id: "苏打",           name: "苏打" },
-  { id: "白桦",           name: "白桦" },
-  { id: "Mia",           name: "Mia" },
-  { id: "Chloe",         name: "Chloe" },
-  { id: "Milo",          name: "Milo" },
-  { id: "Dean",          name: "Dean" },
-].map((v) => ({ type: "tts", ...v }));
-
 // ── TTS Config (config-driven, single source of truth) ─────────────────────
 export const TTS_MODELS_CONFIG = {
   openai: {
@@ -62,19 +47,6 @@ export const TTS_MODELS_CONFIG = {
       "tts-1-hd":        VOICES_STANDARD,
     },
     // Flat voice list (all unique voices) for backward compat
-    allVoices: VOICES_FULL,
-  },
-  openrouter: {
-    models: [
-      { id: "openai/gpt-4o-mini-tts", name: "GPT-4o Mini TTS", type: "tts" },
-      { id: "openai/tts-1-hd",        name: "TTS-1 HD",        type: "tts" },
-      { id: "openai/tts-1",           name: "TTS-1",           type: "tts" },
-    ],
-    voices: {
-      "openai/gpt-4o-mini-tts": VOICES_FULL,
-      "openai/tts-1":           VOICES_STANDARD,
-      "openai/tts-1-hd":        VOICES_STANDARD,
-    },
     allVoices: VOICES_FULL,
   },
   elevenlabs: {
@@ -122,14 +94,6 @@ export const TTS_MODELS_CONFIG = {
     },
     allVoices: GEMINI_VOICES,
   },
-  "xiaomi-mimo": {
-    models: [
-      { id: "mimo-v2.5-tts", name: "MiMo V2.5 TTS", type: "tts" },
-    ],
-    voices: {
-      "mimo-v2.5-tts": MIMO_VOICES,
-    },
-  },
 };
 
 // ── Helper: get voices for a specific model ────────────────────────────────
@@ -149,6 +113,5 @@ export function buildTtsProviderModels() {
   }
   // Keep openai-tts-voices key pointing to full voice list for backward compat
   entries["openai-tts-voices"] = TTS_MODELS_CONFIG.openai.allVoices;
-  entries["openrouter-tts-voices"] = TTS_MODELS_CONFIG.openrouter.allVoices;
   return entries;
 }

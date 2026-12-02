@@ -12,7 +12,6 @@ import {
   refreshClaudeOAuthToken as _refreshClaudeOAuthToken,
   refreshGoogleToken as _refreshGoogleToken,
   refreshCodexToken as _refreshCodexToken,
-  refreshIflowToken as _refreshIflowToken,
   refreshGitHubToken as _refreshGitHubToken,
   refreshCopilotToken as _refreshCopilotToken,
   getAccessToken as _getAccessToken,
@@ -47,8 +46,6 @@ export const refreshGoogleToken = (refreshToken, clientId, clientSecret, proxyOp
 export const refreshCodexToken = (refreshToken, proxyOptions = null) =>
   _refreshCodexToken(refreshToken, log, proxyOptions);
 
-export const refreshIflowToken = (refreshToken) =>
-  _refreshIflowToken(refreshToken, log);
 
 export const refreshGitHubToken = (refreshToken) =>
   _refreshGitHubToken(refreshToken, log);

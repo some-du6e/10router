@@ -124,22 +124,15 @@ export function repairUnsupportedAssistantPrefill(messages, model = "") {
 const ADAPTIVE_THINKING_UNSUPPORTED = /haiku/i;
 
 function handlesThinkingBlocks(provider) {
-  return provider === "claude" || provider?.startsWith("anthropic-compatible") || provider === "deepseek";
+  return provider === "claude" || provider?.startsWith("anthropic-compatible");
 }
 
-function buildThinkingPlaceholder(provider) {
-  const block = {
+function buildThinkingPlaceholder() {
+  return {
     type: CLAUDE_BLOCK.THINKING,
     thinking: ".",
+    signature: DEFAULT_THINKING_CLAUDE_SIGNATURE,
   };
-
-  // DeepSeek's Anthropic-compatible endpoint requires a thinking block in
-  // thinking mode, but it does not need Anthropic's signed-thinking fallback.
-  if (provider !== "deepseek") {
-    block.signature = DEFAULT_THINKING_CLAUDE_SIGNATURE;
-  }
-
-  return block;
 }
 
 // Anthropic validates server_tool_use ids against this pattern and rejects the
@@ -258,7 +251,7 @@ export function normalizeClaudePassthrough(body, model = "", provider = null) {
       }
       msg.content = kept;
       if (thinkingEnabled && !hasKeptThinking && hasToolUse) {
-        msg.content.unshift(buildThinkingPlaceholder("claude"));
+        msg.content.unshift(buildThinkingPlaceholder());
       }
     }
   }
@@ -499,9 +492,7 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
 
           // Claude native: preserve valid signatures, drop invalid blocks.
           // anthropic-compatible: replace with default (safe fallback for lenient upstreams).
-          // DeepSeek: keep existing thinking as-is; add an unsigned placeholder only if missing.
           const isClaudeNative = provider === "claude";
-          const isDeepSeek = provider === "deepseek";
           const kept = [];
           for (const block of msg.content) {
             const isThinking = block.type === CLAUDE_BLOCK.THINKING || block.type === CLAUDE_BLOCK.REDACTED_THINKING;
@@ -511,9 +502,6 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
                   hasKeptThinking = true;
                   kept.push(block);
                 }
-              } else if (isDeepSeek) {
-                hasKeptThinking = true;
-                kept.push(block);
               } else {
                 block.signature = DEFAULT_THINKING_CLAUDE_SIGNATURE;
                 hasKeptThinking = true;
@@ -528,7 +516,7 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
 
           // Add thinking block if thinking enabled + has tool_use but no thinking
           if (thinkingEnabled && !hasKeptThinking && hasToolUse) {
-            msg.content.unshift(buildThinkingPlaceholder(provider));
+            msg.content.unshift(buildThinkingPlaceholder());
           }
         }
       }

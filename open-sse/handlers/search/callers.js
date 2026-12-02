@@ -135,21 +135,6 @@ function buildBraveRequest(config, params) {
   };
 }
 
-function buildPerplexityRequest(config, params) {
-  const body = { query: params.query, max_results: params.maxResults };
-  if (params.country) body.country = params.country;
-  if (params.language) body.search_language_filter = [params.language];
-  if (params.domainFilter?.length) body.search_domain_filter = params.domainFilter;
-  return {
-    url: resolveBaseUrl(config, params),
-    init: {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${params.token}` },
-      body: JSON.stringify(body),
-    },
-  };
-}
-
 // Exa's low-latency type. It answers 400 to any field outside its allowlist,
 // so a new body field must be one `lite` takes. Exa reads contents only under
 // `contents`, and the highlight cap is per result.
@@ -436,7 +421,6 @@ function buildGlmSearchRequest(config, params) {
 const BUILDERS = {
   "serper": buildSerperRequest,
   "brave-search": buildBraveRequest,
-  "perplexity": buildPerplexityRequest,
   "exa": buildExaRequest,
   "tavily": buildTavilyRequest,
   "google-pse": buildGooglePseRequest,

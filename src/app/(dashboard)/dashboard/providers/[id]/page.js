@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getProviderIconSrc, markProviderIconMissing } from "@/shared/utils/providerIcon";
-import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, IFlowCookieModal, GitLabAuthModal, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal } from "@/shared/components";
+import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, GitLabAuthModal, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal } from "@/shared/components";
 import { providerRoutingOptions, SOONEST_RESET_HINT } from "@/shared/constants/accountRouting";
 import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, getProviderAlias, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
@@ -49,7 +49,6 @@ export default function ProviderDetailPage() {
   const [providerNode, setProviderNode] = useState(null);
   const [proxyPools, setProxyPools] = useState([]);
   const [showOAuthModal, setShowOAuthModal] = useState(false);
-  const [showIFlowCookieModal, setShowIFlowCookieModal] = useState(false);
   const [showAddApiKeyModal, setShowAddApiKeyModal] = useState(false);
   const [addConnectionError, setAddConnectionError] = useState("");
   const [showBulkImportCodex, setShowBulkImportCodex] = useState(false);
@@ -795,11 +794,6 @@ export default function ProviderDetailPage() {
     setReauthConnectionId(null);
   };
 
-  const handleIFlowCookieSuccess = () => {
-    fetchConnections();
-    setShowIFlowCookieModal(false);
-  };
-
   const handleSaveApiKey = async (formData) => {
     setAddConnectionError("");
     try {
@@ -1346,13 +1340,6 @@ export default function ProviderDetailPage() {
             onClose={handleOAuthClose}
           />
         )}
-        {providerId === "iflow" && (
-          <IFlowCookieModal
-            isOpen={showIFlowCookieModal}
-            onSuccess={handleIFlowCookieSuccess}
-            onClose={() => setShowIFlowCookieModal(false)}
-          />
-        )}
         {showAddApiKeyModal && (
           <AddApiKeyModal
             isOpen={showAddApiKeyModal}
@@ -1674,11 +1661,6 @@ export default function ProviderDetailPage() {
                   </>
                 ) : (
                   <>
-                    {providerId === "iflow" && (
-                      <Button size="sm" icon="cookie" variant="secondary" onClick={() => setShowIFlowCookieModal(true)}>
-                        Cookie
-                      </Button>
-                    )}
                     {providerId === "codex" && (
                       <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportCodex(true)}>
                         {translate("Bulk Add")}
@@ -1694,7 +1676,7 @@ export default function ProviderDetailPage() {
                       icon="add"
                       onClick={triggerAddConnection}
                     >
-                      {providerId === "iflow" ? "OAuth" : "Add Connection"}
+                      Add Connection
                     </Button>
                   </>
                 )}
@@ -1733,18 +1715,6 @@ export default function ProviderDetailPage() {
               )}
               {connectionsList}
               <div className="mt-4 grid grid-cols-1 gap-2 sm:flex">
-                {providerId === "iflow" && (
-                  <Button
-                    size="sm"
-                    icon="cookie"
-                    variant="secondary"
-                    onClick={() => setShowIFlowCookieModal(true)}
-                    title="Add connection using browser cookie"
-                    className="w-full sm:w-auto"
-                  >
-                    Cookie
-                  </Button>
-                )}
                 {providerId === "codex" && (
                   <Button
                     size="sm"

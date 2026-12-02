@@ -13,6 +13,8 @@
 // from its environment are declines. A redirect, a 421, a network error and a
 // response encoding other than gzip hand the request to Node, which has sent
 // nothing to the client yet.
+// It only sees openai-compatible nodes (accounts.Select), so the refusal of a
+// removed provider's saved keys in Node's getProviderCredentials needs no port.
 //
 // The tables aren't restated: tables.json is exported from Node by
 // tests/unit/gateway-upstream-parity.test.js, which fails when it is stale.

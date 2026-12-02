@@ -60,8 +60,8 @@ describe("provider vendor grouping", () => {
     }
   });
 
-  it("follows the user's ranking: labs, then gateways", () => {
-    expect(RANK_ORDER.slice(0, 4)).toEqual(["anthropic", "openai", "openrouter", "xai"]);
+  it("follows the user's ranking: labs first", () => {
+    expect(RANK_ORDER.slice(0, 3)).toEqual(["anthropic", "openai", "xai"]);
     expect(rankOf("anthropic")).toBeLessThan(rankOf("google"));
   });
 
@@ -69,8 +69,8 @@ describe("provider vendor grouping", () => {
     expect(rankOf("definitely-not-a-provider")).toBe(UNRANKED);
   });
 
-  it("custom endpoints land right after OpenRouter", () => {
-    expect(CUSTOM_ENDPOINT_RANK).toBeGreaterThan(rankOf("openrouter"));
+  it("custom endpoints land right after OpenAI", () => {
+    expect(CUSTOM_ENDPOINT_RANK).toBeGreaterThan(rankOf("openai"));
     expect(CUSTOM_ENDPOINT_RANK).toBeLessThan(rankOf("xai"));
   });
 });

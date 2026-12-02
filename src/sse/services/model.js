@@ -11,10 +11,7 @@ import REGISTRY from "open-sse/providers/registry/index.js";
 // Local provider alias overrides (HMR-friendly, applied on top of open-sse map)
 // Exported, with RESERVED_PROVIDER_PREFIXES, for the Go gateway's table export
 // (gateway/internal/combo/tables.json).
-export const LOCAL_PROVIDER_ALIASES = {
-  xmtp: "xiaomi-tokenplan",
-  "xiaomi-tokenplan": "xiaomi-tokenplan",
-};
+export const LOCAL_PROVIDER_ALIASES = {};
 
 export const RESERVED_PROVIDER_PREFIXES = new Set(Object.keys(LOCAL_PROVIDER_ALIASES));
 for (const entry of REGISTRY) {

@@ -111,7 +111,7 @@ jobs:
         if: matrix.code == 'base'
         run: |
           base="origin/${{ github.base_ref || 'master' }}"
-          changed=$(git diff --name-only --diff-filter=M "$base"...HEAD -- open-sse src)
+          changed=$(git diff --name-only --diff-filter=MD "$base"...HEAD -- open-sse src)
           echo "$changed"
           [ -z "$changed" ] || git checkout "$base" -- $changed
       - name: Allocation bench
@@ -151,7 +151,7 @@ jobs:
       - name: Check out the base branch's code for the changed source files
         run: |
           base="origin/${{ github.base_ref || 'master' }}"
-          changed=$(git diff --name-only --diff-filter=M "$base"...HEAD -- open-sse src)
+          changed=$(git diff --name-only --diff-filter=MD "$base"...HEAD -- open-sse src)
           if [ -z "$changed" ]; then echo "No source files changed from $base; nothing to compare."; exit 0; fi
           echo "$changed"
           git checkout "$base" -- $changed

@@ -14,9 +14,9 @@ vi.mock("../../open-sse/utils/proxyFetch.js", () => ({
 const load = () => import("../../open-sse/services/usage.js");
 const SUPPORTED = [
   "github", "antigravity", "claude", "codex", "kiro",
-  "qoder", "iflow", "ollama", "glm", "glm-cn",
-  "minimax", "minimax-cn", "vercel-ai-gateway", "grok-cli", "kimi",
-  "deepseek", "zed",
+  "qoder", "ollama", "glm", "glm-cn",
+  "minimax", "minimax-cn", "grok-cli", "kimi",
+  "zed",
 ];
 
 describe("usage dispatch", () => {

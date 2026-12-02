@@ -773,7 +773,7 @@ describe("round 5 shapes", () => {
   it("another provider's usage-only chunk is forwarded (only openai's is ours)", async () => {
     const output = [];
     const usageOnly = `data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", choices: [], usage: { prompt_tokens: 11, completion_tokens: 4, total_tokens: 15 } })}\n\n`;
-    await run([usageOnly, "data: [DONE]\n\n"], "close", body, { provider: "iflow", output });
+    await run([usageOnly, "data: [DONE]\n\n"], "close", body, { provider: "kimi", output });
     expect(output.join("")).toContain('"choices":[]');
   });
 });

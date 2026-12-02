@@ -1,6 +1,6 @@
 ---
 name: 10router-stt
-description: Speech-to-text via 10router /v1/audio/transcriptions using OpenAI Whisper / Groq / Gemini / Deepgram / AssemblyAI / NVIDIA / HuggingFace models. Use when the user wants to transcribe audio, convert speech to text, or get subtitles from audio files.
+description: Speech-to-text via 10router /v1/audio/transcriptions using OpenAI Whisper / Gemini / Deepgram / AssemblyAI / HuggingFace models. Use when the user wants to transcribe audio, convert speech to text, or get subtitles from audio files.
 ---
 
 # 10router — Speech-to-Text
@@ -15,7 +15,7 @@ curl $TENROUTER_URL/v1/models/stt | jq '.data[].id'
 curl "$TENROUTER_URL/v1/models/info?id=openai/whisper-1"
 ```
 
-`model` = STT model ID (e.g. `openai/whisper-1`, `groq/whisper-large-v3`, `deepgram/nova-3`, `gemini/gemini-2.5-flash`).
+`model` = STT model ID (e.g. `openai/whisper-1`, `deepgram/nova-3`, `gemini/gemini-2.5-flash`).
 
 ## Endpoint
 
@@ -45,7 +45,7 @@ JS (Node):
 ```js
 import { createReadStream } from "node:fs";
 const form = new FormData();
-form.append("model", "groq/whisper-large-v3-turbo");
+form.append("model", "openai/whisper-1");
 form.append("file", new Blob([await (await import("node:fs/promises")).readFile("audio.mp3")]), "audio.mp3");
 const r = await fetch(`${process.env.TENROUTER_URL}/v1/audio/transcriptions`, {
   method: "POST",
@@ -71,9 +71,7 @@ Default (`response_format=json`):
 | Provider | `model` format | Notes |
 |---|---|---|
 | `openai` | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` | Native OpenAI shape |
-| `groq` | `whisper-large-v3`, `whisper-large-v3-turbo`, `distil-whisper-large-v3-en` | Fastest; OpenAI shape |
 | `gemini` | `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.5-flash-lite` | Server converts to `generateContent` with audio inline |
 | `deepgram` | `nova-3`, `nova-2`, `whisper-large` | Token auth; server adapts response |
 | `assemblyai` | `universal-3-pro`, `universal-2` | Async upload+poll handled server-side |
-| `nvidia` | `nvidia/parakeet-ctc-1.1b-asr` | NIM endpoint |
 | `huggingface` | `openai/whisper-large-v3`, `openai/whisper-small` | HF Inference API |

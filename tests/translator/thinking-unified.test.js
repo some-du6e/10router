@@ -162,7 +162,7 @@ describe("applyThinking per provider format", () => {
     expect(out.enable_thinking).toBe(true);
   });
   it("DeepSeek → enabled + reasoning_effort high (low→high)", () => {
-    const out = apply("openai", "deepseek-v4-pro", { reasoning_effort: "low" }, "deepseek");
+    const out = apply("openai", "deepseek-v4-pro", { reasoning_effort: "low" }, "openai-compatible-node");
     expect(out.thinking).toEqual({ type: "enabled" });
     expect(out.reasoning_effort).toBe("high");
   });
@@ -187,11 +187,6 @@ describe("applyThinking per provider format", () => {
   it("non-reasoning model → strips thinking", () => {
     const out = apply("openai", "gpt-4o", { reasoning_effort: "high" }, "openai");
     expect(out.reasoning_effort).toBeUndefined();
-  });
-  it("aggregator (siliconflow) GLM model → forced openai reasoning_effort", () => {
-    const out = apply("openai", "zai-org/GLM-5", { reasoning_effort: "high" }, "siliconflow");
-    expect(out.reasoning_effort).toBe("high");
-    expect(out.enable_thinking).toBeUndefined();
   });
   it("suffix overrides body", () => {
     const out = apply("openai", "gpt-5(low)", { reasoning_effort: "high" }, "openai");

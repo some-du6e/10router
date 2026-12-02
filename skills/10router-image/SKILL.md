@@ -74,7 +74,7 @@ Common fields above work everywhere. These add/override:
 
 | Provider | Extra/changed fields | Notes |
 |---|---|---|
-| `openai`, `minimax`, `openrouter`, `recraft` | `quality`, `style`, `response_format` | Standard OpenAI shape |
+| `openai`, `minimax`, `recraft` | `quality`, `style`, `response_format` | Standard OpenAI shape |
 | `gemini` (nano-banana) | — | Only `prompt`; ignores `size`/`n` |
 | `codex` (gpt-5.4-image) | `image`, `images[]`, `image_detail`, `output_format`, `background` | SSE stream; **ChatGPT Plus/Pro required** |
 | `huggingface` | — | Only `prompt`; returns single image |

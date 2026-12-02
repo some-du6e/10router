@@ -11,7 +11,6 @@ export default defineConfig(makeConfig({
     "unit/db-benchmark.test.js",
     "unit/db-concurrent.test.js",
     "unit/embeddings.cloud.test.js",
-    "unit/mimo-free.live.test.js",
     "**/*.real.test.js",
     "**/*.live.test.js",
     "**/*e2e.test.js",
