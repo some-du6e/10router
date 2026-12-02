@@ -111,7 +111,7 @@ For client setup, see [CLIENT-CONFIGURATION.md](CLIENT-CONFIGURATION.md).
 
 **OAuth:** Claude Code, Antigravity, Codex, GitHub Copilot, Cursor, Kimchi, Kiro, Vertex AI.
 
-**API key:** GLM, Kimi, MiniMax, OpenAI, Anthropic, Gemini, xAI, Volcengine Ark, BytePlus,
+**API key:** GLM, Kimi, MiniMax, OpenAI, Anthropic, Gemini, xAI, Command Code,
 OpenCode Go, plus custom OpenAI/Anthropic-compatible endpoints. Any other plain
 OpenAI-compatible API (OpenRouter, DeepSeek, Groq, Mistral, Together and the like) goes in
 as a custom OpenAI-compatible endpoint.

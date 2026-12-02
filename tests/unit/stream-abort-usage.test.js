@@ -396,6 +396,22 @@ describe("terminal shapes", () => {
     expect(usage.output_tokens ?? usage.completion_tokens).toBe(42);
   });
 
+  it("an upstream whose finish only its translator knows (commandcode) is a success when closed after it", async () => {
+    const completed = [];
+    const ts = createSSETransformStreamWithLogger(FORMATS.COMMANDCODE, FORMATS.OPENAI_RESPONSES, "commandcode", null, null, "cc-x", "conn", body, (...a) => completed.push(a), "sk-test");
+    const writer = ts.writable.getWriter();
+    const reader = ts.readable.getReader();
+    const drain = (async () => { for (;;) { const { done } = await reader.read(); if (done) break; } })().catch(() => {});
+    for (const event of [{ type: "start" }, { type: "text-start", id: "t1" }, { type: "text-delta", id: "t1", text: "done answer" }, { type: "text-end", id: "t1" },
+      { type: "finish-step", finishReason: "stop", usage: { inputTokens: 40, outputTokens: 3 } }]) {
+      await writer.write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+    }
+    ts.finalizeOnAbort();
+    await writer.abort(new Error("client went away")).catch(() => {});
+    await drain;
+    expect(completed[0][3]).toEqual({ aborted: false });
+  });
+
   it("a clean EOF without message_delta (an in-stream error after text) isn't charged output_tokens: 1", async () => {
     const { up, out, completed } = pipe({ drain: false });
     const reader = out.getReader();

@@ -6,7 +6,6 @@ import p5 from "./aws-polly.js";
 import p6 from "./azure.js";
 import p7 from "./black-forest-labs.js";
 import p9 from "./brave-search.js";
-import p10 from "./byteplus.js";
 import p11 from "./cartesia.js";
 import p14 from "./claude.js";
 import p15 from "./cline.js";
@@ -14,6 +13,7 @@ import p16 from "./clinepass.js";
 import p17 from "./cloudflare-ai.js";
 import p19 from "./codex.js";
 import p21 from "./comfyui.js";
+import p22 from "./commandcode.js";
 import p23 from "./coqui.js";
 import p24 from "./cursor.js";
 import p25 from "./deepgram.js";
@@ -64,7 +64,6 @@ import p87 from "./topaz.js";
 import p88 from "./tortoise.js";
 import p91 from "./vertex-partner.js";
 import p92 from "./vertex.js";
-import p93 from "./volcengine-ark.js";
 import p94 from "./voyage-ai.js";
 import p95 from "./xai.js";
 import p98 from "./youcom.js";
@@ -89,7 +88,6 @@ export default [
   p6,
   p7,
   p9,
-  p10,
   p11,
   p14,
   p15,
@@ -97,6 +95,7 @@ export default [
   p17,
   p19,
   p21,
+  p22,
   p23,
   p24,
   p25,
@@ -147,7 +146,6 @@ export default [
   p88,
   p91,
   p92,
-  p93,
   p94,
   p95,
   p98,

@@ -45,11 +45,6 @@
     "headers": {},
     "format": "openai"
   },
-  "byteplus": {
-    "baseUrl": "https://ark.ap-southeast.bytepluses.com/api/coding/v3/chat/completions",
-    "headers": {},
-    "format": "openai"
-  },
   "claude": {
     "baseUrl": "https://api.anthropic.com/v1/messages",
     "format": "claude",
@@ -147,6 +142,15 @@
     "clientId": "app_EMoamEEZ73f0CkXaXp7hrann",
     "tokenUrl": "https://auth.openai.com/oauth/token"
   },
+  "commandcode": {
+    "baseUrl": "https://api.commandcode.ai/alpha/generate",
+    "format": "commandcode",
+    "forceStream": true,
+    "headers": {
+      "x-command-code-version": "0.25.7",
+      "x-cli-environment": "cli"
+    }
+  },
   "cursor": {
     "baseUrl": "https://api2.cursor.sh",
     "chatPath": "/aiserver.v1.ChatService/StreamUnifiedChatWithTools",
@@ -217,14 +221,6 @@
     },
     "format": "openai"
   },
-  "glm-cn": {
-    "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
-    "headers": {},
-    "usage": {
-      "url": "https://open.bigmodel.cn/api/monitor/usage/quota/limit"
-    },
-    "format": "openai"
-  },
   "glm": {
     "baseUrl": "https://api.z.ai/api/anthropic/v1/messages",
     "format": "claude",
@@ -266,6 +262,14 @@
         }
       }
     ]
+  },
+  "glm-cn": {
+    "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
+    "headers": {},
+    "usage": {
+      "url": "https://open.bigmodel.cn/api/monitor/usage/quota/limit"
+    },
+    "format": "openai"
   },
   "grok-cli": {
     "baseUrl": "https://cli-chat-proxy.grok.com/v1/responses",
@@ -409,57 +413,6 @@
       "limitsPath": "/getUsageLimits"
     }
   },
-  "minimax-cn": {
-    "baseUrl": "https://api.minimaxi.com/anthropic/v1/messages",
-    "format": "claude",
-    "urlSuffix": "?beta=true",
-    "headers": {
-      "Anthropic-Version": "2023-06-01",
-      "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-    },
-    "quirks": {
-      "dropOutputConfig": true
-    },
-    "reasoningInject": {
-      "scope": "all"
-    },
-    "auth": {
-      "combined": true,
-      "header": "x-api-key",
-      "scheme": "raw"
-    },
-    "usage": {
-      "urls": [
-        "https://www.minimaxi.com/v1/api/openplatform/coding_plan/remains",
-        "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains"
-      ]
-    },
-    "transports": [
-      {
-        "format": "openai",
-        "baseUrl": "https://api.minimaxi.com/v1/chat/completions",
-        "auth": {
-          "combined": true,
-          "header": "Authorization",
-          "scheme": "bearer"
-        }
-      },
-      {
-        "format": "claude",
-        "baseUrl": "https://api.minimaxi.com/anthropic/v1/messages",
-        "urlSuffix": "?beta=true",
-        "headers": {
-          "Anthropic-Version": "2023-06-01",
-          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-        },
-        "auth": {
-          "combined": true,
-          "header": "x-api-key",
-          "scheme": "raw"
-        }
-      }
-    ]
-  },
   "minimax": {
     "baseUrl": "https://api.minimax.io/anthropic/v1/messages",
     "format": "claude",
@@ -511,13 +464,64 @@
       }
     ]
   },
-  "ollama-local": {
-    "baseUrl": "http://localhost:11434/api/chat",
-    "format": "ollama"
+  "minimax-cn": {
+    "baseUrl": "https://api.minimaxi.com/anthropic/v1/messages",
+    "format": "claude",
+    "urlSuffix": "?beta=true",
+    "headers": {
+      "Anthropic-Version": "2023-06-01",
+      "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
+    },
+    "quirks": {
+      "dropOutputConfig": true
+    },
+    "reasoningInject": {
+      "scope": "all"
+    },
+    "auth": {
+      "combined": true,
+      "header": "x-api-key",
+      "scheme": "raw"
+    },
+    "usage": {
+      "urls": [
+        "https://www.minimaxi.com/v1/api/openplatform/coding_plan/remains",
+        "https://api.minimaxi.com/v1/api/openplatform/coding_plan/remains"
+      ]
+    },
+    "transports": [
+      {
+        "format": "openai",
+        "baseUrl": "https://api.minimaxi.com/v1/chat/completions",
+        "auth": {
+          "combined": true,
+          "header": "Authorization",
+          "scheme": "bearer"
+        }
+      },
+      {
+        "format": "claude",
+        "baseUrl": "https://api.minimaxi.com/anthropic/v1/messages",
+        "urlSuffix": "?beta=true",
+        "headers": {
+          "Anthropic-Version": "2023-06-01",
+          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
+        },
+        "auth": {
+          "combined": true,
+          "header": "x-api-key",
+          "scheme": "raw"
+        }
+      }
+    ]
   },
   "ollama": {
     "baseUrl": "https://ollama.com/api/chat",
     "validateUrl": "https://ollama.com/api/tags",
+    "format": "ollama"
+  },
+  "ollama-local": {
+    "baseUrl": "http://localhost:11434/api/chat",
     "format": "ollama"
   },
   "openai": {
@@ -535,6 +539,14 @@
         }
       }
     ]
+  },
+  "opencode": {
+    "baseUrl": "https://opencode.ai",
+    "headers": {
+      "x-opencode-client": "desktop"
+    },
+    "noAuth": true,
+    "format": "openai"
   },
   "opencode-go": {
     "baseUrl": "https://opencode.ai/zen/go/v1/chat/completions",
@@ -574,14 +586,6 @@
       }
     ]
   },
-  "opencode": {
-    "baseUrl": "https://opencode.ai",
-    "headers": {
-      "x-opencode-client": "desktop"
-    },
-    "noAuth": true,
-    "format": "openai"
-  },
   "perplexity-web": {
     "baseUrl": "https://www.perplexity.ai/rest/sse/perplexity_ask",
     "format": "perplexity-web",
@@ -597,17 +601,12 @@
     },
     "format": "openai"
   },
-  "vertex-partner": {
-    "baseUrl": "https://aiplatform.googleapis.com",
-    "format": "openai"
-  },
   "vertex": {
     "baseUrl": "https://aiplatform.googleapis.com",
     "format": "vertex"
   },
-  "volcengine-ark": {
-    "baseUrl": "https://ark.cn-beijing.volces.com/api/coding/v3/chat/completions",
-    "headers": {},
+  "vertex-partner": {
+    "baseUrl": "https://aiplatform.googleapis.com",
     "format": "openai"
   },
   "xai": {

@@ -27,7 +27,6 @@ export const VENDORS = [
   { id: "minimax", name: "MiniMax", icon: "minimax", color: "#F23F5D", routes: [["minimax", "Coding"], ["minimax-cn", "API (CN)"]] },
   { id: "amazon", name: "Amazon", icon: "kiro", color: "#FF9900", routes: [["kiro", "Kiro"], ["aws-polly", "Polly"]] },
   { id: "microsoft", name: "Microsoft", icon: "github", color: "#000000", routes: [["github", "Copilot"], ["edge-tts", "Edge TTS"]] },
-  { id: "bytedance", name: "ByteDance", icon: "byteplus", color: "#325AB4", routes: [["byteplus", "BytePlus"], ["volcengine-ark", "Ark"]] },
   { id: "ollama", name: "Ollama", icon: "ollama", color: "#000000", routes: [["ollama", "Cloud"], ["ollama-local", "Local"]] },
   { id: "opencode", name: "OpenCode", icon: "opencode", color: "#000000", routes: [["opencode", "Free"], ["opencode-go", "Go"]] },
   { id: "cline", name: "Cline", icon: "cline", color: "#4B5563", routes: [["cline", "OAuth"], ["clinepass", "ClinePass"]] },
@@ -40,10 +39,10 @@ export const VENDORS = [
 export const RANK_ORDER = [
   "anthropic", "openai", "xai", "cursor", "opencode", "microsoft",
   "zai", "amazon", "moonshot", "cloudflare-ai",
-  "google", "minimax", "bytedance", "perplexity-web",
+  "google", "minimax", "perplexity-web",
   // "Don't care"
   "ollama", "cline", "kilocode", "qoder",
-  "local-device", "searxng",
+  "commandcode", "local-device", "searxng",
 ];
 
 const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));

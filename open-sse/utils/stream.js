@@ -195,7 +195,7 @@ export function createSSEStream(options = {}) {
       if (typeof parsed.message.thinking === "string") { totalContentLength += weighChars(parsed.message.thinking); accumulatedThinking += parsed.message.thinking; }
     }
     const type = eventName || parsed.type;
-    // AI SDK NDJSON text-delta events
+    // commandcode NDJSON
     if (type === "text-delta" && typeof parsed.text === "string") { totalContentLength += weighChars(parsed.text); accumulatedContent += parsed.text; }
     if ((type === "response.function_call_arguments.delta" || type === "response.custom_tool_call_input.delta") && typeof d === "string") {
       totalContentLength += weighChars(d);
@@ -586,7 +586,7 @@ export function createSSEStream(options = {}) {
       const translated = translateResponse(targetFormat, sourceFormat, parsed, state);
       // The translator saw the upstream finish (any client shape, e.g. a
       // Responses client on a Claude upstream). A finish that brought its
-      // usage along is the final usage too.
+      // usage along (commandcode's finish-step) is the final usage too.
       if (state.finishReason) {
         finishSeen = true;
         if (!hadFinish && state.usage) finalUsageSeen = true;

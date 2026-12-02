@@ -12,7 +12,7 @@ const snapPath = join(here, "alias-baseline.json");
 const ALIAS_TOKENS = [
   "cc","cx","gc","qw","ag","gh","kr","cu","kc","kmc","cl","oc","ocg","qd","qoder","el",
   "openai","anthropic","gemini","glm","kimi","minimax","minimax-cn","hf","huggingface","xai",
-  "dg","deepgram","aai","assemblyai","ark","volcengine-ark","byteplus","bpm","cursor","vx",
+  "dg","deepgram","aai","assemblyai","cmc","commandcode","cursor","vx",
   "vertex","vxp","vertex-partner","gw","grok-web","gcli","gb","grok-build","grok-cli","pw",
   "perplexity-web","cf","cloudflare-ai","fal","fal-ai","stability","stability-ai","bfl",
   "black-forest-labs","recraft","topaz","runway","runwayml","jina","jina-ai","polly",

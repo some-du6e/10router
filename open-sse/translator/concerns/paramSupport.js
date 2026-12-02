@@ -14,13 +14,6 @@ const STRIP_RULES = [
   { provider: "github", match: (m) => /claude/i.test(m) && !/claude.*(opus|sonnet).*4\.6/i.test(m), drop: ["thinking", "reasoning_effort"] },
   // Cloudflare Workers AI: content must be plain string, rejects OpenAI content-part array (#1926)
   { provider: "cloudflare-ai", flattenContent: true },
-  { provider: "volcengine-ark", match: /glm-5/i, clampToModelMaxOutput: true },
-  // VolcEngine Ark caps the Kimi family at max_tokens <= 32768, but the model's
-  // advertised ceiling is far higher (Kimi-K2.7-Code resolves to maxOutput 262144),
-  // so clampToModelMaxOutput alone leaves it uncapped and the request 400s with
-  // "integer above maximum value, expected <= 32768". Pin an explicit endpoint cap;
-  // min() with the model ceiling still applies if a variant's own limit is lower.
-  { provider: "volcengine-ark", match: /kimi/i, maxOutputCap: 32768, clampToModelMaxOutput: true },
 ];
 
 // Test a rule's match (regex or predicate) against the model id.

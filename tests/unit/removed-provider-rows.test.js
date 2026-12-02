@@ -36,7 +36,7 @@ describe("rows saved for a removed provider", () => {
     expect([...REMOVED_PROVIDERS].filter((id) => live.has(id))).toEqual([]);
   });
 
-  it.each(["openrouter", "deepseek", "groq", "iflow", "codebuddy-cn", "xiaomi-tokenplan"])(
+  it.each(["openrouter", "deepseek", "groq", "volcengine-ark", "byteplus", "iflow", "codebuddy-cn", "xiaomi-tokenplan"])(
     "gives %s no credentials, without reading its rows",
     async (provider) => {
       await expect(getProviderCredentials(provider)).resolves.toBeNull();

@@ -14,10 +14,10 @@ export const REMOVED_PROVIDERS = new Set([
   "hyperbolic", "kilo-gateway", "morph", "nebius", "poolside", "sambanova",
   "siliconflow", "tencent", "together", "tokenrouter", "venice", "alims-intl", "mmf",
   "deepseek", "groq", "mistral", "openrouter", "perplexity", "perplexity-agent",
-  "nvidia", "vercel-ai-gateway",
+  "nvidia", "vercel-ai-gateway", "volcengine-ark", "byteplus",
   // Subscription plans and logins
   "codebuddy-cn", "codebuddy-intl", "alicode", "alicode-intl", "alitp-intl",
-  "xiaomi-tokenplan", "xiaomi-mimo", "mimo-free", "commandcode", "iflow", "devin-cli",
+  "xiaomi-tokenplan", "xiaomi-mimo", "mimo-free", "iflow", "devin-cli",
 ]);
 
 export function isRemovedProvider(providerId) {

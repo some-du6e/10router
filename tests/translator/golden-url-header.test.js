@@ -19,7 +19,7 @@ const SPECIAL_CRED = {
 const SPECIALIZED = new Set([
   "antigravity", "azure", "github", "qoder", "kiro",
   "codex", "cursor", "vertex", "vertex-partner", "opencode",
-  "opencode-go", "grok-web", "perplexity-web", "ollama-local",
+  "opencode-go", "grok-web", "perplexity-web", "ollama-local", "commandcode",
 ]);
 
 // Sanitize header: khử token + field thời gian động (kimi X-Msh-Device-Id) để snapshot ổn định.

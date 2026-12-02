@@ -19,6 +19,7 @@ on:
       - "tests/unit/openai-to-claude.test.js"
       - "tests/unit/openai-to-claude-tools-no-type.test.js"
       - "tests/unit/openai-to-kiro.test.js"
+      - "tests/unit/openai-to-commandcode.test.js"
       - "tests/unit/openai-to-ollama-malformed.test.js"
       - "tests/unit/file-block-routing.test.js"
       - "tests/unit/modality-strip.test.js"
@@ -77,6 +78,7 @@ jobs:
           unit/openai-to-claude.test.js
           unit/openai-to-claude-tools-no-type.test.js
           unit/openai-to-kiro.test.js
+          unit/openai-to-commandcode.test.js
           unit/openai-to-ollama-malformed.test.js
           unit/file-block-routing.test.js
           unit/modality-strip.test.js
@@ -128,6 +130,7 @@ jobs:
           open-sse/translator/request/openai-to-gemini.js
           open-sse/translator/request/openai-to-kiro.js
           open-sse/translator/request/openai-to-ollama.js
+          open-sse/translator/request/openai-to-commandcode.js
           open-sse/translator/schema/blocks.js
           open-sse/executors/grok-cli.js
           open-sse/utils/usageTracking.js
