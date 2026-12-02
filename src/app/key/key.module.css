@@ -1,0 +1,12 @@
+/* Layout on top of the login frame (../login/login.module.css): a wider
+   column for the budget and setup cards. Colors, fonts and radii come from
+   the login styles and the app's tokens. */
+/* login's grid sizes its column to its content; a wide <pre> must scroll, not widen it. */
+.page { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.page .wide { width: min(100%, 640px); min-width: 0; }
+.card { padding: 28px 28px 24px; }
+.hint { margin: 0; font-size: 12px; line-height: 1.6; text-align: center; color: var(--login-muted); }
+.hint :global(.material-symbols-outlined) { vertical-align: -2px; margin-right: 2px; }
+.fill { transition: width .6s ease-out; }
+@media (max-width: 480px) { .card { padding: 22px 18px 20px; } }
+@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }

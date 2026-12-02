@@ -3,6 +3,13 @@ import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
 import { bumpConfigGenerationSync, writeConfig } from "../helpers/configGeneration.js";
 import { roundUsd } from "@/shared/utils/apiKeyLimits.js";
+import { parseHolderView } from "@/shared/utils/keyHolderView.js";
+
+/** A holder view as stored: JSON, or NULL for "show everything" (keys made before the setting). */
+export function toHolderViewColumn(view) {
+  const parsed = parseHolderView(view);
+  return parsed ? stringifyJson(parsed) : null;
+}
 
 export function numberOrNull(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -49,6 +56,8 @@ export function rowToKey(row) {
     ownerManagementKeyId: row.ownerManagementKeyId || null,
     disabledBy: row.disabledBy || null,
     expiresAtSetBy: row.expiresAtSetBy || null,
+    // What the key's holder may see; null shows everything (keyHolderView.ts).
+    holderView: parseHolderView(parseJson(row.holderView, null)),
   };
 }
 
@@ -64,7 +73,12 @@ export async function getApiKeyById(id) {
   return rowToKey(row);
 }
 
-export async function createApiKey(name, machineId) {
+/**
+ * A new key. `limits` (budgetUsd, allowedModels, expiresAt) are already
+ * validated. `holderView` null shows the holder everything; the dashboard's
+ * create route passes the new-key default (NEW_KEY_VIEW).
+ */
+export async function createApiKey(name, machineId, { limits = {}, holderView = null } = {}) {
   if (!machineId) throw new Error("machineId is required");
   const db = await getAdapter();
   const { generateApiKeyWithMachine } = await import("@/shared/utils/apiKey");
@@ -78,8 +92,11 @@ export async function createApiKey(name, machineId) {
     createdAt: new Date().toISOString(),
   };
   writeConfig(db, () => db.run(
-    `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt) VALUES(?, ?, ?, ?, ?, ?)`,
-    [apiKey.id, apiKey.key, apiKey.name, apiKey.machineId, 1, apiKey.createdAt]
+    `INSERT INTO apiKeys(id, key, name, machineId, isActive, createdAt, budgetUsd, allowedModels, expiresAt, holderView)
+     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [apiKey.id, apiKey.key, apiKey.name, apiKey.machineId, 1, apiKey.createdAt,
+      numberOrNull(limits.budgetUsd), toAllowedModelsColumn(limits.allowedModels), limits.expiresAt || null,
+      toHolderViewColumn(holderView)]
   ));
   return apiKey;
 }
@@ -101,10 +118,10 @@ export function updateApiKeyInTx(db, id, data) {
     const resetAt = resetSpend ? new Date().toISOString() : row.spendResetAt || null;
     db.run(
       `UPDATE apiKeys SET key = ?, name = ?, machineId = ?, isActive = ?, limitHold = ?,
-         budgetUsd = ?, allowedModels = ?, expiresAt = ?, spendOffsetUsd = ?, spendResetAt = ? WHERE id = ?`,
+         budgetUsd = ?, allowedModels = ?, expiresAt = ?, spendOffsetUsd = ?, spendResetAt = ?, holderView = ? WHERE id = ?`,
       [merged.key, merged.name, merged.machineId, merged.isActive ? 1 : 0, toLimitHoldColumn(merged.limitHold),
         numberOrNull(merged.budgetUsd), toAllowedModelsColumn(merged.allowedModels),
-        merged.expiresAt || null, offset, resetAt, id]
+        merged.expiresAt || null, offset, resetAt, toHolderViewColumn(merged.holderView), id]
     );
     bumpConfigGenerationSync(db);
     result = rowToKey(db.get(`SELECT * FROM apiKeys WHERE id = ?`, [id]));

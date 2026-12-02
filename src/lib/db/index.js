@@ -2,7 +2,7 @@ import { stripRetiredSettings } from "./helpers/retiredSettings.js";
 import { migrateLegacyHostPassword } from "./helpers/hostCredentials.js";
 import { invalidatePricingCache } from "./repos/pricingRepo.js";
 import { clearRequestDetailFullData as clearFullDataAfterImport } from "./repos/requestDetailsRepo.js";
-import { rowToKey, toLimitHoldColumn, numberOrNull, toAllowedModelsColumn, reseedApiKeySpend } from "./repos/apiKeysRepo.js";
+import { rowToKey, toLimitHoldColumn, numberOrNull, toAllowedModelsColumn, toHolderViewColumn, reseedApiKeySpend } from "./repos/apiKeysRepo.js";
 // Public API barrel — all DB functions
 import { getAdapter } from "./driver.js";
 import { stringifyJson, parseJson } from "./helpers/jsonCol.js";
@@ -204,8 +204,8 @@ export async function importDb(payload) {
       db.run(
         `INSERT OR REPLACE INTO apiKeys(id, key, name, machineId, isActive, limitHold, createdAt,
            budgetUsd, allowedModels, expiresAt, spendOffsetUsd, spendResetAt, spentUsd, requestCount, lastUsedAt,
-           ownerManagementKeyId, disabledBy, expiresAtSetBy)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ownerManagementKeyId, disabledBy, expiresAtSetBy, holderView)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         // limitHold: null (or a pre-override backup) inherits the global setting.
         // A backup from before key limits has none of the limit fields: no limits.
         // The running totals come along (lifetimeSpentUsd, not the since-reset spentUsd).
@@ -216,7 +216,9 @@ export async function importDb(payload) {
           k.expiresAt && !Number.isNaN(new Date(k.expiresAt).getTime()) ? new Date(k.expiresAt).toISOString() : null,
           numberOrNull(k.spendOffsetUsd) ?? 0, k.spendResetAt || null,
           Math.max(0, numberOrNull(k.lifetimeSpentUsd) ?? 0), Math.max(0, Math.floor(numberOrNull(k.requestCount) ?? 0)), k.lastUsedAt || null,
-          ownerOrNull(k.ownerManagementKeyId), actorOrNull(k.disabledBy), actorOrNull(k.expiresAtSetBy)]
+          ownerOrNull(k.ownerManagementKeyId), actorOrNull(k.disabledBy), actorOrNull(k.expiresAtSetBy),
+          // A backup from before the setting has none: the key shows everything, as it did.
+          toHolderViewColumn(k.holderView)]
       );
     }
     // A restore onto another install has none of the keys' history, so the

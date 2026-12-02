@@ -22,6 +22,7 @@ import KeyLimitsModal from "./components/KeyLimitsModal";
 import KeyUsageModal from "./components/KeyUsageModal";
 import ManagementKeysCard from "./components/ManagementKeysCard";
 import CreatedSecretModal from "./components/CreatedSecretModal";
+import CreateKeyModal from "./components/CreateKeyModal";
 export default function APIPageClient({ machineId }) {
   const [keys, setKeys] = useState([]);
   // Management key id → name, for the "made by" line on keys a management key
@@ -29,7 +30,6 @@ export default function APIPageClient({ machineId }) {
   const [managementKeyNames, setManagementKeyNames] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newKeyName, setNewKeyName] = useState("");
   const [createdKey, setCreatedKey] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
   // Which key's limits dialog / spend view is open (by id, so they follow list updates).
@@ -681,28 +681,6 @@ export default function APIPageClient({ machineId }) {
     }
   };
 
-  const handleCreateKey = async () => {
-    if (!newKeyName.trim()) return;
-
-    try {
-      const res = await fetch("/api/keys", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newKeyName }),
-      });
-      const data = await res.json();
-
-      if (res.ok) {
-        setCreatedKey(data.key);
-        await fetchData();
-        setNewKeyName("");
-        setShowAddModal(false);
-      }
-    } catch (error) {
-      console.log("Error creating key:", error);
-    }
-  };
-
   const handleDeleteKey = async (id) => {
     setConfirmState({
       title: "Delete API Key",
@@ -1134,7 +1112,7 @@ export default function APIPageClient({ machineId }) {
                   {key.isActive === false && (
                     <p className="text-xs text-orange-500 mt-1">Paused</p>
                   )}
-                  <KeySpendSummary apiKey={key} />
+                  <KeySpendSummary apiKey={key} onEditLimits={() => setLimitsKeyId(key.id)} />
                 </div>
                 <div className="flex items-center gap-2 ml-auto">
                   <button
@@ -1210,39 +1188,16 @@ export default function APIPageClient({ machineId }) {
 
       {usageKey && <KeyUsageModal key={usageKey.id} apiKey={usageKey} onClose={() => setUsageKeyId(null)} />}
 
-      {/* Add Key Modal */}
-      <Modal
+      <CreateKeyModal
         isOpen={showAddModal}
-        title="Create API Key"
-        onClose={() => {
+        existingKeys={keys}
+        onClose={() => setShowAddModal(false)}
+        onCreated={async (secret) => {
           setShowAddModal(false);
-          setNewKeyName("");
+          setCreatedKey(secret);
+          await fetchData();
         }}
-      >
-        <div className="flex flex-col gap-4">
-          <Input
-            label="Key Name"
-            value={newKeyName}
-            onChange={(e) => setNewKeyName(e.target.value)}
-            placeholder="Production Key"
-          />
-          <div className="flex gap-2">
-            <Button onClick={handleCreateKey} fullWidth disabled={!newKeyName.trim()}>
-              Create
-            </Button>
-            <Button
-              onClick={() => {
-                setShowAddModal(false);
-                setNewKeyName("");
-              }}
-              variant="ghost"
-              fullWidth
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      />
 
       {/* Created Key Modal */}
       <CreatedSecretModal

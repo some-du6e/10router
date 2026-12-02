@@ -8,7 +8,7 @@ import { fmtUsdExact } from "./keyFormat";
 import BudgetBar from "./BudgetBar";
 
 /** One key's spend at a glance: spent / budget / remaining, requests, last use, limits. */
-export default function KeySpendSummary({ apiKey }) {
+export default function KeySpendSummary({ apiKey, onEditLimits }) {
   const budget = budgetState(apiKey);
   const expired = isKeyExpired(apiKey);
   const models = apiKey.allowedModels || [];
@@ -38,10 +38,21 @@ export default function KeySpendSummary({ apiKey }) {
         <span>{fmtCount(apiKey.requestCount)} requests</span>
         <span aria-hidden="true">·</span>
         <span>last used {fmtRelative(apiKey.lastUsedAt)}</span>
-        {models.length > 0 && (
+        {models.length > 0 ? (
           <span title={models.join(", ")}>
             <Badge size="sm">{models.length === 1 ? models[0] : `${models.length} models`}</Badge>
           </span>
+        ) : (
+          // No allowlist means every model, the most expensive included; say so on the row.
+          <button
+            type="button"
+            onClick={onEditLimits}
+            disabled={!onEditLimits}
+            title="This key can use every model. Click to limit it."
+            className="rounded-full disabled:cursor-default"
+          >
+            <Badge size="sm" variant="warning">Every model</Badge>
+          </button>
         )}
         {apiKey.expiresAt && (
           <Badge size="sm" variant={expired ? "error" : "default"}>
@@ -62,4 +73,5 @@ KeySpendSummary.propTypes = {
     allowedModels: PropTypes.arrayOf(PropTypes.string),
     expiresAt: PropTypes.string,
   }).isRequired,
+  onEditLimits: PropTypes.func,
 };

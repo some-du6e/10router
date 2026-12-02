@@ -8,6 +8,7 @@ import { FORMATS } from "open-sse/translator/formats.js";
 import { HTTP_STATUS, MAX_COMBO_DEPTH } from "open-sse/config/runtimeConfig.js";
 import { buildErrorBody } from "open-sse/utils/error.js";
 import { budgetState, isKeyExpired } from "@/shared/utils/apiKeyLimits.js";
+import { effectiveView } from "@/shared/utils/keyHolderView.js";
 import { extractApiKey } from "./auth.js";
 import { parseModel, getComboModels, comboLookupName } from "./model.js";
 import { modelVersionKey } from "open-sse/providers/models/modelIdMatch.js";
@@ -33,6 +34,12 @@ function limitResponse(kind, message, format) {
     status: spec.status,
     headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
   });
+}
+
+/** The expiry refusal, with the date only when the owner shows the holder the key's expiry. */
+function expiredMessage(key) {
+  const when = effectiveView(key.holderView).hide.includes("expiry") ? "" : ` on ${new Date(key.expiresAt).toISOString()}`;
+  return `This API key expired${when}. Ask its owner for a new key or a later expiry date.`;
 }
 
 function fmtUsd(n) {
@@ -149,7 +156,7 @@ export async function apiKeyLimitDenial(apiKey, { model = null, format = FORMATS
   let message = "";
   if (isKeyExpired(key)) {
     kind = "expired";
-    message = `This API key expired on ${new Date(key.expiresAt).toISOString()}. Ask its owner for a new key or a later expiry date.`;
+    message = expiredMessage(key);
   } else if (!(await keyAllowsModel(key, model))) {
     kind = "model";
     const what = model ? `model "${model}"` : "a request without a model";
@@ -158,7 +165,12 @@ export async function apiKeyLimitDenial(apiKey, { model = null, format = FORMATS
     const budget = budgetState(key);
     if (budget.exhausted) {
       kind = "budget";
-      message = `This API key's budget is used up: it has spent ${fmtUsd(budget.spentUsd)} of its ${fmtUsd(budget.budgetUsd)} budget. Ask its owner to raise the budget or reset its spend.`;
+      // The amounts only when the owner shows the holder dollars: the error
+      // reaches the same person GET /v1/key does.
+      const amounts = effectiveView(key.holderView).budget === "dollars"
+        ? `: it has spent ${fmtUsd(budget.spentUsd)} of its ${fmtUsd(budget.budgetUsd)} budget`
+        : "";
+      message = `This API key's budget is used up${amounts}. Ask its owner to raise the budget or reset its spend.`;
     }
   }
   if (!kind) return null;
@@ -244,7 +256,7 @@ export async function checkApiKeyExpiry(apiKey, { format = FORMATS.OPENAI } = {}
   if (!apiKey) return null;
   const key = await getApiKeyPolicy(apiKey);
   if (!key || !isKeyExpired(key)) return null;
-  return limitResponse("expired", `This API key expired on ${new Date(key.expiresAt).toISOString()}. Ask its owner for a new key or a later expiry date.`, format);
+  return limitResponse("expired", expiredMessage(key), format);
 }
 
 /**
