@@ -11,7 +11,9 @@ import (
 // claude nor anthropic-compatible-*: no thinking-block rewrite, no cloaking.
 
 func (p *prep) translate(body *Value) *Value {
-	// stripContentTypes: no strip list for a node's models.
+	// stripContentTypes: no strip list for a node's models (providerModels.js
+	// pattern rules in modelRules.ts apply only to built-in providers, not
+	// openai-compatible-* custom nodes).
 	normalizeThinkingConfig(body)
 	ensureToolCallIDs(body)
 	fixMissingToolResponses(body)
