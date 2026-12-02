@@ -59,11 +59,24 @@ export async function initializeApp() {
     });
 
     // Defer the heavy work — nothing here blocks incoming requests.
-    setTimeout(() => {
-      runHeavyStartup().catch((e) => console.error("[InitApp] deferred startup failed:", e.message));
-    }, STARTUP_DEFER_MS);
+    setTimeout(() => runHeavyStartupWithRetry(), STARTUP_DEFER_MS);
   } catch (error) {
     console.error("[InitApp] Error:", error);
+  }
+}
+
+// Boot can run before the database is ready (the driver holds a failed init
+// for 30 s), and bootstrap runs once per process, so retry until it starts.
+// Every step is idempotent, so a partial run is safe to repeat.
+export const HEAVY_STARTUP_RETRY_MS = 30_000;
+
+export async function runHeavyStartupWithRetry(run = runHeavyStartup, schedule = setTimeout) {
+  try {
+    await run();
+  } catch (e) {
+    console.error(`[InitApp] deferred startup failed, retrying in ${HEAVY_STARTUP_RETRY_MS / 1000}s:`, e.message);
+    const timer = schedule(() => runHeavyStartupWithRetry(run, schedule), HEAVY_STARTUP_RETRY_MS);
+    timer?.unref?.();
   }
 }
 

@@ -3,6 +3,11 @@ export async function register() {
     const { initConsoleLogCapture } = await import("@/lib/consoleLogBuffer");
     initConsoleLogCapture();
 
+    // Start the background services (quota notifications, auto-ping, token
+    // refresh, tunnel) at boot. Left to the root layout's import, they start
+    // only when someone first opens a dashboard page.
+    import("@/shared/services/bootstrap").catch((e) => console.error("[Bootstrap] import failed:", e.message));
+
     // Server-only: lets capabilities.js read the synced catalog without pulling
     // node:fs into the dashboard's browser bundle.
     const { installCatalogSource } = await import("open-sse/providers/catalogOverride.js");

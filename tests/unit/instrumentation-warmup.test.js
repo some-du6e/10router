@@ -1,8 +1,9 @@
-// Server boot warms the Codex catalog's model list after the auto-combo
+// Server boot starts the app's background services without waiting for a
+// page render, and warms the Codex catalog's model list after the auto-combo
 // catalog, on the Node.js runtime only.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const calls = vi.hoisted(() => ({ order: [], finishAutoCombo: null }));
+const calls = vi.hoisted(() => ({ order: [], finishAutoCombo: null, bootstrapped: 0 }));
 vi.mock("@/lib/consoleLogBuffer", () => ({ initConsoleLogCapture: () => {} }));
 vi.mock("open-sse/providers/catalogOverride.js", () => ({ installCatalogSource: async () => {} }));
 vi.mock("@/lib/modelCatalog/sync.js", () => ({ startModelCatalogSync: () => {} }));
@@ -12,6 +13,7 @@ vi.mock("@/sse/services/autoCombo.js", () => ({
     return new Promise((resolve) => { calls.finishAutoCombo = () => { calls.order.push("autoCombo:done"); resolve(); }; });
   },
 }));
+vi.mock("@/shared/services/bootstrap", () => { calls.bootstrapped += 1; return {}; });
 vi.mock("@/lib/codex/routedModels.js", () => ({ warmRoutedModels: () => { calls.order.push("routedModels"); } }));
 
 const { register } = await import("@/instrumentation.js");
@@ -35,6 +37,9 @@ describe("server boot", () => {
     process.env.NEXT_RUNTIME = "nodejs";
     await register();
     await settle();
+    // Quota notifications, auto-ping and token refresh start here, not on the
+    // first dashboard page render.
+    expect(calls.bootstrapped).toBe(1);
     expect(calls.order).toEqual(["autoCombo:start"]);
     calls.finishAutoCombo();
     await settle();
