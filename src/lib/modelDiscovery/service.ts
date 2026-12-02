@@ -619,6 +619,7 @@ async function fetchLiveModels(
     const collected: DiscoveredModel[] = [];
     const seenTokens = new Set<string>();
     let pageToken = "";
+    let completed = false;
 
     for (let page = 0; page < MAX_GEMINI_PAGES; page++) {
       const pageUrl = new URL(cfg.url);
@@ -631,9 +632,19 @@ async function fetchLiveModels(
       const data = (await response.json()) as { nextPageToken?: unknown };
       collected.push(...parseGeminiModels(data));
       const next = typeof data?.nextPageToken === "string" ? data.nextPageToken.trim() : "";
-      if (!next || seenTokens.has(next)) break;
+      if (!next) {
+        completed = true;
+        break;
+      }
+      if (seenTokens.has(next)) {
+        return { models: [], error: "Gemini model pagination returned a repeated page token", status: 502 };
+      }
       seenTokens.add(next);
       pageToken = next;
+    }
+
+    if (!completed) {
+      return { models: [], error: `Gemini model pagination exceeded ${MAX_GEMINI_PAGES} pages`, status: 502 };
     }
 
     const deduped: DiscoveredModel[] = [];
@@ -818,8 +829,8 @@ export async function discoverProviderModels(
     };
   }
 
+  const liveRun = runLiveDeduped(key, providerId, cfg, connection, timeoutMs, forceRefresh);
   try {
-    const liveRun = runLiveDeduped(key, providerId, cfg, connection, timeoutMs, forceRefresh);
     const outcome = await liveRun.promise;
     if (outcome.models.length > 0) {
       const fetchedAt = Date.now();
@@ -839,13 +850,15 @@ export async function discoverProviderModels(
     }
 
     const msg = outcome.error || outcome.warning || "Upstream returned no models";
-    if (cached && cached.models.length > 0) {
-      recordDiscoveryError(key, msg);
+    const currentCached = readDiscoveryCache(key) || cached;
+    const isNewest = liveRun.generation > (committedGenerationByKey.get(key) || 0);
+    if (currentCached && currentCached.models.length > 0) {
+      if (isNewest) recordDiscoveryError(key, msg);
       return {
-        models: cached.models,
+        models: currentCached.models,
         source: "cache",
-        fetchedAt: cached.fetchedAt,
-        stale: true,
+        fetchedAt: currentCached.fetchedAt,
+        stale: isNewest,
         warning: outcome.warning || outcome.error,
         error: outcome.error,
         status: outcome.status,
@@ -879,13 +892,15 @@ export async function discoverProviderModels(
       onLiveTimeout?.(providerId);
     }
     const msg = (err as Error)?.message || String(err);
-    if (cached && cached.models.length > 0) {
-      recordDiscoveryError(key, msg);
+    const currentCached = readDiscoveryCache(key) || cached;
+    const isNewest = liveRun.generation > (committedGenerationByKey.get(key) || 0);
+    if (currentCached && currentCached.models.length > 0) {
+      if (isNewest) recordDiscoveryError(key, msg);
       return {
-        models: cached.models,
+        models: currentCached.models,
         source: "cache",
-        fetchedAt: cached.fetchedAt,
-        stale: true,
+        fetchedAt: currentCached.fetchedAt,
+        stale: isNewest,
         warning: msg,
       };
     }

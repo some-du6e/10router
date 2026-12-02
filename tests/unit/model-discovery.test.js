@@ -516,4 +516,79 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
       await deleteProviderConnection(created.id);
     }
   });
+
+  it("treats Gemini pagination loops and page-limit overflows as errors without replacing the cached catalog", async () => {
+    const conn = { id: "gem-guard", provider: "gemini", apiKey: "gk" };
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
+      models: [{ name: "models/gemini-good", supportedGenerationMethods: ["generateContent"] }],
+    })));
+    const initial = await discoverProviderModels("gemini", conn);
+    expect(initial.models.map((m) => m.id)).toEqual(["gemini-good"]);
+
+    // Repeated nextPageToken loop must fail instead of caching a partial list.
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
+      models: [{ name: "models/gemini-partial-loop", supportedGenerationMethods: ["generateContent"] }],
+      nextPageToken: "stuck-token",
+    })));
+    const loopRes = await discoverProviderModels("gemini", conn, { forceRefresh: true });
+    expect(loopRes.source).toBe("cache");
+    expect(loopRes.error).toContain("repeated page token");
+    expect(loopRes.models.map((m) => m.id)).toEqual(["gemini-good"]);
+
+    // Exceeding the page limit while nextPageToken still remains must fail too.
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
+      models: [{ name: `models/gemini-page-${++n}`, supportedGenerationMethods: ["generateContent"] }],
+      nextPageToken: `tok-${n}`,
+    })));
+    const capRes = await discoverProviderModels("gemini", conn, { forceRefresh: true });
+    expect(capRes.source).toBe("cache");
+    expect(capRes.error).toContain("exceeded");
+    expect(capRes.models.map((m) => m.id)).toEqual(["gemini-good"]);
+  });
+
+  it("does not let an older failed or thrown forced refresh clobber a newer successful catalog", async () => {
+    const conn = { id: "oa-force-race", provider: "openai", apiKey: "sk-race" };
+    let resolveFail;
+    let rejectThrow;
+    let markFailStarted;
+    let markThrowStarted;
+    const failStarted = new Promise((r) => { markFailStarted = r; });
+    const throwStarted = new Promise((r) => { markThrowStarted = r; });
+
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: "gpt-v1" }] }))
+      .mockImplementationOnce(() => {
+        markFailStarted();
+        return new Promise((r) => { resolveFail = r; });
+      })
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: "gpt-v2" }] }))
+      .mockImplementationOnce(() => {
+        markThrowStarted();
+        return new Promise((_r, rej) => { rejectThrow = rej; });
+      })
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: "gpt-v3" }] })));
+
+    await discoverProviderModels("openai", conn);
+
+    // Older forced refresh returns HTTP 503 after newer forced refresh succeeds with gpt-v2.
+    const olderFailPromise = discoverProviderModels("openai", conn, { forceRefresh: true });
+    await failStarted;
+    const newerV2 = await discoverProviderModels("openai", conn, { forceRefresh: true });
+    expect(newerV2.models.map((m) => m.id)).toEqual(["gpt-v2"]);
+    resolveFail(jsonResponse({ error: "stale 503" }, 503));
+    const olderFailResult = await olderFailPromise;
+    expect(olderFailResult.models.map((m) => m.id)).toEqual(["gpt-v2"]);
+    expect(getDiscoveryStatus().cache["openai:oa-force-race"].lastError).toBeNull();
+
+    // Older forced refresh throws after newer forced refresh succeeds with gpt-v3.
+    const olderThrowPromise = discoverProviderModels("openai", conn, { forceRefresh: true });
+    await throwStarted;
+    const newerV3 = await discoverProviderModels("openai", conn, { forceRefresh: true });
+    expect(newerV3.models.map((m) => m.id)).toEqual(["gpt-v3"]);
+    rejectThrow(new Error("stale network boom"));
+    const olderThrowResult = await olderThrowPromise;
+    expect(olderThrowResult.models.map((m) => m.id)).toEqual(["gpt-v3"]);
+    expect(getDiscoveryStatus().cache["openai:oa-force-race"].lastError).toBeNull();
+  });
 });

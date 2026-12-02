@@ -212,6 +212,7 @@ async function fetchQoderCatalogRaw(credentials, signal, proxyOptions = null) {
   let timer = null;
   let abortListener = null;
   let response;
+  let body;
   try {
     timer = setTimeout(() => controller.abort("timeout"), FETCH_TIMEOUT_MS);
     if (signal && typeof signal.addEventListener === "function") {
@@ -234,14 +235,13 @@ async function fetchQoderCatalogRaw(credentials, signal, proxyOptions = null) {
       },
       proxyOptions,
     );
+    if (!response.ok) return null;
+    body = await response.json().catch(() => null);
   } finally {
     if (timer) clearTimeout(timer);
     if (signal && abortListener) signal.removeEventListener("abort", abortListener);
   }
 
-  if (!response.ok) return null;
-
-  const body = await response.json().catch(() => null);
   if (!body || !Array.isArray(body.chat)) return null;
 
   const models = [];
