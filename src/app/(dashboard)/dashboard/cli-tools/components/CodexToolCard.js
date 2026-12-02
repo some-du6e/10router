@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, Button, ModelSelectModal, ManualConfigModal } from "@/shared/components";
 import Image from "next/image";
 import BaseUrlSelect from "./BaseUrlSelect";
@@ -57,6 +57,7 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
   const [unroutableCodexModels, setUnroutableCodexModels] = useState([]);
   const [useNative, setUseNative] = useState(true);
   const [sessionAffinity, setSessionAffinity] = useState(false);
+  const routingCheckGenRef = useRef(0);
 
   useEffect(() => {
     if (apiKeys?.length > 0 && !selectedApiKey) {
@@ -74,17 +75,20 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
   // the user has aliased them, so warn while it is fixable instead of leaving
   // the user to find silent 404s.
   const checkCodexModelRouting = useCallback(async () => {
+    const gen = ++routingCheckGenRef.current;
     try {
       const [providersRes, aliasRes] = await Promise.all([
         fetch("/api/providers"),
         fetch("/api/models/alias"),
       ]);
+      if (gen !== routingCheckGenRef.current) return;
       // A check we could not complete says nothing about routing, so drop any
       // earlier answer rather than leave a warning standing that the user may
       // already have fixed.
       if (!providersRes.ok || !aliasRes.ok) return setUnroutableCodexModels([]);
 
       const { connections = [] } = await providersRes.json();
+      if (gen !== routingCheckGenRef.current) return;
       // A connected Codex account serves every Codex model; nothing to warn about.
       if (connections.some((c) => c.provider === "codex" && c.isActive !== false)) {
         setUnroutableCodexModels([]);
@@ -92,6 +96,7 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
       }
 
       const { aliases = {} } = await aliasRes.json();
+      if (gen !== routingCheckGenRef.current) return;
       const discoveredCodex = (getProviderModels?.("codex") || [])
         .map((m) => m.id)
         .filter((id) => id && !id.endsWith("-review"));
@@ -100,6 +105,7 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
         : CODEX_BUILTIN_MODELS;
       setUnroutableCodexModels(knownCodexModels.filter((m) => !aliases[m]));
     } catch (error) {
+      if (gen !== routingCheckGenRef.current) return;
       setUnroutableCodexModels([]);
       console.log("Error checking Codex model routing:", error);
     }
@@ -113,9 +119,14 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
   }, [isExpanded]);
 
   useEffect(() => {
-    if (isExpanded) {
-      checkCodexModelRouting();
+    if (!isExpanded) {
+      routingCheckGenRef.current += 1;
+      return undefined;
     }
+    checkCodexModelRouting();
+    return () => {
+      routingCheckGenRef.current += 1;
+    };
   }, [isExpanded, checkCodexModelRouting]);
 
   const fetchModelAliases = async () => {
