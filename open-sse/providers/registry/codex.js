@@ -98,4 +98,5 @@ export default {
   features: {
     usage: true,
   },
+  discovery: {"style":"custom","resolver":"codex"},
 };

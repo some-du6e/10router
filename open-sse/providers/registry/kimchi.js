@@ -46,4 +46,5 @@ export default {
     modelsUrl: "https://llm.kimchi.dev/v1/models/metadata?include_in_cli=true",
   },
   passthroughModels: true,
+  discovery: {"style":"custom","resolver":"kimchi"},
 };

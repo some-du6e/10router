@@ -8,157 +8,17 @@ import {
 import { getProviderConnections, getCombos, getCustomModels, getModelAliases } from "@/lib/localDb";
 import { getDisabledModels } from "@/lib/disabledModelsDb";
 import { modelIdListHas } from "open-sse/providers/models/modelIdMatch.js";
-import { resolveKiroModels } from "open-sse/services/kiroModels.js";
-import { resolveKimchiModels } from "open-sse/services/kimchiModels.js";
-import { resolveQoderModels } from "open-sse/services/qoderModels.js";
-import { resolveCopilotModels } from "open-sse/services/copilotModels.js";
-import { resolveClinepassModels } from "open-sse/services/clinepassModels.js";
-import { resolveGrokCliModels } from "open-sse/services/grokCliModels.js";
-import { resolveCursorModels } from "open-sse/services/cursorModels.js";
-import { resolveZedModels } from "open-sse/shared/zedAuth.js";
-import { updateProviderCredentials } from "@/sse/services/tokenRefresh";
-import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
-import { toProxyOptions } from "@/lib/network/proxyRouting.js";
 import { capabilitiesFromServiceKind, getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
 import { filterModelsForRequest } from "@/sse/services/keyLimits.js";
+import {
+  LIVE_CATALOG_TIMEOUT_MS,
+  LiveCatalogTimeoutError,
+  withLiveCatalogTimeout,
+  discoverProviderModels,
+  getProviderDiscoveryConfig,
+} from "@/lib/modelDiscovery/service.js";
 
-// The longest one provider's live catalog may take. Past it the list uses that
-// provider's static models, so one hung upstream can't stall the whole list
-// (and with it the auto-combo catalog requests wait on after a restart).
-export const LIVE_CATALOG_TIMEOUT_MS = 8000;
-
-// Per-provider live model resolvers. Each receives a connection record and an
-// abort signal that fires when its time is up (for fetches of its own; a fetch
-// it shares with other callers must not take it), and returns
-// { models: [{ id, name? }, ...] } | null on failure.
-// Adding a provider here makes /v1/models prefer the live catalog for it.
-const LIVE_MODEL_RESOLVERS = {
-  kiro: async (conn) => {
-    const result = await resolveKiroModels({
-      accessToken: conn.accessToken,
-      refreshToken: conn.refreshToken,
-      providerSpecificData: conn.providerSpecificData || {}
-    }, {
-      log: console,
-      onCredentialsRefreshed: (refreshed) => updateProviderCredentials(conn.id, refreshed),
-    });
-    return result?.models?.length ? { models: result.models } : null;
-  },
-  qoder: async (conn) => {
-    const result = await resolveQoderModels({
-      accessToken: conn.accessToken,
-      refreshToken: conn.refreshToken,
-      email: conn.email,
-      displayName: conn.displayName,
-      providerSpecificData: conn.providerSpecificData || {}
-    });
-    if (!result?.models?.length) return null;
-    return {
-      models: result.models.map((m) => ({ id: m.id, name: m.name })),
-    };
-  },
-  kimchi: async (conn) => {
-    const result = await resolveKimchiModels({
-      accessToken: conn.accessToken,
-      apiKey: conn.apiKey,
-      providerSpecificData: conn.providerSpecificData || {}
-    }, { log: console });
-    return result?.models?.length ? { models: result.models } : null;
-  },
-  github: async (conn) => {
-    const result = await resolveCopilotModels({
-      accessToken: conn.accessToken,
-      refreshToken: conn.refreshToken,
-      providerSpecificData: conn.providerSpecificData || {}
-    }, {
-      log: console,
-      onCredentialsRefreshed: async (refreshed) => {
-        await updateProviderCredentials(conn.id, {
-          copilotToken: refreshed.copilotToken,
-          copilotTokenExpiresAt: refreshed.copilotTokenExpiresAt,
-        });
-      },
-    });
-    return result?.models?.length ? { models: result.models } : null;
-  },
-  clinepass: async (conn) => {
-    const result = await resolveClinepassModels({
-      accessToken: conn.accessToken,
-      apiKey: conn.apiKey,
-    });
-    return result?.models?.length ? { models: result.models } : null;
-  },
-  "grok-cli": async (conn, signal) => {
-    const proxy = await resolveConnectionProxyConfig(conn.providerSpecificData || {}, conn.provider);
-    const result = await resolveGrokCliModels({
-      ...conn,
-      connectionId: conn.id,
-    }, {
-      log: console,
-      signal,
-      proxyOptions: toProxyOptions(proxy),
-      onCredentialsRefreshed: async (refreshed) => {
-        await updateProviderCredentials(conn.id, refreshed);
-      },
-    });
-    return result?.models?.length ? { models: result.models } : null;
-  },
-  cursor: async (conn) => {
-    const result = await resolveCursorModels({
-      accessToken: conn.accessToken,
-      providerSpecificData: conn.providerSpecificData || {},
-    }, { log: console });
-    return result?.models?.length ? { models: result.models } : null;
-  },
-  // No signal: resolveZedModels shares one in-flight /models fetch with chat
-  // requests, so aborting it here would fail theirs too. The timeout still
-  // cuts the list loose from it.
-  zed: async (conn) => {
-    const result = await resolveZedModels({
-      accessToken: conn.accessToken,
-      providerSpecificData: conn.providerSpecificData || {},
-    });
-    if (!result?.models?.length) return null;
-    return {
-      models: result.models
-        .filter((m) => !m.isDisabled)
-        .map((m) => ({
-          id: m.id,
-          name: m.name,
-          capabilities: m.supportsTools ? { tools: true } : undefined,
-        })),
-    };
-  },
-};
-
-/**
- * Run one live resolver with LIVE_CATALOG_TIMEOUT_MS to finish. It gets an
- * abort signal to stop its own fetches; one that ignores the signal is still
- * cut off here, and the caller falls back to the static list.
- */
-export class LiveCatalogTimeoutError extends Error {
-  constructor(providerId, timeoutMs) {
-    super(`${providerId} model list timed out after ${timeoutMs} ms`);
-    this.name = "LiveCatalogTimeoutError";
-    this.providerId = providerId;
-  }
-}
-
-export async function withLiveCatalogTimeout(providerId, run, timeoutMs = LIVE_CATALOG_TIMEOUT_MS) {
-  const controller = new AbortController();
-  let timer;
-  const timedOut = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new LiveCatalogTimeoutError(providerId, timeoutMs));
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([Promise.resolve().then(() => run(controller.signal)), timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+export { LIVE_CATALOG_TIMEOUT_MS, LiveCatalogTimeoutError, withLiveCatalogTimeout };
 
 const parseOpenAIStyleModels = (data) => {
   if (Array.isArray(data)) return data;
@@ -296,32 +156,44 @@ function outputAliasFor(providerId, conn) {
 }
 
 /**
- * One provider's model ids, with what its live catalog says about them. A
- * compatible endpoint with no models listed is asked for its /models (5 s); a
- * provider with a live catalog (Kiro's per-account variants, Zed, ...) is
- * asked for that (LIVE_CATALOG_TIMEOUT_MS). Either failing leaves the static
- * ids; a live catalog that timed out is reported to `onLiveTimeout`.
+ * One provider's model ids, with what its live/discovered catalog says about
+ * them. A compatible endpoint with no models listed is asked for its /models
+ * (5 s); a registered LLM provider goes through the shared discovery service
+ * (disk-cached live catalog, models.dev, or static fallback). Non-LLM static
+ * models on multi-kind providers (image/tts/stt/embedding) are preserved.
  */
-async function resolveProviderModelIds(providerId, conn, { skipDynamicFetch, skipLiveCatalogs, onLiveTimeout }) {
+async function resolveProviderModelIds(providerId, conn, { kindFilter, skipDynamicFetch, skipLiveCatalogs, onLiveTimeout }) {
   const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
-  const result = staticModelIds(conn, (PROVIDER_MODELS[staticAlias] || []).filter((m) => !m?.hidden));
+  const staticEntries = (PROVIDER_MODELS[staticAlias] || []).filter((m) => !m?.hidden);
+  const result = staticModelIds(conn, staticEntries);
   const isCompatibleProvider = isOpenAICompatibleProvider(providerId) || isAnthropicCompatibleProvider(providerId);
 
   if (isCompatibleProvider && result.rawModelIds.length === 0 && !skipDynamicFetch) {
     result.rawModelIds = await fetchCompatibleModelIds(conn);
   }
 
-  // Config-driven live catalog override (e.g. Kiro returns dynamic
-  // -thinking/-agentic variants per account). On failure, fall back to
-  // whatever rawModelIds already holds.
-  const liveResolver = LIVE_MODEL_RESOLVERS[providerId];
-  if (liveResolver && !result.hasExplicitEnabledModels && !skipLiveCatalogs) {
+  const discoveryCfg = !isCompatibleProvider ? getProviderDiscoveryConfig(providerId) : null;
+  const shouldDiscoverLlm = Boolean(
+    discoveryCfg &&
+    discoveryCfg.style !== "static" &&
+    kindFilter.includes(LLM_KIND) &&
+    !result.hasExplicitEnabledModels &&
+    !skipLiveCatalogs
+  );
+
+  if (shouldDiscoverLlm) {
     try {
-      const live = await withLiveCatalogTimeout(providerId, (signal) => liveResolver(conn, signal));
-      if (live?.models?.length) {
-        result.rawModelIds = live.models.map((m) => m.id);
-        result.liveModelKindById = new Map(live.models.filter((m) => m?.id).map((m) => [m.id, modelKind(m)]));
-        result.liveCapabilitiesById = new Map(live.models.filter((m) => m?.id && m.capabilities).map((m) => [m.id, m.capabilities]));
+      const discovered = await discoverProviderModels(providerId, conn, {
+        skipLive: skipLiveCatalogs,
+        onLiveTimeout: (id) => onLiveTimeout?.(id, { alias: outputAliasFor(providerId, conn) }),
+      });
+      if (discovered.source !== "static" && discovered.models.length > 0) {
+        const nonLlmStaticIds = staticEntries
+          .filter((m) => modelKind(m) !== LLM_KIND)
+          .map((m) => m.id);
+        result.rawModelIds = [...discovered.models.map((m) => m.id), ...nonLlmStaticIds];
+        result.liveModelKindById = new Map(discovered.models.filter((m) => m?.id).map((m) => [m.id, modelKind(m)]));
+        result.liveCapabilitiesById = new Map(discovered.models.filter((m) => m?.id && m.capabilities).map((m) => [m.id, m.capabilities]));
       }
     } catch (err) {
       if (err instanceof LiveCatalogTimeoutError) onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, conn) });
@@ -448,7 +320,7 @@ export async function buildModelsList(kindFilter, options = {}) {
     const providers = [...activeConnectionByProvider.entries()]
       .filter(([providerId]) => providerMatchesKinds(providerId, kindFilter));
     const resolved = await Promise.allSettled(providers.map(([providerId, conn]) =>
-      resolveProviderModelIds(providerId, conn, { skipDynamicFetch, skipLiveCatalogs, onLiveTimeout: options.onLiveTimeout })));
+      resolveProviderModelIds(providerId, conn, { kindFilter, skipDynamicFetch, skipLiveCatalogs, onLiveTimeout: options.onLiveTimeout })));
 
     for (const [index, [providerId, conn]] of providers.entries()) {
       const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;

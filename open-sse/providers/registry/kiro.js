@@ -127,4 +127,5 @@ export default {
     usage: true,
     usageApikey: true,
   },
+  discovery: {"style":"custom","resolver":"kiro"},
 };

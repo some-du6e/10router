@@ -54,4 +54,5 @@ export default {
   ],
   serviceKinds: ["llm","image"],
   imageConfig: { baseUrl: "https://api.cloudflare.com/client/v4/accounts" },
+  discovery: {"style":"models-dev","providerId":"cloudflare-workers-ai"},
 };

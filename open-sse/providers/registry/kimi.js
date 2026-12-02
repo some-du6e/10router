@@ -89,4 +89,5 @@ export default {
     // so isUsageEligible + /api/usage allow non-oauth authType.
     usageApikey: true,
   },
+  discovery: {"style":"models-dev","providerId":"moonshotai"},
 };

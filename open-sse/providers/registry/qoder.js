@@ -55,4 +55,5 @@ export default {
     // PAT (apikey) connections also carry quota usage (via job-token exchange).
     usageApikey: true,
   },
+  discovery: {"style":"custom","resolver":"qoder"},
 };

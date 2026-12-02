@@ -29,4 +29,5 @@ export default {
     scope: "api read_user",
     codeChallengeMethod: "S256",
   },
+  discovery: {"style":"static","reason":"GitLab Duo Gateway serves instance-configured models rather than a fixed public list."},
 };

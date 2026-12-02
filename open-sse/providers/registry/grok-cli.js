@@ -93,4 +93,5 @@ export default {
     referrer: "grok-build",
     refreshLeadMs: 5 * 60 * 1000,
   },
+  discovery: {"style":"custom","resolver":"grok-cli"},
 };

@@ -36,4 +36,5 @@ export default {
   },
   modelsFetcher: { url: "https://opencode.ai/zen/v1/models", type: "opencode-free" },
   passthroughModels: true,
+  discovery: {"style":"public","url":"https://opencode.ai/zen/v1/models","parser":"opencode-free"},
 };

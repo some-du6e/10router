@@ -36,4 +36,5 @@ export default {
     { id: "grok-4.2", name: "Grok 4.2 (4.20 Beta)" },
   ],
   passthroughModels: true,
+  discovery: {"style":"static","reason":"Grok Web uses browser cookies on grok.com with no public models listing endpoint."},
 };

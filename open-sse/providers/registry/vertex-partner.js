@@ -26,4 +26,5 @@ export default {
     { id: "qwen/qwen3-next-80b-a3b-instruct-maas", name: "Qwen3 Next 80B Instruct (Vertex)" },
     { id: "zai-org/glm-5-maas", name: "GLM-5 (Vertex)" },
   ],
+  discovery: {"style":"static","reason":"Vertex Partner models are region-gated publisher endpoints with no unified listing API."},
 };

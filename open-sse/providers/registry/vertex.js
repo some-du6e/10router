@@ -29,4 +29,5 @@ export default {
     { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
   ],
   serviceKinds: ["llm","imageToText"],
+  discovery: {"style":"models-dev","providerId":"google"},
 };

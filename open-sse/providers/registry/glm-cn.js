@@ -35,4 +35,5 @@ export default {
     usage: true,
     usageApikey: true,
   },
+  discovery: {"style":"models-dev","providerId":"zhipuai"},
 };
