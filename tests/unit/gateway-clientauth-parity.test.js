@@ -38,6 +38,7 @@ const db = {
     { key: "sk-allow-members", isActive: 1, allowedModels: JSON.stringify(["hot/model-a", "hot/model-b"]) },
     { key: "sk-allow-partial", isActive: 1, allowedModels: JSON.stringify(["hot/model-a"]) },
     { key: "sk-allow-bare", isActive: 1, allowedModels: JSON.stringify(["model-a", "model-b"]) },
+    { key: "sk-allow-version", isActive: 1, allowedModels: JSON.stringify(["hot/model-5-5", "model-4.6", "hot/model-4-20250514"]) },
     { key: "sk-allow-alias", isActive: 1, allowedModels: JSON.stringify(["fast"]) },
     { key: "sk-allow-alias-target", isActive: 1, allowedModels: JSON.stringify(["hot/model-a"]) },
     { key: "sk-allow-ctx", isActive: 1, allowedModels: JSON.stringify(["main[1m]"]) },
@@ -193,6 +194,8 @@ function build() {
     ["cc/claude-x", "sk-allow-members"], ["main", "sk-budget-allow"], ["nested", "sk-budget-allow"],
     ["objectAlias", "sk-allow-object-alias"], ["objectAlias", "sk-allow-object-alias-name"], ["suffixed", "sk-allow-suffix-member"],
     ["suffixed", "sk-allow-members"], ["hot/model-c(high)", "sk-allow-suffix-member"],
+    ["hot/model-5.5", "sk-allow-version"], ["hot/model-5-5", "sk-allow-version"], ["other/model-4-6", "sk-allow-version"],
+    ["hot/model-4.20250514", "sk-allow-version"], ["hot/model-4-20250514", "sk-allow-version"], ["hot/model-5", "sk-allow-version"],
   ]) {
     const conservative = /^fusey$/.test(model) ? "fusion" : "";
     add(`model ${JSON.stringify(model)} with ${key}`, { peer: REMOTE, headers: { "x-api-key": key }, model, conservative });

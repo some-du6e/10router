@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/some-du6e/10router/gateway/internal/claudeprep"
 	"github.com/some-du6e/10router/gateway/internal/clientip"
 	"github.com/some-du6e/10router/gateway/internal/combo"
 	"github.com/some-du6e/10router/gateway/internal/db"
@@ -266,17 +267,19 @@ func (l *Lookup) comboMembers(name string) ([]string, error) {
 	return members, nil
 }
 
-// canonicalModel: "CC/Claude-Opus-5-5[1m]" → "claude/claude-opus-5-5".
+// canonicalModel: "CC/Claude-Opus-5-5[1m]" → "claude/claude-opus-5.5", the
+// version separators spelled as dots (claudeprep.ModelVersionKey).
 func canonicalModel(id string) string {
 	t := trim(id)
 	if t == "" {
 		return ""
 	}
 	p := combo.ParseModel(strings.ToLower(t))
+	model := claudeprep.ModelVersionKey(p.Model)
 	if p.Provider != "" {
-		return p.Provider + "/" + p.Model
+		return p.Provider + "/" + model
 	}
-	return p.Model
+	return model
 }
 
 func matchesAllowed(requested string, allowed map[string]bool) bool {

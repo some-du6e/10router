@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getModelAliases, setModelAlias, getCustomModels } from "@/models";
 import { getDisabledModels } from "@/lib/disabledModelsDb";
+import { modelIdListHas } from "open-sse/providers/models/modelIdMatch.js";
 import { AI_MODELS } from "@/shared/constants/config";
-import { getProviderAlias } from "@/shared/constants/providers";
+import { getProviderAlias, resolveProviderId } from "@/shared/constants/providers";
 import { getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
 
 // GET /api/models - Get models with aliases
@@ -11,12 +12,18 @@ export async function GET() {
     const modelAliases = await getModelAliases();
     const disabled = await getDisabledModels();
 
+    const isModelDisabled = (providerOrAlias, modelId) => {
+      const providerId = resolveProviderId(providerOrAlias);
+      const alias = getProviderAlias(providerId) || providerOrAlias;
+      return (
+        modelIdListHas(disabled[alias], modelId) ||
+        modelIdListHas(disabled[providerId], modelId) ||
+        modelIdListHas(disabled[providerOrAlias], modelId)
+      );
+    };
+
     const models = AI_MODELS
-      .filter((m) => {
-        const alias = getProviderAlias(m.provider) || m.provider;
-        const list = disabled[alias] || disabled[m.provider] || [];
-        return !list.includes(m.model);
-      })
+      .filter((m) => !isModelDisabled(m.provider, m.model))
       .map((m) => {
         const fullModel = `${m.provider}/${m.model}`;
         const providerAlias = getProviderAlias(m.provider) || m.provider;
@@ -41,6 +48,7 @@ export async function GET() {
     const seenFull = new Set(models.map((m) => m.fullModel));
     const customModels = (await getCustomModels()).filter((m) => {
       if (!m?.id || (m.kind || m.type || "llm") !== "llm") return false;
+      if (isModelDisabled(m.providerAlias, m.id)) return false;
       return !seenFull.has(`${m.providerAlias}/${m.id}`);
     });
     for (const m of customModels) {

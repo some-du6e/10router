@@ -10,6 +10,7 @@ import { buildErrorBody } from "open-sse/utils/error.js";
 import { budgetState, isKeyExpired } from "@/shared/utils/apiKeyLimits.js";
 import { extractApiKey } from "./auth.js";
 import { parseModel, getComboModels, comboLookupName } from "./model.js";
+import { modelVersionKey } from "open-sse/providers/models/modelIdMatch.js";
 
 // One row per limit: HTTP status, OpenAI error type/code, Anthropic error type.
 // 402 for the budget, not 429: a used-up budget does not clear by waiting, and
@@ -40,11 +41,16 @@ function fmtUsd(n) {
 
 // ---- Allowlist matching ------------------------------------------------------
 
-/** "CC/Claude-Opus-5-5[1m]" → "claude/claude-opus-5-5": provider alias resolved, context window and case dropped. */
+/**
+ * "CC/Claude-Opus-5.5[1m]" → "claude/claude-opus-5.5": provider alias resolved,
+ * context window and case dropped, version separators spelled as dots
+ * (modelVersionKey), so "claude-opus-5-5" on the list allows "claude-opus-5.5".
+ */
 function canonicalModel(id) {
   if (typeof id !== "string" || !id.trim()) return "";
   const parsed = parseModel(id.trim().toLowerCase());
-  return parsed.provider ? `${parsed.provider}/${parsed.model}` : parsed.model || "";
+  const model = modelVersionKey(parsed.model || "");
+  return parsed.provider ? `${parsed.provider}/${model}` : model;
 }
 
 function matchesAllowed(requested, allowed) {
@@ -185,7 +191,7 @@ export async function requestKeyAllowsModel(request, model) {
   return keyAllowsModel(await getApiKeyPolicy(apiKey), model);
 }
 
-/** "or/anthropic/Claude-Opus-5.5[1m]" → "claude-opus-5-5": last path segment, context window, case and dots dropped. */
+/** "or/anthropic/Claude-Opus-5.5[1m]" → "claude-opus-5-5": last path segment, context window, case and dots dropped, as autoCombo.ts's modelKey matches members. */
 function looseModelKey(id) {
   const bare = stripContextWindowSuffix(String(id).trim()).model;
   return bare.slice(bare.lastIndexOf("/") + 1).toLowerCase().replace(/\./g, "-");

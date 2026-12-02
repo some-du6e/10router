@@ -326,6 +326,16 @@ describe("model allowlist", () => {
     expect(await isModelAllowed("anything", null, lookup)).toBe(true);
   });
 
+  it("matching rules: either version separator, never a date", async () => {
+    const lookup = { aliases: { fast: "cc/claude-opus-5.5" }, comboModels: async () => null };
+    expect(await isModelAllowed("cc/claude-opus-5.5", ["claude-opus-5-5"], lookup)).toBe(true);
+    expect(await isModelAllowed("ag/claude-opus-5-5-high", ["ag/claude-opus-5.5-high"], lookup)).toBe(true);
+    expect(await isModelAllowed("cx/gpt-5-5", ["gpt-5.5"], lookup)).toBe(true);
+    expect(await isModelAllowed("fast", ["cc/claude-opus-5-5"], lookup)).toBe(true);
+    expect(await isModelAllowed("claude-opus-5", ["claude-opus-5-5"], lookup)).toBe(false);
+    expect(await isModelAllowed("cc/claude-sonnet-4.20250514", ["claude-sonnet-4-20250514"], lookup)).toBe(false);
+  });
+
   it("requestKeyAllowsModel reads the request's key: a cx/ entry allows the Codex model, not the bare id", async () => {
     const key = await newKey("codex-only", { allowedModels: ["cx/gpt-x"] });
     expect(await requestKeyAllowsModel(chatRequest(key, "gpt-x"), "cx/gpt-x")).toBe(true);

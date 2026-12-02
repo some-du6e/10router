@@ -242,6 +242,26 @@
     "expiresAtSetBy": null
    },
    {
+    "id": "id-sk-allow-version",
+    "key": "sk-allow-version",
+    "name": "sk-allow-version",
+    "machineId": null,
+    "isActive": 1,
+    "limitHold": null,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "budgetUsd": null,
+    "allowedModels": "[\"hot/model-5-5\",\"model-4.6\",\"hot/model-4-20250514\"]",
+    "expiresAt": null,
+    "spentUsd": 0,
+    "spendOffsetUsd": 0,
+    "spendResetAt": null,
+    "requestCount": 0,
+    "lastUsedAt": null,
+    "ownerManagementKeyId": null,
+    "disabledBy": null,
+    "expiresAtSetBy": null
+   },
+   {
     "id": "id-sk-allow-alias",
     "key": "sk-allow-alias",
     "name": "sk-allow-alias",
@@ -1614,6 +1634,74 @@
     "chat": "pass",
     "key": "sk-allow-bare",
     "hasBudget": false
+   }
+  },
+  {
+   "name": "sk-allow-version local requireApiKey=true",
+   "socketIp": "127.0.0.1",
+   "headers": {
+    "host": "localhost:20128",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "main",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": 403
+   }
+  },
+  {
+   "name": "sk-allow-version local requireApiKey=false",
+   "socketIp": "127.0.0.1",
+   "headers": {
+    "host": "localhost:20128",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "main",
+   "requireApiKey": false,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": 403
+   }
+  },
+  {
+   "name": "sk-allow-version remote requireApiKey=true",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "main",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": 403
+   }
+  },
+  {
+   "name": "sk-allow-version remote requireApiKey=false",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "main",
+   "requireApiKey": false,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": 403
    }
   },
   {
@@ -4286,6 +4374,116 @@
     "chat": "pass",
     "key": "sk-allow-suffix-member",
     "hasBudget": false
+   }
+  },
+  {
+   "name": "model \"hot/model-5.5\" with sk-allow-version",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "hot/model-5.5",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": "pass",
+    "key": "sk-allow-version",
+    "hasBudget": false
+   }
+  },
+  {
+   "name": "model \"hot/model-5-5\" with sk-allow-version",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "hot/model-5-5",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": "pass",
+    "key": "sk-allow-version",
+    "hasBudget": false
+   }
+  },
+  {
+   "name": "model \"other/model-4-6\" with sk-allow-version",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "other/model-4-6",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": "pass",
+    "key": "sk-allow-version",
+    "hasBudget": false
+   }
+  },
+  {
+   "name": "model \"hot/model-4.20250514\" with sk-allow-version",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "hot/model-4.20250514",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": 403
+   }
+  },
+  {
+   "name": "model \"hot/model-4-20250514\" with sk-allow-version",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "hot/model-4-20250514",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": "pass",
+    "key": "sk-allow-version",
+    "hasBudget": false
+   }
+  },
+  {
+   "name": "model \"hot/model-5\" with sk-allow-version",
+   "socketIp": "203.0.113.7",
+   "headers": {
+    "host": "router.example.test",
+    "x-api-key": "sk-allow-version"
+   },
+   "query": "",
+   "model": "hot/model-5",
+   "requireApiKey": true,
+   "comboStrategy": "fallback",
+   "conservative": "",
+   "node": {
+    "gate": "next",
+    "chat": 403
    }
   }
  ]
