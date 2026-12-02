@@ -28,6 +28,13 @@ describe("modelVersionKey", () => {
     expect(modelIdsMatch(null, "x")).toBe(false);
     expect(modelIdListHas(null, "x")).toBe(false);
   });
+
+  it("handles long digit runs without quadratic backtracking", () => {
+    const longDigits = "0".repeat(50_000);
+    const start = performance.now();
+    expect(modelVersionKey(longDigits)).toBe(longDigits);
+    expect(performance.now() - start).toBeLessThan(200);
+  });
 });
 
 describe("findModelById", () => {

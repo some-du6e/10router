@@ -15,7 +15,7 @@
 // is what goes upstream. gateway/internal/claudeprep/modelid.go is the Go port;
 // both are held to gateway/internal/claudeprep/testdata/model_version_keys.json.
 
-const DIGIT_RUN = /\d+(?:[.-]\d+)+/g;
+const DIGIT_RUN = /(?<!\d)\d+(?:[.-]\d+)+/g;
 const LETTER = /[a-z]/i;
 
 function isVersionPart(part: string): boolean {
