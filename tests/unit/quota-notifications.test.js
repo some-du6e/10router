@@ -42,6 +42,33 @@ describe("quota notification transitions", () => {
     expect(reset.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaName: "weekly" })]);
   });
 
+  it("treats a quota the page shows as 0% as exhausted, and its refill as a reset", () => {
+    const resetAt = "2026-12-02T05:26:51Z";
+    const available = detectQuotaTransitions(null, { quotas: { gemini_session: { remainingPercentage: 40, resetAt } } });
+    const nearlyOut = detectQuotaTransitions(available.state, { quotas: { gemini_session: { remainingPercentage: 0.27607332, resetAt } } });
+    const refilled = detectQuotaTransitions(nearlyOut.state, { quotas: { gemini_session: { remainingPercentage: 96.6, resetAt } } });
+    const low = detectQuotaTransitions(available.state, { quotas: { gemini_session: { remainingPercentage: 0.6, resetAt } } });
+
+    expect(nearlyOut.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_EXHAUSTED, quotaName: "gemini_session" })]);
+    expect(refilled.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaName: "gemini_session" })]);
+    expect(low.events).toEqual([]);
+  });
+
+  it("notifies Antigravity on its shared pools only, not once per model", () => {
+    const resetAt = "2026-12-02T05:26:51Z";
+    const usage = (pct) => ({ quotas: {
+      "gemini-3-flash": { remainingPercentage: pct, resetAt },
+      "gemini-2.5-flash": { remainingPercentage: pct, resetAt },
+      gemini_session: { remainingPercentage: pct, resetAt },
+      gemini_weekly: { remainingPercentage: 30, resetAt },
+    } });
+    const available = detectQuotaTransitions(null, usage(40), "antigravity");
+    const out = detectQuotaTransitions(available.state, usage(0.27), "antigravity");
+
+    expect(Object.keys(available.state.quotas).sort()).toEqual(["gemini_session", "gemini_weekly"]);
+    expect(out.events.map((e) => e.quotaName)).toEqual(["gemini_session"]);
+  });
+
   it("normalizes the quota shapes used by providers", () => {
     expect(getQuotaRemainingPercentage({ remainingPercentage: 25 })).toBe(25);
     expect(getQuotaRemainingPercentage({ remaining: 25, total: 100 })).toBe(25);
