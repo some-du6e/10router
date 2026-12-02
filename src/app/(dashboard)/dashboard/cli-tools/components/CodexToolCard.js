@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, Button, ModelSelectModal, ManualConfigModal } from "@/shared/components";
 import Image from "next/image";
 import BaseUrlSelect from "./BaseUrlSelect";
 import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
 import { AI_MODELS, PROVIDER_ID_TO_ALIAS } from "@/shared/constants/models";
+import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import { rememberEndpoint } from "./cliEndpointPresets";
 import { manualCatalogLines, catalogUrlNote } from "@/shared/utils/codexCatalog";
 
@@ -38,6 +39,7 @@ const endpointRoot = (url) => {
 };
 
 export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, apiKeys, activeProviders, cloudEnabled, initialStatus, tunnelEnabled, tunnelPublicUrl, tailscaleEnabled, tailscaleUrl }) {
+  const { getProviderModels } = useModelCaps();
   const [codexStatus, setCodexStatus] = useState(initialStatus || null);
   const [checkingCodex, setCheckingCodex] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -55,6 +57,7 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
   const [unroutableCodexModels, setUnroutableCodexModels] = useState([]);
   const [useNative, setUseNative] = useState(true);
   const [sessionAffinity, setSessionAffinity] = useState(false);
+  const routingCheckGenRef = useRef(0);
 
   useEffect(() => {
     if (apiKeys?.length > 0 && !selectedApiKey) {
@@ -66,13 +69,65 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
     if (initialStatus) setCodexStatus(initialStatus);
   }, [initialStatus]);
 
+  // Codex asks for models of its own choosing — its side requests (thread
+  // titles among them) carry a small Codex model rather than the one configured
+  // for the session. Those names only route if a Codex account is connected or
+  // the user has aliased them, so warn while it is fixable instead of leaving
+  // the user to find silent 404s.
+  const checkCodexModelRouting = useCallback(async () => {
+    const gen = ++routingCheckGenRef.current;
+    try {
+      const [providersRes, aliasRes] = await Promise.all([
+        fetch("/api/providers"),
+        fetch("/api/models/alias"),
+      ]);
+      if (gen !== routingCheckGenRef.current) return;
+      // A check we could not complete says nothing about routing, so drop any
+      // earlier answer rather than leave a warning standing that the user may
+      // already have fixed.
+      if (!providersRes.ok || !aliasRes.ok) return setUnroutableCodexModels([]);
+
+      const { connections = [] } = await providersRes.json();
+      if (gen !== routingCheckGenRef.current) return;
+      // A connected Codex account serves every Codex model; nothing to warn about.
+      if (connections.some((c) => c.provider === "codex" && c.isActive !== false)) {
+        setUnroutableCodexModels([]);
+        return;
+      }
+
+      const { aliases = {} } = await aliasRes.json();
+      if (gen !== routingCheckGenRef.current) return;
+      const discoveredCodex = (getProviderModels?.("codex") || [])
+        .map((m) => m.id)
+        .filter((id) => id && !id.endsWith("-review"));
+      const knownCodexModels = discoveredCodex.length > 0
+        ? Array.from(new Set([...discoveredCodex, ...CODEX_BUILTIN_MODELS]))
+        : CODEX_BUILTIN_MODELS;
+      setUnroutableCodexModels(knownCodexModels.filter((m) => !aliases[m]));
+    } catch (error) {
+      if (gen !== routingCheckGenRef.current) return;
+      setUnroutableCodexModels([]);
+      console.log("Error checking Codex model routing:", error);
+    }
+  }, [getProviderModels]);
+
   useEffect(() => {
     if (isExpanded) {
       if (!codexStatus) checkCodexStatus();
       fetchModelAliases();
-      checkCodexModelRouting();
     }
   }, [isExpanded]);
+
+  useEffect(() => {
+    if (!isExpanded) {
+      routingCheckGenRef.current += 1;
+      return undefined;
+    }
+    checkCodexModelRouting();
+    return () => {
+      routingCheckGenRef.current += 1;
+    };
+  }, [isExpanded, checkCodexModelRouting]);
 
   const fetchModelAliases = async () => {
     try {
@@ -81,37 +136,6 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
       if (res.ok) setModelAliases(data.aliases || {});
     } catch (error) {
       console.log("Error fetching model aliases:", error);
-    }
-  };
-
-  // Codex asks for models of its own choosing — its side requests (thread
-  // titles among them) carry a small Codex model rather than the one configured
-  // for the session. Those names only route if a Codex account is connected or
-  // the user has aliased them, so warn while it is fixable instead of leaving
-  // the user to find silent 404s.
-  const checkCodexModelRouting = async () => {
-    try {
-      const [providersRes, aliasRes] = await Promise.all([
-        fetch("/api/providers"),
-        fetch("/api/models/alias"),
-      ]);
-      // A check we could not complete says nothing about routing, so drop any
-      // earlier answer rather than leave a warning standing that the user may
-      // already have fixed.
-      if (!providersRes.ok || !aliasRes.ok) return setUnroutableCodexModels([]);
-
-      const { connections = [] } = await providersRes.json();
-      // A connected Codex account serves every Codex model; nothing to warn about.
-      if (connections.some((c) => c.provider === "codex" && c.isActive !== false)) {
-        setUnroutableCodexModels([]);
-        return;
-      }
-
-      const { aliases = {} } = await aliasRes.json();
-      setUnroutableCodexModels(CODEX_BUILTIN_MODELS.filter((m) => !aliases[m]));
-    } catch (error) {
-      setUnroutableCodexModels([]);
-      console.log("Error checking Codex model routing:", error);
     }
   };
 

@@ -159,7 +159,12 @@ export async function GET(request, { params }) {
       );
     }
 
-    const result = await discoverProviderModels(connection.provider, connection, { forceRefresh: true });
+    const reqUrl = request?.url ? new URL(request.url) : null;
+    const cachedOnly = reqUrl?.searchParams.get("cached") === "1";
+
+    const result = await discoverProviderModels(connection.provider, connection, {
+      forceRefresh: !cachedOnly,
+    });
     // Surface auth/proxy/HTTP errors when neither a live fetch nor a cached
     // live catalog is available.
     if (result.error && result.source !== "live" && result.source !== "cache") {
