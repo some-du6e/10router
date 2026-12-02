@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   try {
-    const { providers, cache } = getDiscoveryStatus();
+    const { providers, cache, modelsDev } = getDiscoveryStatus();
     const entries: Record<string, {
       provider: string;
       connectionId: string;
@@ -28,7 +28,7 @@ export async function GET() {
         lastError: entry.lastError || null,
       };
     }
-    return NextResponse.json({ providers, cache: entries });
+    return NextResponse.json({ providers, cache: entries, modelsDev });
   } catch (error) {
     console.log("Error reading model discovery status:", error);
     return NextResponse.json({ error: "Failed to read model discovery status" }, { status: 500 });

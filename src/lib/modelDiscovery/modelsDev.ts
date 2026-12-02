@@ -35,7 +35,12 @@ function endpointsFile(): string {
 }
 
 function loadRawCatalog(): { data: SlimCatalog | null; mtime: number } {
-  const file = rawFile();
+  let file: string;
+  try {
+    file = rawFile();
+  } catch {
+    return { data: null, mtime: -1 };
+  }
   let mtime = -1;
   try {
     mtime = fs.statSync(file).mtimeMs;
@@ -110,6 +115,32 @@ export function getModelsDevProviderModels(modelsDevProviderId: string): {
   }
 
   return { models: [], fetchedAt: null };
+}
+
+export function getModelsDevCatalogStatus(): {
+  available: boolean;
+  fetchedAt: number | null;
+} {
+  if (process.env.VITEST && !process.env.DATA_DIR) {
+    return { available: false, fetchedAt: null };
+  }
+  try {
+    const { data, mtime } = loadRawCatalog();
+    if (data && mtime > 0) {
+      return { available: true, fetchedAt: Math.floor(mtime) };
+    }
+  } catch {
+    // fall through to endpoints index check
+  }
+  try {
+    const stat = fs.statSync(endpointsFile());
+    if (stat.mtimeMs > 0) {
+      return { available: true, fetchedAt: Math.floor(stat.mtimeMs) };
+    }
+  } catch {
+    // not synced yet
+  }
+  return { available: false, fetchedAt: null };
 }
 
 export function resetModelsDevCache(): void {

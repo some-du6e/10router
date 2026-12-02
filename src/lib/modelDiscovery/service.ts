@@ -53,12 +53,17 @@ import {
   writeDiscoveryCache,
   type DiscoverySource,
 } from "./cache.js";
-import { getModelsDevProviderModels, resetModelsDevCache } from "./modelsDev.js";
+import {
+  getModelsDevCatalogStatus,
+  getModelsDevProviderModels,
+  resetModelsDevCache,
+} from "./modelsDev.js";
 
 // The longest one provider's live catalog may take. Past it the caller falls
 // back to cached/static models so one hung upstream can't stall /v1/models.
 export const LIVE_CATALOG_TIMEOUT_MS = 8000;
 export const DISCOVERY_TTL_MS = 15 * 60 * 1000;
+const MAX_GEMINI_PAGES = 20;
 
 const ANTIGRAVITY_MODELS_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
 const CODEX_CLIENT_VERSION = "0.144.6";
@@ -286,12 +291,47 @@ async function fetchOAuthCustomLive(
       if (models.length > 0) return { models };
     } else {
       const errorText = await response.text().catch(() => "");
-      warning = `${opts.errorLabel}: ${response.status} ${errorText}`.trim();
+      const safeError = `${opts.errorLabel}: ${response.status}`;
+      warning = `${safeError} ${errorText}`.trim();
+      return { models: [], error: safeError, status: response.status, warning };
     }
   } catch (err) {
     warning = `${opts.errorLabel}: ${(err as Error)?.message || String(err)}`;
   }
   return { models: [], warning };
+}
+
+function mergeAntigravityConfiguredModels(liveModels: DiscoveredModel[]): DiscoveredModel[] {
+  if (liveModels.length === 0) return [];
+  const allStatic = (getModelsByProviderId("antigravity") || []) as Array<Record<string, unknown>>;
+  const visibleStaticLlm: DiscoveredModel[] = [];
+  const coveredIds = new Set<string>();
+  const coveredUpstreamIds = new Set<string>();
+
+  for (const m of allStatic) {
+    const id = typeof m?.id === "string" ? m.id : "";
+    const upstreamId = typeof m?.upstreamModelId === "string" ? m.upstreamModelId : "";
+    const isLlm = !m?.kind || m.kind === "llm";
+    if (upstreamId) coveredUpstreamIds.add(upstreamId.toLowerCase());
+    if (!id || !isLlm || m.hidden) continue;
+    coveredIds.add(id.toLowerCase());
+    visibleStaticLlm.push({
+      ...m,
+      id,
+      name: typeof m.name === "string" && m.name ? m.name : id,
+    });
+  }
+
+  const extras: DiscoveredModel[] = [];
+  for (const model of liveModels) {
+    const lower = model.id.toLowerCase();
+    // Never replace configured tier aliases with their raw upstream IDs
+    // (e.g. gemini-3.8-flash-tiered(high) when gemini-3.8-flash-high is configured).
+    if (coveredIds.has(lower) || coveredUpstreamIds.has(lower)) continue;
+    coveredIds.add(lower);
+    extras.push(model);
+  }
+  return [...visibleStaticLlm, ...extras];
 }
 
 async function runCustomResolver(
@@ -349,7 +389,7 @@ async function runCustomResolver(
               signal: sig,
             });
           },
-          parseFn: parseAntigravityModels,
+          parseFn: (data) => mergeAntigravityConfiguredModels(parseAntigravityModels(data)),
           errorLabel: "Failed to fetch Antigravity models",
         },
         connection,
@@ -365,6 +405,8 @@ async function runCustomResolver(
         },
         {
           log: console,
+          forceRefresh,
+          signal,
           onCredentialsRefreshed: async (refreshed: Record<string, unknown>) => {
             if (!connection.id) return;
             await updateProviderCredentials(connection.id, {
@@ -386,6 +428,8 @@ async function runCustomResolver(
         },
         {
           log: console,
+          forceRefresh,
+          signal,
           onCredentialsRefreshed: async (refreshed: Record<string, unknown>) => {
             if (refreshed?.accessToken && connection.id) {
               await updateProviderCredentials(connection.id, refreshed);
@@ -402,6 +446,8 @@ async function runCustomResolver(
     }
 
     case "qoder": {
+      const { blockedReason, proxyOptions } = await resolveConnectionRoute(connection);
+      if (blockedReason) return { models: [], error: `Request blocked: ${blockedReason}`, status: 502 };
       const result = await resolveQoderModels(
         {
           accessToken: connection.accessToken,
@@ -411,7 +457,11 @@ async function runCustomResolver(
           displayName: connection.displayName,
           providerSpecificData: connection.providerSpecificData || {},
         },
-        forceRefresh ? { forceRefresh: true } : undefined,
+        {
+          forceRefresh,
+          signal,
+          ...(proxyOptions ? { proxyOptions } : {}),
+        },
       );
       const models = (result?.models as DiscoveredModel[] | undefined) || [];
       return models.length
@@ -444,12 +494,16 @@ async function runCustomResolver(
 
     case "grok-cli": {
       const proxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider || "grok-cli");
+      const proxyOptions = toProxyOptions(proxy) as Record<string, unknown>;
+      if (typeof proxyOptions?.blockedReason === "string" && proxyOptions.blockedReason) {
+        return { models: [], error: `Request blocked: ${proxyOptions.blockedReason}`, status: 502 };
+      }
       const result = await resolveGrokCliModels(
         { ...connection, connectionId: connection.id },
         {
           log: console,
           signal,
-          proxyOptions: toProxyOptions(proxy),
+          proxyOptions,
           onCredentialsRefreshed: async (refreshed: Record<string, unknown>) => {
             if (connection.id) await updateProviderCredentials(connection.id, refreshed);
           },
@@ -467,7 +521,7 @@ async function runCustomResolver(
           accessToken: connection.accessToken,
           providerSpecificData: connection.providerSpecificData || {},
         },
-        { forceRefresh, log: console },
+        { forceRefresh, signal, log: console },
       );
       const models = (result?.models as DiscoveredModel[] | undefined) || [];
       return models.length
@@ -479,10 +533,13 @@ async function runCustomResolver(
       // No signal: resolveZedModels shares one in-flight /models fetch with chat
       // requests, so aborting it here would fail theirs too. The outer timeout
       // still cuts the list loose from it.
-      const result = await resolveZedModels({
-        accessToken: connection.accessToken,
-        providerSpecificData: connection.providerSpecificData || {},
-      });
+      const result = await resolveZedModels(
+        {
+          accessToken: connection.accessToken,
+          providerSpecificData: connection.providerSpecificData || {},
+        },
+        forceRefresh ? { forceRefresh: true } : undefined,
+      );
       const raw = (result?.models as Array<Record<string, unknown>> | undefined) || [];
       const models: DiscoveredModel[] = raw
         .filter((m) => !m.isDisabled)
@@ -556,15 +613,37 @@ async function fetchLiveModels(
     const apiKey = connection.apiKey;
     const accessToken = connection.accessToken;
     if (!apiKey && !accessToken) return { models: [], error: "No valid token found", status: 401 };
-    const url = apiKey ? `${cfg.url}?key=${encodeURIComponent(apiKey)}` : cfg.url;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (!apiKey && accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    const response = await fetchImpl(url, { method: "GET", headers, signal });
-    if (!response.ok) {
-      return { models: [], error: `Failed to fetch models: ${response.status}`, status: response.status };
+
+    const collected: DiscoveredModel[] = [];
+    const seenTokens = new Set<string>();
+    let pageToken = "";
+
+    for (let page = 0; page < MAX_GEMINI_PAGES; page++) {
+      const pageUrl = new URL(cfg.url);
+      if (apiKey) pageUrl.searchParams.set("key", apiKey);
+      if (pageToken) pageUrl.searchParams.set("pageToken", pageToken);
+      const response = await fetchImpl(pageUrl.toString(), { method: "GET", headers, signal });
+      if (!response.ok) {
+        return { models: [], error: `Failed to fetch models: ${response.status}`, status: response.status };
+      }
+      const data = (await response.json()) as { nextPageToken?: unknown };
+      collected.push(...parseGeminiModels(data));
+      const next = typeof data?.nextPageToken === "string" ? data.nextPageToken.trim() : "";
+      if (!next || seenTokens.has(next)) break;
+      seenTokens.add(next);
+      pageToken = next;
     }
-    const data = await response.json();
-    return { models: applyModelFilter(parseGeminiModels(data), cfg.filter) };
+
+    const deduped: DiscoveredModel[] = [];
+    const seenIds = new Set<string>();
+    for (const model of collected) {
+      if (seenIds.has(model.id)) continue;
+      seenIds.add(model.id);
+      deduped.push(model);
+    }
+    return { models: applyModelFilter(deduped, cfg.filter) };
   }
 
   if ((cfg.style === "openai" || cfg.style === "ollama") && cfg.url) {
@@ -589,7 +668,27 @@ async function fetchLiveModels(
   return { models: [] };
 }
 
-const inFlight = new Map<string, Promise<LiveFetchOutcome>>();
+const inFlight = new Map<string, { promise: Promise<LiveFetchOutcome>; generation: number }>();
+const nextGenerationByKey = new Map<string, number>();
+const committedGenerationByKey = new Map<string, number>();
+
+function allocateGeneration(key: string): number {
+  const next = (nextGenerationByKey.get(key) || 0) + 1;
+  nextGenerationByKey.set(key, next);
+  return next;
+}
+
+function commitDiscoveryCacheIfNewest(
+  key: string,
+  generation: number,
+  entry: Parameters<typeof writeDiscoveryCache>[1],
+): boolean {
+  const lastCommitted = committedGenerationByKey.get(key) || 0;
+  if (generation <= lastCommitted) return false;
+  committedGenerationByKey.set(key, generation);
+  writeDiscoveryCache(key, entry);
+  return true;
+}
 
 function runLiveDeduped(
   key: string,
@@ -598,23 +697,27 @@ function runLiveDeduped(
   connection: ConnectionLike | null | undefined,
   timeoutMs: number,
   forceRefresh: boolean,
-): Promise<LiveFetchOutcome> {
+): { promise: Promise<LiveFetchOutcome>; generation: number } {
   if (!forceRefresh) {
     const existing = inFlight.get(key);
     if (existing) return existing;
   }
 
+  const generation = allocateGeneration(key);
   const promise = withLiveCatalogTimeout(
     providerId,
     (signal) => fetchLiveModels(providerId, cfg, connection, signal, forceRefresh),
     timeoutMs,
   );
 
-  const tracked = promise.finally(() => {
-    if (inFlight.get(key) === tracked) inFlight.delete(key);
-  });
-  if (!forceRefresh) inFlight.set(key, tracked);
-  return tracked;
+  const entry = {
+    generation,
+    promise: promise.finally(() => {
+      if (inFlight.get(key) === entry) inFlight.delete(key);
+    }),
+  };
+  if (!forceRefresh) inFlight.set(key, entry);
+  return entry;
 }
 
 export function getProviderDiscoveryConfig(providerId: string): DiscoveryConfig | null {
@@ -684,10 +787,11 @@ export async function discoverProviderModels(
       };
     }
     // Stale-while-revalidate: serve last good list immediately and refresh in background.
-    runLiveDeduped(key, providerId, cfg, connection, timeoutMs, false)
+    const bg = runLiveDeduped(key, providerId, cfg, connection, timeoutMs, false);
+    bg.promise
       .then((outcome) => {
         if (outcome.models.length > 0) {
-          writeDiscoveryCache(key, {
+          commitDiscoveryCacheIfNewest(key, bg.generation, {
             provider: providerId,
             connectionId: cfg.style === "public" ? "public" : (connection?.id || "default"),
             models: outcome.models,
@@ -696,11 +800,15 @@ export async function discoverProviderModels(
             lastError: null,
           });
         } else if (outcome.error || outcome.warning) {
-          recordDiscoveryError(key, outcome.error || outcome.warning || "Empty model list");
+          if (bg.generation > (committedGenerationByKey.get(key) || 0)) {
+            recordDiscoveryError(key, outcome.error || outcome.warning || "Empty model list");
+          }
         }
       })
       .catch((err) => {
-        recordDiscoveryError(key, (err as Error)?.message || String(err));
+        if (bg.generation > (committedGenerationByKey.get(key) || 0)) {
+          recordDiscoveryError(key, (err as Error)?.message || String(err));
+        }
       });
     return {
       models: cached.models,
@@ -711,10 +819,11 @@ export async function discoverProviderModels(
   }
 
   try {
-    const outcome = await runLiveDeduped(key, providerId, cfg, connection, timeoutMs, forceRefresh);
+    const liveRun = runLiveDeduped(key, providerId, cfg, connection, timeoutMs, forceRefresh);
+    const outcome = await liveRun.promise;
     if (outcome.models.length > 0) {
       const fetchedAt = Date.now();
-      writeDiscoveryCache(key, {
+      commitDiscoveryCacheIfNewest(key, liveRun.generation, {
         provider: providerId,
         connectionId: cfg.style === "public" ? "public" : (connection?.id || "default"),
         models: outcome.models,
@@ -804,11 +913,14 @@ export function getDiscoveryStatus() {
   return {
     providers: PROVIDER_DISCOVERY,
     cache: listDiscoveryCache(),
+    modelsDev: getModelsDevCatalogStatus(),
   };
 }
 
 export function resetModelDiscoveryState(): void {
   inFlight.clear();
+  nextGenerationByKey.clear();
+  committedGenerationByKey.clear();
   resetDiscoveryCache();
   resetModelsDevCache();
 }

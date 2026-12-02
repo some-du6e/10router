@@ -120,6 +120,7 @@ export function parseAntigravityModels(data: unknown): DiscoveredModel[] {
     for (const item of payload.models) {
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
+      if (rec.isInternal || rec.disabled) continue;
       const id = String(rec.id ?? rec.model ?? rec.name ?? "").trim();
       if (!id || /^tab_/i.test(id)) continue;
       const name = String(rec.displayName ?? rec.name ?? id).trim() || id;

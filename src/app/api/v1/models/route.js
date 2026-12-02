@@ -145,7 +145,13 @@ function staticModelIds(conn, providerModels) {
   const rawModelIds = hasExplicitEnabledModels
     ? Array.from(new Set(enabledModels.filter((modelId) => typeof modelId === "string" && modelId.trim() !== "")))
     : providerModels.map((model) => model.id);
-  return { rawModelIds, hasExplicitEnabledModels, liveModelKindById: new Map(), liveCapabilitiesById: new Map() };
+  return {
+    rawModelIds,
+    hasExplicitEnabledModels,
+    liveModelKindById: new Map(),
+    liveCapabilitiesById: new Map(),
+    liveLimitsById: new Map(),
+  };
 }
 
 // The prefix a provider's model ids are listed under: the connection's own
@@ -194,6 +200,11 @@ async function resolveProviderModelIds(providerId, conn, { kindFilter, skipDynam
         result.rawModelIds = [...discovered.models.map((m) => m.id), ...nonLlmStaticIds];
         result.liveModelKindById = new Map(discovered.models.filter((m) => m?.id).map((m) => [m.id, modelKind(m)]));
         result.liveCapabilitiesById = new Map(discovered.models.filter((m) => m?.id && m.capabilities).map((m) => [m.id, m.capabilities]));
+        result.liveLimitsById = new Map(
+          discovered.models
+            .filter((m) => m?.id && (Number.isFinite(m.contextLength) || Number.isFinite(m.maxOutputTokens)))
+            .map((m) => [m.id, { contextLength: m.contextLength, maxOutputTokens: m.maxOutputTokens }]),
+        );
       }
     } catch (err) {
       if (err instanceof LiveCatalogTimeoutError) onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, conn) });
@@ -332,7 +343,7 @@ export async function buildModelsList(kindFilter, options = {}) {
         providerModels.map((m) => [m.id, modelKind(m)])
       );
       const outcome = resolved[index];
-      const { rawModelIds, liveModelKindById, liveCapabilitiesById } = outcome.status === "fulfilled"
+      const { rawModelIds, liveModelKindById, liveCapabilitiesById, liveLimitsById } = outcome.status === "fulfilled"
         ? outcome.value
         : staticModelIds(conn, providerModels);
 
@@ -425,8 +436,9 @@ export async function buildModelsList(kindFilter, options = {}) {
         // Emitted at top level because not every client recurses into nested
         // objects; the camelCase `capabilities` block stays for compatibility.
         if (kind === LLM_KIND || allowAsLlm) {
-          let contextWindow = caps?.contextWindow;
-          let maxOutput = caps?.maxOutput;
+          const liveLimits = liveLimitsById?.get(modelId);
+          let contextWindow = Number.isFinite(liveLimits?.contextLength) ? liveLimits.contextLength : caps?.contextWindow;
+          let maxOutput = Number.isFinite(liveLimits?.maxOutputTokens) ? liveLimits.maxOutputTokens : caps?.maxOutput;
           // Live-catalog and service-kind capabilities are usually partial
           // (often just { tools: true }), so fill the gaps from the static
           // table rather than emitting null and leaving clients to guess.

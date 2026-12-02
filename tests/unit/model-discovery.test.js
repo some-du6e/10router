@@ -298,4 +298,222 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
       await deleteProviderConnection(created.id);
     }
   });
+
+  it("filters disabled/internal entries in Antigravity array responses and retains configured tier aliases", async () => {
+    expect(
+      parseAntigravityModels({
+        models: [
+          { id: "disabled-1", disabled: true },
+          { id: "internal-1", isInternal: true },
+          { id: "tab_hidden" },
+          { id: "gemini-4.5-pro", displayName: "Gemini 4.5 Pro" },
+        ],
+      }).map((m) => m.id),
+    ).toEqual(["gemini-4.5-pro"]);
+
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
+      models: {
+        "gemini-3.8-flash-tiered(high)": { displayName: "Gemini 3.8 Flash" },
+        "gemini-4.5-pro": { displayName: "Gemini 4.5 Pro" },
+      },
+    })));
+
+    const res = await discoverProviderModels("antigravity", {
+      id: "ag-1",
+      provider: "antigravity",
+      authType: "oauth",
+      accessToken: "ag-token",
+    });
+    const ids = res.models.map((m) => m.id);
+    expect(res.source).toBe("live");
+    expect(ids).toContain("gemini-3.8-flash-high");
+    expect(ids).toContain("gemini-3.8-flash-medium");
+    expect(ids).toContain("gemini-3.8-flash-low");
+    expect(ids).toContain("gemini-3.8-flash");
+    expect(ids).toContain("gemini-4.5-pro");
+    expect(ids).not.toContain("gemini-3.8-flash-tiered(high)");
+  });
+
+  it("keeps full Kilo Code catalog (paid + small-context free) instead of openrouter-free subset", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
+      data: [
+        { id: "anthropic/claude-opus-4", pricing: { prompt: "0.000015" }, context_length: 200000 },
+        { id: "small/free-model:free", pricing: { prompt: "0" }, context_length: 32000 },
+      ],
+    })));
+
+    const res = await discoverProviderModels("kilocode", { id: "kc-1", provider: "kilocode", accessToken: "t" });
+    expect(res.source).toBe("live");
+    expect(res.models.map((m) => m.id)).toEqual(["anthropic/claude-opus-4", "small/free-model:free"]);
+  });
+
+  it("preserves HTTP error status for Codex cold-cache 403 while serving cache with warning when warm", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: "forbidden" }, 403)));
+    const cold = await discoverProviderModels("codex", {
+      id: "cx-cold",
+      provider: "codex",
+      authType: "oauth",
+      accessToken: "expired",
+    });
+    expect(cold.source).toBe("static");
+    expect(cold.status).toBe(403);
+    expect(cold.error).toContain("403");
+
+    // Warm cache first, then fail with 403 -> must preserve cached models + warning.
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ models: [{ slug: "gpt-6-codex" }] }))
+      .mockResolvedValueOnce(jsonResponse({ error: "forbidden" }, 403)));
+    const warmConn = { id: "cx-warm", provider: "codex", authType: "oauth", accessToken: "ok" };
+    const first = await discoverProviderModels("codex", warmConn);
+    expect(first.source).toBe("live");
+    const second = await discoverProviderModels("codex", warmConn, { forceRefresh: true });
+    expect(second.source).toBe("cache");
+    expect(second.stale).toBe(true);
+    expect(second.warning).toContain("403");
+    expect(second.models.map((m) => m.id)).toContain("gpt-6-codex");
+  });
+
+  it("paginates Gemini /v1beta/models via nextPageToken and refuses partial catalogs on later-page errors", async () => {
+    const urls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      urls.push(String(url));
+      if (!String(url).includes("pageToken=")) {
+        return jsonResponse({
+          models: [{ name: "models/gemini-3-flash", supportedGenerationMethods: ["generateContent"] }],
+          nextPageToken: "page-2",
+        });
+      }
+      return jsonResponse({
+        models: [{ name: "models/gemini-4-pro", supportedGenerationMethods: ["generateContent"] }],
+      });
+    }));
+
+    const conn = { id: "gem-page", provider: "gemini", apiKey: "gk" };
+    const res = await discoverProviderModels("gemini", conn);
+    expect(res.source).toBe("live");
+    expect(res.models.map((m) => m.id)).toEqual(["gemini-3-flash", "gemini-4-pro"]);
+    expect(urls.some((u) => u.includes("pageToken=page-2"))).toBe(true);
+
+    // If page 2 fails on a refresh, keep the last good 2-page catalog rather than publishing page 1 alone.
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (!String(url).includes("pageToken=")) {
+        return jsonResponse({
+          models: [{ name: "models/gemini-only-page-1", supportedGenerationMethods: ["generateContent"] }],
+          nextPageToken: "page-2",
+        });
+      }
+      return jsonResponse({ error: "boom" }, 503);
+    }));
+    const failedRefresh = await discoverProviderModels("gemini", conn, { forceRefresh: true });
+    expect(failedRefresh.source).toBe("cache");
+    expect(failedRefresh.models.map((m) => m.id)).toEqual(["gemini-3-flash", "gemini-4-pro"]);
+  });
+
+  it("prevents an older background refresh from overwriting a newer forced refresh", async () => {
+    let resolveBg;
+    let markBgStarted;
+    const bgStarted = new Promise((r) => { markBgStarted = r; });
+
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: "gpt-initial" }] }))
+      .mockImplementationOnce(() => {
+        markBgStarted();
+        return new Promise((r) => { resolveBg = r; });
+      })
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: "gpt-newer-forced" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const conn = { id: "oa-race", provider: "openai", apiKey: "sk-race" };
+    await discoverProviderModels("openai", conn);
+
+    // Trigger stale-while-revalidate background refresh (generation 2).
+    const stale = await discoverProviderModels("openai", conn, { ttlMs: 0 });
+    expect(stale.stale).toBe(true);
+    await bgStarted;
+
+    // Start and complete a forced refresh (generation 3) while bg (generation 2) is still in flight.
+    const forced = await discoverProviderModels("openai", conn, { forceRefresh: true });
+    expect(forced.models.map((m) => m.id)).toEqual(["gpt-newer-forced"]);
+
+    // Now finish the older background refresh — cache must keep gpt-newer-forced.
+    resolveBg(jsonResponse({ data: [{ id: "gpt-older-bg" }] }));
+    await new Promise((r) => setTimeout(r, 20));
+
+    const after = await discoverProviderModels("openai", conn);
+    expect(after.models.map((m) => m.id)).toEqual(["gpt-newer-forced"]);
+  });
+
+  it("skips malformed disk cache entries while keeping valid siblings intact", async () => {
+    fs.writeFileSync(
+      getDiscoveryCacheFile(),
+      JSON.stringify({
+        v: 1,
+        entries: {
+          "openai:bad-null": {
+            provider: "openai",
+            connectionId: "bad-null",
+            models: [null],
+            source: "live",
+            fetchedAt: Date.now(),
+          },
+          "openai:bad-empty": {
+            provider: "openai",
+            connectionId: "bad-empty",
+            source: "live",
+            fetchedAt: Date.now(),
+          },
+          "openai:good": {
+            provider: "openai",
+            connectionId: "good",
+            models: [{ id: "gpt-6-good", name: "GPT-6 Good" }],
+            source: "live",
+            fetchedAt: Date.now(),
+          },
+        },
+      }),
+    );
+
+    const status = getDiscoveryStatus();
+    expect(Object.keys(status.cache)).toEqual(["openai:good"]);
+    expect(status.cache["openai:good"].models[0].id).toBe("gpt-6-good");
+  });
+
+  it("propagates discovered token limits into /v1/models and reports models.dev freshness in /api/models/discovery", async () => {
+    const { createProviderConnection, deleteProviderConnection } = await import("../../src/lib/db/index.js");
+    const { buildModelsList } = await import("../../src/app/api/v1/models/route.js");
+    const { GET: getDiscoveryRoute } = await import("../../src/app/api/models/discovery/route.ts");
+
+    const beforeRes = await (await getDiscoveryRoute()).json();
+    expect(beforeRes.modelsDev).toEqual({ available: false, fetchedAt: null });
+
+    fs.writeFileSync(
+      path.join(tempDir, "model-catalog-raw.json"),
+      JSON.stringify({
+        zai: {
+          "glm-6.0-compact": { c: 32768, o: 4096 },
+        },
+      }),
+    );
+
+    const afterRes = await (await getDiscoveryRoute()).json();
+    expect(afterRes.modelsDev.available).toBe(true);
+    expect(afterRes.modelsDev.fetchedAt).toBeTypeOf("number");
+
+    const created = await createProviderConnection({
+      provider: "glm",
+      authType: "apikey",
+      apiKey: "glm-test-key",
+      name: "GLM Limits Test",
+      isActive: true,
+    });
+    try {
+      const listed = await buildModelsList(["llm"]);
+      const entry = listed.find((m) => m.id === "glm/glm-6.0-compact");
+      expect(entry).toBeDefined();
+      expect(entry.context_length).toBe(32768);
+      expect(entry.max_completion_tokens).toBe(4096);
+    } finally {
+      await deleteProviderConnection(created.id);
+    }
+  });
 });

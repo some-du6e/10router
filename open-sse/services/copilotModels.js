@@ -85,6 +85,7 @@ function expandCatalog(raw) {
  *   providerSpecificData {copilotToken, copilotTokenExpiresAt}).
  * @param {object} [options]
  * @param {boolean} [options.forceRefresh] Bypass the per-credential cache.
+ * @param {AbortSignal} [options.signal] Optional abort signal for catalog fetches.
  * @param {object}  [options.log] Logger.
  * @param {function} [options.onCredentialsRefreshed] Persist a refreshed
  *   Copilot token back to your store. Called with `{ copilotToken,

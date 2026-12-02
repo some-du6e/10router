@@ -42,11 +42,59 @@ export function getDiscoveryCacheFile(): string {
   return path.join(getDataDir(), CACHE_FILENAME);
 }
 
+function sanitizeDiscoveredModel(raw: unknown): DiscoveredModel | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.id !== "string") return null;
+  const id = rec.id.trim();
+  if (!id) return null;
+  const name = typeof rec.name === "string" && rec.name.trim() ? rec.name.trim() : id;
+  const model: DiscoveredModel = { ...rec, id, name };
+  if (rec.contextLength !== undefined && !(typeof rec.contextLength === "number" && Number.isFinite(rec.contextLength) && rec.contextLength > 0)) {
+    delete model.contextLength;
+  }
+  if (rec.maxOutputTokens !== undefined && !(typeof rec.maxOutputTokens === "number" && Number.isFinite(rec.maxOutputTokens) && rec.maxOutputTokens > 0)) {
+    delete model.maxOutputTokens;
+  }
+  return model;
+}
+
+function sanitizeCacheEntry(raw: unknown): DiscoveryCacheEntry | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.provider !== "string" || !rec.provider.trim()) return null;
+  if (typeof rec.connectionId !== "string" || !rec.connectionId.trim()) return null;
+  if (rec.source !== "live" && rec.source !== "models-dev") return null;
+  if (typeof rec.fetchedAt !== "number" || !Number.isFinite(rec.fetchedAt)) return null;
+  if (!Array.isArray(rec.models) || rec.models.length === 0) return null;
+
+  const models: DiscoveredModel[] = [];
+  for (const item of rec.models) {
+    const clean = sanitizeDiscoveredModel(item);
+    if (!clean) return null;
+    models.push(clean);
+  }
+
+  return {
+    provider: rec.provider,
+    connectionId: rec.connectionId,
+    models,
+    source: rec.source,
+    fetchedAt: rec.fetchedAt,
+    lastError: typeof rec.lastError === "string" ? rec.lastError : null,
+  };
+}
+
 function ensureLoaded(): Record<string, DiscoveryCacheEntry> {
   if (!isDiskPersistenceEnabled()) {
     return memoryEntries;
   }
-  const file = getDiscoveryCacheFile();
+  let file: string;
+  try {
+    file = getDiscoveryCacheFile();
+  } catch {
+    return memoryEntries;
+  }
   let mtime = -1;
   try {
     mtime = fs.statSync(file).mtimeMs;
@@ -67,8 +115,19 @@ function ensureLoaded(): Record<string, DiscoveryCacheEntry> {
   loadedMtime = mtime;
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<CacheFileShape>;
-    if (parsed && typeof parsed.entries === "object" && parsed.entries !== null) {
-      memoryEntries = { ...parsed.entries };
+    if (
+      parsed &&
+      parsed.v === 1 &&
+      typeof parsed.entries === "object" &&
+      parsed.entries !== null &&
+      !Array.isArray(parsed.entries)
+    ) {
+      const next: Record<string, DiscoveryCacheEntry> = {};
+      for (const [k, rawEntry] of Object.entries(parsed.entries)) {
+        const clean = sanitizeCacheEntry(rawEntry);
+        if (clean) next[k] = clean;
+      }
+      memoryEntries = next;
     } else {
       memoryEntries = {};
     }
@@ -80,7 +139,12 @@ function ensureLoaded(): Record<string, DiscoveryCacheEntry> {
 
 function flushToDisk(): void {
   if (!isDiskPersistenceEnabled()) return;
-  const file = getDiscoveryCacheFile();
+  let file: string;
+  try {
+    file = getDiscoveryCacheFile();
+  } catch {
+    return;
+  }
   const payload: CacheFileShape = { v: 1, entries: memoryEntries };
   const tmp = `${file}.${process.pid}.tmp`;
   try {
