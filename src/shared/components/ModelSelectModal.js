@@ -5,7 +5,7 @@ import PropTypes from "prop-types";
 import Modal from "./Modal";
 import ProviderIcon from "./ProviderIcon";
 import CapacityBadges from "./CapacityBadges";
-import { useModelCaps } from "@/shared/hooks/useModelCaps";
+import { useModelCaps, formatCatalogSourceLabel } from "@/shared/hooks/useModelCaps";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
 import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, AI_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, getProviderAlias } from "@/shared/constants/providers";
 
@@ -43,54 +43,92 @@ export default function ModelSelectModal({
       return kinds.includes(kindFilter);
     });
   }, [activeProviders, kindFilter]);
-  const { getCaps } = useModelCaps();
+  const { getCaps, getProviderModels, getCatalogMeta } = useModelCaps();
   const [searchQuery, setSearchQuery] = useState("");
   const [combos, setCombos] = useState([]);
   const [providerNodes, setProviderNodes] = useState([]);
   const [customModels, setCustomModels] = useState([]);
   const [disabledModels, setDisabledModels] = useState({});
-  const [cursorModels, setCursorModels] = useState([]);
+  const [liveByProvider, setLiveByProvider] = useState({});
+  const [liveMetaByProvider, setLiveMetaByProvider] = useState({});
 
-  // Cursor exposes the usable catalog per account. Keep the static catalog only
-  // as a fallback, since it quickly becomes stale and different accounts can
-  // have different model entitlements.
-  const cursorConnectionIds = useMemo(
-    () => activeProviders
-      .filter((provider) => provider.provider === "cursor" && provider.id)
-      .map((provider) => provider.id),
-    [activeProviders],
-  );
+  // Warm discovered catalogs for connected non-compatible LLM providers when
+  // the selector opens (uses ?cached=1 so cached entries return immediately
+  // without hammering upstream APIs).
+  const discoverableConnections = useMemo(() => {
+    if (kindFilter) return [];
+    const seenSingle = new Set();
+    const list = [];
+    for (const conn of activeProviders) {
+      if (!conn?.id || !conn.provider) continue;
+      if (isOpenAICompatibleProvider(conn.provider) || isAnthropicCompatibleProvider(conn.provider)) continue;
+      const meta = getCatalogMeta?.(conn.provider);
+      if (meta?.strategy === "static") continue;
+      // Cursor entitlements can differ per account, so query each Cursor connection;
+      // other providers only need one representative active connection.
+      if (conn.provider !== "cursor") {
+        if (seenSingle.has(conn.provider)) continue;
+        seenSingle.add(conn.provider);
+      }
+      list.push({ id: conn.id, provider: conn.provider });
+    }
+    return list;
+  }, [activeProviders, kindFilter, getCatalogMeta]);
 
   useEffect(() => {
-    if (!isOpen || cursorConnectionIds.length === 0) {
-      setCursorModels([]);
+    if (!isOpen || discoverableConnections.length === 0) {
       return undefined;
     }
 
     let cancelled = false;
-    Promise.all(cursorConnectionIds.map(async (connectionId) => {
-      const response = await fetch(`/api/providers/${connectionId}/models`, { cache: "no-store" });
-      if (!response.ok) return [];
-      const data = await response.json();
-      return Array.isArray(data.models) ? data.models : [];
+    Promise.all(discoverableConnections.map(async ({ id, provider }) => {
+      try {
+        const response = await fetch(`/api/providers/${id}/models?cached=1`, { cache: "no-store" });
+        if (!response.ok) return null;
+        const data = await response.json().catch(() => ({}));
+        if (!Array.isArray(data.models) || data.models.length === 0) return null;
+        const alias = getProviderAlias(provider);
+        const normalized = data.models
+          .map((m) => {
+            let cleanId = String(m?.id ?? "").trim();
+            if (!cleanId) return null;
+            if (alias && cleanId.startsWith(`${alias}/`)) cleanId = cleanId.slice(alias.length + 1);
+            else if (cleanId.startsWith(`${provider}/`)) cleanId = cleanId.slice(provider.length + 1);
+            cleanId = cleanId.trim();
+            return cleanId ? { ...m, id: cleanId, name: m?.name || cleanId } : null;
+          })
+          .filter(Boolean);
+        return {
+          provider,
+          models: normalized,
+          meta: data.source ? { source: data.source, fetchedAt: data.fetchedAt ?? null, stale: Boolean(data.stale) } : null,
+        };
+      } catch {
+        return null;
+      }
     }))
-      .then((modelLists) => {
+      .then((results) => {
         if (cancelled) return;
-        const seen = new Set();
-        setCursorModels(modelLists.flat().filter((model) => {
-          if (!model?.id || seen.has(model.id)) return false;
-          seen.add(model.id);
-          return true;
-        }));
-      })
-      .catch((error) => {
-        // Do not hide the static fallback when the account catalog is unavailable.
-        console.warn("Unable to load Cursor models for selector:", error);
-        if (!cancelled) setCursorModels([]);
+        const nextModels = {};
+        const nextMeta = {};
+        for (const entry of results) {
+          if (!entry) continue;
+          if (!nextModels[entry.provider]) nextModels[entry.provider] = [];
+          const seen = new Set(nextModels[entry.provider].map((m) => m.id));
+          for (const model of entry.models) {
+            if (!seen.has(model.id)) {
+              seen.add(model.id);
+              nextModels[entry.provider].push(model);
+            }
+          }
+          if (entry.meta) nextMeta[entry.provider] = entry.meta;
+        }
+        setLiveByProvider(nextModels);
+        setLiveMetaByProvider(nextMeta);
       });
 
     return () => { cancelled = true; };
-  }, [isOpen, cursorConnectionIds]);
+  }, [isOpen, discoverableConnections]);
 
   const fetchCombos = async () => {
     try {
@@ -251,10 +289,13 @@ export default function ModelSelectModal({
             if (supports) combined = [{ id: providerId, name: providerInfo.name, value: alias }];
           }
         } else {
-          // LLM/null kind: merge hardcoded models (e.g. opencode free models) with user-added models
+          // LLM/null kind: prefer live/discovered models, falling back to static list
           const registeredLlms = customRegisteredModels.filter((m) => !getModelKind(m) || getModelKind(m) === "llm");
           const seen = new Set([...aliasModels, ...registeredLlms].map((m) => m.value));
-          const hardcoded = getModelsByProviderId(providerId)
+          const discoveredSource = liveByProvider[providerId]?.length
+            ? liveByProvider[providerId]
+            : (getProviderModels?.(providerId) || getModelsByProviderId(providerId));
+          const hardcoded = discoveredSource
             .filter((m) => !getModelKind(m) || getModelKind(m) === "llm")
             .map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) }))
             .filter((m) => !seen.has(m.value));
@@ -271,6 +312,7 @@ export default function ModelSelectModal({
             alias: alias,
             color: providerInfo.color,
             models: combined,
+            catalogMeta: !kindFilter ? (liveMetaByProvider[providerId] || getCatalogMeta?.(providerId) || null) : null,
           };
         }
       } else if (isCustomProvider) {
@@ -323,8 +365,11 @@ export default function ModelSelectModal({
           hasModels: mergedModels.length > 0,
         };
       } else {
-        const hardcodedModels = providerId === "cursor" && cursorModels.length > 0
-          ? cursorModels
+        const discoveredLlm = !kindFilter
+          ? (liveByProvider[providerId]?.length ? liveByProvider[providerId] : getProviderModels?.(providerId))
+          : null;
+        const hardcodedModels = discoveredLlm?.length
+          ? discoveredLlm
           : getModelsByProviderId(providerId);
         const hardcodedIds = new Set(hardcodedModels.map((m) => m.id));
 
@@ -376,6 +421,7 @@ export default function ModelSelectModal({
             alias: alias,
             color: providerInfo.color,
             models: allModels,
+            catalogMeta: !kindFilter ? (liveMetaByProvider[providerId] || getCatalogMeta?.(providerId) || null) : null,
           };
         }
       }
@@ -394,7 +440,7 @@ export default function ModelSelectModal({
     });
 
     return groups;
-  }, [filteredActiveProviders, modelAliases, allProviders, providerNodes, customModels, disabledModels, kindFilter, activeProviders, cursorModels]);
+  }, [filteredActiveProviders, modelAliases, allProviders, providerNodes, customModels, disabledModels, kindFilter, activeProviders, liveByProvider, liveMetaByProvider, getProviderModels, getCatalogMeta]);
 
   // Filter combos by search query (and hide combos when kindFilter is set — combos are LLM-only by design)
   const filteredCombos = useMemo(() => {
@@ -547,6 +593,11 @@ export default function ModelSelectModal({
               <span className="text-[10px] text-text-muted">
                 ({group.models.length})
               </span>
+              {!kindFilter && group.catalogMeta && group.catalogMeta.source && group.catalogMeta.source !== "static" && (
+                <span className="text-[10px] text-text-muted/80 bg-sidebar px-1.5 py-0.5 rounded-full border border-border/60">
+                  {formatCatalogSourceLabel?.(group.catalogMeta) || group.catalogMeta.source}
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-1.5">

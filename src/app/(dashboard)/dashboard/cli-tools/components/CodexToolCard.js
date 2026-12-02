@@ -7,6 +7,7 @@ import BaseUrlSelect from "./BaseUrlSelect";
 import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
 import { AI_MODELS, PROVIDER_ID_TO_ALIAS } from "@/shared/constants/models";
+import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import { rememberEndpoint } from "./cliEndpointPresets";
 import { manualCatalogLines, catalogUrlNote } from "@/shared/utils/codexCatalog";
 
@@ -38,6 +39,7 @@ const endpointRoot = (url) => {
 };
 
 export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, apiKeys, activeProviders, cloudEnabled, initialStatus, tunnelEnabled, tunnelPublicUrl, tailscaleEnabled, tailscaleUrl }) {
+  const { getProviderModels } = useModelCaps();
   const [codexStatus, setCodexStatus] = useState(initialStatus || null);
   const [checkingCodex, setCheckingCodex] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -108,7 +110,13 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
       }
 
       const { aliases = {} } = await aliasRes.json();
-      setUnroutableCodexModels(CODEX_BUILTIN_MODELS.filter((m) => !aliases[m]));
+      const discoveredCodex = (getProviderModels?.("codex") || [])
+        .map((m) => m.id)
+        .filter((id) => id && !id.endsWith("-review"));
+      const knownCodexModels = discoveredCodex.length > 0
+        ? Array.from(new Set([...discoveredCodex, ...CODEX_BUILTIN_MODELS]))
+        : CODEX_BUILTIN_MODELS;
+      setUnroutableCodexModels(knownCodexModels.filter((m) => !aliases[m]));
     } catch (error) {
       setUnroutableCodexModels([]);
       console.log("Error checking Codex model routing:", error);

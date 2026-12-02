@@ -39,11 +39,54 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function normalizeDiscoveredModels(list, providerId, providerAlias) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    let id = String(item?.id ?? "").trim();
+    if (!id) continue;
+    if (providerAlias && id.startsWith(`${providerAlias}/`)) {
+      id = id.slice(providerAlias.length + 1);
+    } else if (providerId && id.startsWith(`${providerId}/`)) {
+      id = id.slice(providerId.length + 1);
+    }
+    id = id.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ ...item, id, name: item?.name || id });
+  }
+  return out;
+}
+
+function formatDiscoveryBadge(meta) {
+  if (!meta?.source) return null;
+  const labels = {
+    live: "Live",
+    cache: "Cached",
+    "models-dev": "models.dev",
+    static: "Static",
+  };
+  const base = labels[meta.source] || meta.source;
+  let age = null;
+  if (typeof meta.fetchedAt === "number" && Number.isFinite(meta.fetchedAt) && meta.fetchedAt > 0) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - meta.fetchedAt) / 1000));
+    if (diffSec < 60) age = "just now";
+    else if (diffSec < 3600) age = `${Math.floor(diffSec / 60)}m ago`;
+    else if (diffSec < 86400) age = `${Math.floor(diffSec / 3600)}h ago`;
+    else age = `${Math.floor(diffSec / 86400)}d ago`;
+  }
+  const label = age ? `${base} · ${age}` : base;
+  const isWarn = Boolean(meta.stale || meta.warning || meta.lastError);
+  const title = meta.warning || meta.lastError || (meta.fetchedAt ? `Last refreshed ${new Date(meta.fetchedAt).toLocaleString()}` : "Built-in static list");
+  return { label, isWarn, title };
+}
+
 export default function ProviderDetailPage() {
   const params = useParams();
   const router = useRouter();
   const providerId = params.id;
-  const { getCaps } = useModelCaps();
+  const { getCaps, getProviderModels, getCatalogMeta } = useModelCaps();
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [providerNode, setProviderNode] = useState(null);
@@ -71,7 +114,8 @@ export default function ProviderDetailPage() {
   const [thinkingMode, setThinkingMode] = useState("auto");
   const [autoPing, setAutoPing] = useState({ enabled: false, connections: {} });
   const [suggestedModels, setSuggestedModels] = useState([]);
-  const [liveModels, setLiveModels] = useState([]);
+  const [liveCatalog, setLiveCatalog] = useState(null); // { providerId, models, meta, unsupported }
+  const [refreshingModels, setRefreshingModels] = useState(false);
   const [kiloFreeModels, setKiloFreeModels] = useState([]);
   const [disabledModelIds, setDisabledModelIds] = useState([]);
   const [confirmState, setConfirmState] = useState(null);
@@ -160,14 +204,22 @@ export default function ProviderDetailPage() {
   const supportsApiKeyAuth = !!APIKEY_PROVIDERS[providerId] || authModes.includes("apikey");
   const isFreeNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
   const staticModels = getModelsByProviderId(providerId);
-  const models = providerId === "cursor" && liveModels.length > 0
-    ? liveModels
-    : staticModels;
+  const cachedDiscoveredModels = getProviderModels?.(providerId);
+  const hasActiveConnection = connections.some((item) => item.isActive !== false);
   const providerAlias = getProviderAlias(providerId);
-  
+
   const isOpenAICompatible = isOpenAICompatibleProvider(providerId);
   const isAnthropicCompatible = isAnthropicCompatibleProvider(providerId);
   const isCompatible = isOpenAICompatible || isAnthropicCompatible;
+  const currentLiveCatalog = !isCompatible && hasActiveConnection && liveCatalog?.providerId === providerId
+    ? liveCatalog
+    : null;
+  const liveModels = currentLiveCatalog?.models || [];
+  const discoveryUnsupported = Boolean(currentLiveCatalog?.unsupported);
+  const models = liveModels.length > 0
+    ? liveModels
+    : (cachedDiscoveredModels?.length ? cachedDiscoveredModels : staticModels);
+  const activeCatalogMeta = currentLiveCatalog?.meta || getCatalogMeta?.(providerId) || null;
   const hasDualAuthModes = !isCompatible && isOAuth && supportsApiKeyAuth;
   const oauthConnectionLabel =
     providerId === "xai" ? "Grok Build OAuth"
@@ -482,33 +534,86 @@ export default function ProviderDetailPage() {
     fetchDisabledModels();
   }, [fetchConnections, fetchAliases, fetchCustomModels, fetchDisabledModels]);
 
-  // Cursor's model availability is account-specific and changes frequently.
-  // Load the active account's live catalog for the dashboard; the static
-  // registry remains the fallback while the request is pending or unavailable.
+  // Load the active account's discovered model catalog (cache/SWR) for any
+  // non-compatible provider; the static registry stays as the fallback while
+  // pending or unavailable.
   useEffect(() => {
-    if (providerId !== "cursor") {
-      setLiveModels([]);
-      return;
-    }
-
-    const connection = connections.find((item) => item.isActive !== false);
+    const connection = !isCompatible ? connections.find((item) => item.isActive !== false) : null;
     if (!connection?.id) {
-      setLiveModels([]);
-      return;
+      return undefined;
     }
 
     let cancelled = false;
-    fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" })
-      .then(async (res) => ({ ok: res.ok, data: await res.json() }))
-      .then(({ ok, data }) => {
-        if (!cancelled && ok && Array.isArray(data.models) && data.models.length > 0) {
-          setLiveModels(data.models);
+    fetch(`/api/providers/${connection.id}/models?cached=1`, { cache: "no-store" })
+      .then(async (res) => ({ ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) }))
+      .then(({ ok, status, data }) => {
+        if (cancelled) return;
+        if (status === 400) {
+          setLiveCatalog({ providerId, models: [], meta: null, unsupported: true });
+          return;
+        }
+        if (ok && data?.source) {
+          setLiveCatalog({
+            providerId,
+            unsupported: false,
+            meta: {
+              source: data.source,
+              fetchedAt: data.fetchedAt ?? null,
+              stale: Boolean(data.stale),
+              warning: data.warning || null,
+            },
+            models: Array.isArray(data.models) && data.models.length > 0
+              ? normalizeDiscoveredModels(data.models, providerId, providerAlias)
+              : [],
+          });
         }
       })
       .catch(() => {});
 
     return () => { cancelled = true; };
-  }, [providerId, connections]);
+  }, [providerId, providerAlias, isCompatible, connections]);
+
+  const handleRefreshModels = async () => {
+    if (refreshingModels || isCompatible) return;
+    const connection = connections.find((item) => item.isActive !== false);
+    if (!connection?.id) return;
+    setRefreshingModels(true);
+    setModelsTestError("");
+    try {
+      const res = await fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 400) {
+        setLiveCatalog({ providerId, models: [], meta: null, unsupported: true });
+        return;
+      }
+      if (!res.ok) {
+        setModelsTestError(data.error || `Failed to refresh models (${res.status})`);
+        return;
+      }
+      setLiveCatalog((prev) => ({
+        providerId,
+        unsupported: false,
+        meta: data?.source
+          ? {
+              source: data.source,
+              fetchedAt: data.fetchedAt ?? Date.now(),
+              stale: Boolean(data.stale),
+              warning: data.warning || null,
+            }
+          : (prev?.providerId === providerId ? prev.meta : null),
+        models: Array.isArray(data.models) && data.models.length > 0
+          ? normalizeDiscoveredModels(data.models, providerId, providerAlias)
+          : (prev?.providerId === providerId ? prev.models : []),
+      }));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("modelsCatalogChanged"));
+      }
+    } catch {
+      setModelsTestError("Failed to refresh models: network error");
+    } finally {
+      setRefreshingModels(false);
+    }
+  };
 
   // Fetch suggested models from provider's public API (if configured)
   useEffect(() => {
@@ -1778,10 +1883,31 @@ export default function ProviderDetailPage() {
       {/* Models */}
       <Card>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-lg font-semibold">
               {"Available Models"}
             </h2>
+            {!isCompatible && (() => {
+              const badge = formatDiscoveryBadge(activeCatalogMeta);
+              if (!badge) return null;
+              return (
+                <span
+                  title={badge.title}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                    badge.isWarn
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      : activeCatalogMeta.source === "static"
+                        ? "border-border bg-sidebar text-text-muted"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[12px]">
+                    {badge.isWarn ? "warning" : activeCatalogMeta.source === "static" ? "database" : "sync"}
+                  </span>
+                  {badge.label}
+                </span>
+              );
+            })()}
             {providerThinkingLevels && (
               <select
                 value={thinkingMode}
@@ -1801,8 +1927,23 @@ export default function ProviderDetailPage() {
               ...kiloFreeModels.filter((fm) => !models.some((m) => m.id === fm.id)),
             ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; }).map((m) => m.id);
             const activeIds = allIds.filter((id) => !disabledModelIds.includes(id));
+            const canRefreshModels = !isCompatible
+              && !discoveryUnsupported
+              && activeCatalogMeta?.strategy !== "static"
+              && connections.some((c) => c.isActive !== false);
             return (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {canRefreshModels && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="refresh"
+                    loading={refreshingModels}
+                    onClick={handleRefreshModels}
+                  >
+                    {refreshingModels ? "Refreshing..." : "Refresh"}
+                  </Button>
+                )}
                 {disabledModelIds.length > 0 && (
                   <Button size="sm" variant="secondary" icon="restart_alt" onClick={handleEnableAll}>
                     Active All
