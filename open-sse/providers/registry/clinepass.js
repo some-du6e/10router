@@ -54,4 +54,5 @@ export default {
     options: ["auto", "on", "off"],
     defaultMode: "auto",
   },
+  discovery: {"style":"custom","resolver":"clinepass"},
 };

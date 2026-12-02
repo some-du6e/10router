@@ -58,4 +58,5 @@ export default {
     usage: true,
     usageApikey: true,
   },
+  discovery: {"style":"static","reason":"OpenCode Go exposes no /models listing endpoint; its subscription catalog is fixed."},
 };

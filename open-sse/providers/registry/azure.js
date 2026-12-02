@@ -18,4 +18,5 @@ export default {
     baseUrl: "",
     headers: {},
   },
+  discovery: {"style":"static","reason":"Azure OpenAI models are user-defined deployment names configured per connection."},
 };

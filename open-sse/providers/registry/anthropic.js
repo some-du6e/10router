@@ -31,4 +31,5 @@ export default {
     { id: "claude-3-5-sonnet-20241022", name: "Claude 3.5 Sonnet" },
   ],
   serviceKinds: ["llm","imageToText"],
+  discovery: {"style":"anthropic","url":"https://api.anthropic.com/v1/models","modelsDevId":"anthropic"},
 };

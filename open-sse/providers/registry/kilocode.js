@@ -48,4 +48,5 @@ export default {
     initiateUrl: "https://api.kilo.ai/api/device-auth/codes",
     pollUrlBase: "https://api.kilo.ai/api/device-auth/codes",
   },
+  discovery: {"style":"public","url":"https://api.kilo.ai/api/gateway/models"},
 };

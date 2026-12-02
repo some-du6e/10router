@@ -30,4 +30,5 @@ export default {
     { id: "pplx-opus", name: "Claude Opus 4.6 (via Perplexity)" },
     { id: "pplx-nemotron", name: "Nemotron 3 Super (via Perplexity)" },
   ],
+  discovery: {"style":"static","reason":"Perplexity Web uses browser cookies with fixed search/chat modes and no models listing API."},
 };

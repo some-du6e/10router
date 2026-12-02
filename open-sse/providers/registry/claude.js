@@ -82,4 +82,5 @@ export default {
   features: {
     usage: true,
   },
+  discovery: {"style":"anthropic","url":"https://api.anthropic.com/v1/models","modelsDevId":"anthropic"},
 };

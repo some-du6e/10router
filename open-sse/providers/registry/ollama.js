@@ -45,4 +45,5 @@ export default {
     usage: true,
     usageApikey: true,
   },
+  discovery: {"style":"ollama","url":"https://ollama.com/api/tags"},
 };

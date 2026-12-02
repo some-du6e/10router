@@ -52,8 +52,8 @@ jobs:
           unit/connection-refresh-token-cas.test.js
       - name: Registry snapshots
         run: |
-          node tests/__baseline__/verify-providers.mjs
-          node tests/__baseline__/verify-oauth-urls.mjs
+          node --experimental-loader=./scripts/resolve-src-alias.mjs tests/__baseline__/verify-providers.mjs
+          node --experimental-loader=./scripts/resolve-src-alias.mjs tests/__baseline__/verify-oauth-urls.mjs
       - name: Generate Next types
         run: ./node_modules/.bin/next typegen
       - name: Typecheck

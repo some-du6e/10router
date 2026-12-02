@@ -84,4 +84,5 @@ export default {
   embeddingConfig: { baseUrl: "https://api.openai.com/v1/embeddings", authType: "apikey", authHeader: "bearer" },
   imageConfig: { baseUrl: "https://api.openai.com/v1/images/generations" },
   searchViaChat: { defaultModel: "gpt-4o-mini", pricingUrl: "https://openai.com/api/pricing" },
+  discovery: {"style":"openai","url":"https://api.openai.com/v1/models","filter":"openai-chat","modelsDevId":"openai"},
 };

@@ -1,412 +1,32 @@
 import { NextResponse } from "next/server";
 import { getProviderConnectionById } from "@/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
-import { ANTIGRAVITY_CONFIG } from "@/lib/oauth/constants/oauth";
-import { ANTIGRAVITY_IDE_USER_AGENT } from "open-sse/providers/shared.js";
-import { normalizeCloudCodeProjectId } from "open-sse/services/usage/shared.js";
-import { refreshGoogleToken, refreshCodexToken, saveRefreshedCredentials, updateProviderCredentials } from "@/sse/services/tokenRefresh";
-import { resolveOllamaLocalHost } from "open-sse/config/providers.js";
-import { getModelsByProviderId } from "open-sse/config/providerModels.js";
-import { resolveKiroModels } from "open-sse/services/kiroModels.js";
-import { resolveKimchiModels } from "open-sse/services/kimchiModels.js";
-import { resolveQoderModels } from "open-sse/services/qoderModels.js";
-import { resolveGrokCliModels } from "open-sse/services/grokCliModels.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
-import { resolveCursorModels } from "open-sse/services/cursorModels.js";
+import { discoverProviderModels, getProviderDiscoveryConfig } from "@/lib/modelDiscovery/service.js";
+import { parseOpenAIStyleModels } from "@/lib/modelDiscovery/parsers.js";
 
-const ANTIGRAVITY_MODELS_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
-
-// The /codex/models endpoint gates each entry by minimal_client_version against this
-// value, and codex CLI's own manifest (openai/codex codex-rs/models-manager/models.json)
-// already requires 0.144.0 for its newest models, so a stale client_version here comes
-// back 200 with those entries quietly missing instead of erroring.
-const CODEX_CLIENT_VERSION = "0.144.6";
-const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${CODEX_CLIENT_VERSION}`;
-
-const parseOpenAIStyleModels = (data) => {
-  if (Array.isArray(data)) return data;
-  return data?.data || data?.models || data?.results || [];
-};
-
-const parseAntigravityModels = (data) => {
-  if (Array.isArray(data?.models)) {
-    return data.models
-      .map((item) => {
-        const id = item?.id || item?.model || item?.name;
-        if (!id || /^tab_/i.test(id)) return null;
-        return { id, name: item?.displayName || item?.name || id };
-      })
-      .filter(Boolean);
-  }
-  if (!data?.models || typeof data.models !== "object") {
-    return [];
-  }
-  const seenDisplayNames = new Set();
-  const entries = Object.entries(data.models)
-    .filter(([id, info]) => !info?.isInternal && !info?.disabled && !/^tab_/i.test(id));
-  // Prefer canonical IDs (e.g. gemini-3.5-flash-lite) over legacy aliases (gemini-2.5-flash*)
-  // when Google gives multiple IDs the exact same displayName.
-  entries.sort(([idA], [idB]) => {
-    const legacyA = /^gemini-2\.5-/.test(idA) ? 1 : 0;
-    const legacyB = /^gemini-2\.5-/.test(idB) ? 1 : 0;
-    return legacyA - legacyB;
-  });
-  const models = [];
-  for (const [id, info] of entries) {
-    const displayName = info?.displayName?.trim();
-    if (displayName) {
-      if (seenDisplayNames.has(displayName)) continue;
-      seenDisplayNames.add(displayName);
-    }
-    models.push({
-      id,
-      name: displayName || info?.name || id,
-    });
-  }
-  return models;
-};
-
-const appendCodexReviewModels = (models) => models.flatMap((model) => {
-  const id = model?.id || model?.slug || model?.model || model?.name;
-  if (!id) return [];
-  const name = model?.display_name || model?.displayName || model?.name || id;
-  const normalized = { ...model, id, name };
-  const isChatModel = (model?.type || "llm") !== "image" && !id.toLowerCase().includes("embed");
-  if (!isChatModel || id.endsWith("-review")) return [normalized];
-  return [
-    normalized,
-    {
-      ...normalized,
-      id: `${id}-review`,
-      name: `${name} Review`,
-      upstreamModelId: id,
-      quotaFamily: "review",
-    },
-  ];
-});
-
-const parseCodexModels = (data) => appendCodexReviewModels(parseOpenAIStyleModels(data));
-
-const createOpenAIModelsConfig = (url) => ({
-  url,
-  method: "GET",
-  headers: { "Content-Type": "application/json" },
-  authHeader: "Authorization",
-  authPrefix: "Bearer ",
-  parseResponse: parseOpenAIStyleModels
-});
-
-const getStaticProviderModels = (providerId) =>
-  getModelsByProviderId(providerId)
-    .filter((model) => !model?.hidden)
-    .map((model) => ({
-      ...model,
-      id: model.id,
-      name: model.name || model.id,
-    }));
-
-const resolveConnectionRoute = async (connection) => {
-  const route = toProxyOptions(
-    await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider),
-  );
-  if (route.blockedReason) {
-    return { blockedReason: route.blockedReason, fetchImpl: null, proxyOptions: null };
-  }
-  const useRoute = Boolean(
-    route.vercelRelayUrl || route.direct || (route.connectionProxyEnabled && route.connectionProxyUrl),
-  );
-  const fetchImpl = useRoute
-    ? async (url, options) => (await import("open-sse/utils/proxyFetch.js")).proxyAwareFetch(url, options, route)
-    : fetch;
-  return { blockedReason: null, fetchImpl, proxyOptions: useRoute ? route : null };
-};
-
-// Generic custom resolver for OAuth providers that need refresh-on-401 + token persist.
-// Receives a `fetchFn(token, connection, fetchImpl)` and returns parsed models or throws.
-const buildOAuthResolver = ({ refreshFn, fetchFn, parseFn, errorLabel }) => async (connection) => {
-  const { accessToken, refreshToken } = connection;
-  if (!accessToken) {
-    return { error: "No valid token found", status: 401 };
-  }
-  const { blockedReason, fetchImpl, proxyOptions } = await resolveConnectionRoute(connection);
-  if (blockedReason) {
-    return { error: `Request blocked: ${blockedReason}`, status: 502 };
-  }
-  let warning;
-  try {
-    let response = await fetchFn(accessToken, connection, fetchImpl);
-    if (!response.ok && (response.status === 401 || response.status === 403) && refreshToken) {
-      const refreshed = await refreshFn(connection, proxyOptions);
-      if (refreshed?.accessToken) {
-        await saveRefreshedCredentials(connection.id, refreshed);
-        connection.accessToken = refreshed.accessToken;
-        if (refreshed.refreshToken) connection.refreshToken = refreshed.refreshToken;
-        response = await fetchFn(refreshed.accessToken, connection, fetchImpl);
-      }
-    }
-    if (response.ok) {
-      const data = await response.json();
-      const models = parseFn(data);
-      if (models.length > 0) return { models };
-    } else {
-      const errorText = await response.text();
-      warning = `${errorLabel}: ${response.status} ${errorText}`;
-      console.log(`${errorLabel} (falling back to static):`, errorText);
-    }
-  } catch (error) {
-    warning = `${errorLabel}: ${error.message}`;
-    console.log(`${errorLabel} (falling back to static):`, error.message);
-  }
-  return { models: [], warning };
-};
-
-// Provider models endpoints configuration
-const PROVIDER_MODELS_CONFIG = {
-  claude: {
-    url: "https://api.anthropic.com/v1/models",
-    method: "GET",
-    headers: {
-      "Anthropic-Version": "2023-06-01",
-      "Content-Type": "application/json"
-    },
-    authHeader: "x-api-key",
-    parseResponse: (data) => data.data || []
-  },
-  gemini: {
-    url: "https://generativelanguage.googleapis.com/v1beta/models",
-    method: "GET",
+// Non-LLM providers that still support a direct /models probe from the dashboard.
+const EXTRA_DIRECT_MODELS = {
+  assemblyai: {
+    url: "https://api.assemblyai.com/v1/models",
     headers: { "Content-Type": "application/json" },
-    authQuery: "key", // Use query param for API key
-    parseResponse: (data) => data.models || []
-  },
-  codex: {
-    customResolver: buildOAuthResolver({
-      refreshFn: (conn, proxyOptions) => refreshCodexToken(conn.refreshToken, proxyOptions),
-      fetchFn: (token, _conn, fetchImpl = fetch) => fetchImpl(CODEX_MODELS_URL, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "Authorization": `Bearer ${token}`,
-          "originator": "codex_cli_rs"
-        }
-      }),
-      parseFn: parseCodexModels,
-      errorLabel: "Failed to fetch Codex models"
-    })
-  },
-  antigravity: {
-    customResolver: buildOAuthResolver({
-      refreshFn: (conn, proxyOptions) =>
-        refreshGoogleToken(conn.refreshToken, ANTIGRAVITY_CONFIG.clientId, ANTIGRAVITY_CONFIG.clientSecret, proxyOptions),
-      fetchFn: (token, conn, fetchImpl = fetch) => {
-        const projectId =
-          normalizeCloudCodeProjectId(conn.projectId) ||
-          normalizeCloudCodeProjectId(conn.providerSpecificData?.projectId);
-        const body = projectId ? { project: projectId } : {};
-        return fetchImpl(ANTIGRAVITY_MODELS_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`,
-            "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
-          },
-          body: JSON.stringify(body),
-        });
-      },
-      parseFn: parseAntigravityModels,
-      errorLabel: "Failed to fetch Antigravity models",
-    })
-  },
-  github: {
-    url: "https://api.githubcopilot.com/models",
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      "Copilot-Integration-Id": "vscode-chat",
-      "editor-version": "vscode/1.107.1",
-      "editor-plugin-version": "copilot-chat/0.26.7",
-      "user-agent": "GitHubCopilotChat/0.26.7"
-    },
     authHeader: "Authorization",
     authPrefix: "Bearer ",
-    parseResponse: (data) => {
-      if (!data?.data) return [];
-      // Filter out embeddings, non-chat models, and disabled models
-      return data.data
-        .filter(m => m.capabilities?.type === "chat")
-        .filter(m => m.policy?.state !== "disabled") // Only return explicitly enabled models
-        .map(m => ({
-          id: m.id,
-          name: m.name || m.id,
-          version: m.version,
-          capabilities: m.capabilities,
-          isDefault: m.model_picker_enabled === true
-        }));
-    }
   },
-  openai: createOpenAIModelsConfig("https://api.openai.com/v1/models"),
-  anthropic: {
-    url: "https://api.anthropic.com/v1/models",
-    method: "GET",
-    headers: {
-      "Anthropic-Version": "2023-06-01",
-      "Content-Type": "application/json"
-    },
-    authHeader: "x-api-key",
-    parseResponse: (data) => data.data || []
-  },
-
-  // OpenAI-compatible API key providers
-  xai: createOpenAIModelsConfig("https://api.x.ai/v1/models"),
-  ollama: createOpenAIModelsConfig("https://ollama.com/api/tags"),
-  // ollama-local: url resolved dynamically below via providerSpecificData.baseUrl
-  assemblyai: createOpenAIModelsConfig("https://api.assemblyai.com/v1/models"),
-  kimchi: {
-    customResolver: async (connection) => {
-      const result = await resolveKimchiModels({
-        accessToken: connection.accessToken,
-        apiKey: connection.apiKey,
-        providerSpecificData: connection.providerSpecificData || {},
-      }, { forceRefresh: true, log: console });
-      if (result?.models?.length) {
-        return { models: result.models };
-      }
-      return {
-        models: getStaticProviderModels("kimchi"),
-        warning: "Kimchi returned no live models; falling back to static catalog.",
-      };
-    }
-  },
-  cursor: {
-    customResolver: async (connection) => {
-      const result = await resolveCursorModels({
-        accessToken: connection.accessToken,
-        providerSpecificData: connection.providerSpecificData || {},
-      }, { forceRefresh: true, log: console });
-      if (result?.models?.length) return { models: result.models };
-      return {
-        models: getStaticProviderModels("cursor"),
-        warning: "Cursor returned no live models; falling back to static catalog.",
-      };
-    },
-  },
-
-  // Custom resolvers (non-OpenAI-shaped APIs / token-refresh flows)
-  kiro: {
-    customResolver: async (connection) => {
-      const credentials = {
-        accessToken: connection.accessToken,
-        refreshToken: connection.refreshToken,
-        providerSpecificData: connection.providerSpecificData || {}
-      };
-      let warning;
-      try {
-        const result = await resolveKiroModels(credentials, {
-          log: console,
-          onCredentialsRefreshed: async (refreshed) => {
-            if (refreshed?.accessToken) {
-              await updateProviderCredentials(connection.id, refreshed);
-              connection.accessToken = refreshed.accessToken;
-              if (refreshed.refreshToken) connection.refreshToken = refreshed.refreshToken;
-            }
-          }
-        });
-        if (result?.models?.length) {
-          return {
-            models: result.models.map((m) => ({
-              id: m.id,
-              name: m.name,
-              upstreamModelId: m.upstreamModelId,
-              contextLength: m.contextLength,
-              rateMultiplier: m.rateMultiplier,
-              capabilities: m.capabilities,
-              description: m.description
-            }))
-          };
-        }
-        warning = "Kiro returned no models; falling back to static catalog.";
-      } catch (error) {
-        warning = `Failed to fetch Kiro models: ${error.message}`;
-        console.log("Failed to fetch Kiro models dynamically, falling back to static:", error.message);
-      }
-      return { models: [], warning };
-    }
-  },
-  qoder: {
-    customResolver: async (connection) => {
-      const credentials = {
-        accessToken: connection.accessToken,
-        apiKey: connection.apiKey,
-        refreshToken: connection.refreshToken,
-        email: connection.email,
-        displayName: connection.displayName,
-        providerSpecificData: connection.providerSpecificData || {},
-      };
-      let warning;
-      try {
-        const result = await resolveQoderModels(credentials, { forceRefresh: true });
-        if (result?.models?.length) {
-          return {
-            models: result.models.map((m) => ({
-              // Use the canonical "qoder/<key>" id so the dashboard
-              // surfaces the same identifier the chat router expects.
-              id: `qoder/${m.id}`,
-              name: m.name,
-              contextLength: m.contextLength,
-              isVL: m.isVL,
-              isReasoning: m.isReasoning,
-              maxOutputTokens: m.maxOutputTokens,
-              description: m.description,
-            })),
-          };
-        }
-        warning = "Qoder returned no models; falling back to static catalog.";
-      } catch (error) {
-        warning = `Failed to fetch Qoder models: ${error.message}`;
-        console.log("Failed to fetch Qoder models dynamically, falling back to static:", error.message);
-      }
-      return { models: [], warning };
-    },
-  },
-  "grok-cli": {
-    customResolver: async (connection) => {
-      const proxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider);
-      const result = await resolveGrokCliModels({
-        ...connection,
-        connectionId: connection.id,
-      }, {
-        log: console,
-        proxyOptions: toProxyOptions(proxy),
-        onCredentialsRefreshed: async (refreshed) => {
-          await updateProviderCredentials(connection.id, refreshed);
-        },
-      });
-      if (result.models.length) return result;
-      return {
-        models: getStaticProviderModels("grok-cli"),
-        warning: result.warning || "Grok CLI returned no live models; using static catalog.",
-      };
-    },
-  },
-  "ollama-local": {
-    customResolver: async (connection) => {
-      const url = `${resolveOllamaLocalHost(connection)}/api/tags`;
-      const response = await fetch(url, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" }
-      });
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.log("Error fetching models from ollama-local:", errorText);
-        return { error: `Failed to fetch models: ${response.status}`, status: response.status };
-      }
-      const data = await response.json();
-      return { models: parseOpenAIStyleModels(data) };
-    }
-  }
 };
+
+function formatDashboardModels(provider, models) {
+  if (provider === "qoder") {
+    return models.map((m) => ({
+      ...m,
+      // Canonical "qoder/<key>" id so the dashboard surfaces the same
+      // identifier the chat router expects.
+      id: m.id.startsWith("qoder/") ? m.id : `qoder/${m.id}`,
+    }));
+  }
+  return models;
+}
 
 /**
  * GET /api/providers/[id]/models - Get models list from provider
@@ -449,7 +69,9 @@ export async function GET(request, { params }) {
       return NextResponse.json({
         provider: connection.provider,
         connectionId: connection.id,
-        models
+        models,
+        source: "live",
+        fetchedAt: Date.now(),
       });
     }
 
@@ -471,7 +93,7 @@ export async function GET(request, { params }) {
           "Content-Type": "application/json",
           "x-api-key": connection.apiKey,
           "anthropic-version": "2023-06-01",
-          "Authorization": `Bearer ${connection.apiKey}`
+          "Authorization": `Bearer ${connection.apiKey}`,
         },
       });
 
@@ -490,86 +112,68 @@ export async function GET(request, { params }) {
       return NextResponse.json({
         provider: connection.provider,
         connectionId: connection.id,
-        models
+        models,
+        source: "live",
+        fetchedAt: Date.now(),
       });
     }
 
-    const config = PROVIDER_MODELS_CONFIG[connection.provider];
-    if (!config) {
+    const extra = EXTRA_DIRECT_MODELS[connection.provider];
+    if (extra) {
+      const token = connection.accessToken || connection.apiKey;
+      if (!token) {
+        return NextResponse.json({ error: "No valid token found" }, { status: 401 });
+      }
+      const route = toProxyOptions(await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider));
+      if (route.blockedReason) {
+        return NextResponse.json({ error: `Request blocked: ${route.blockedReason}` }, { status: 502 });
+      }
+      const useRoute = route.vercelRelayUrl || route.direct || (route.connectionProxyEnabled && route.connectionProxyUrl);
+      const fetchOptions = {
+        method: "GET",
+        headers: { ...extra.headers, [extra.authHeader]: `${extra.authPrefix}${token}` },
+      };
+      const response = useRoute
+        ? await (await import("open-sse/utils/proxyFetch.js")).proxyAwareFetch(extra.url, fetchOptions, route)
+        : await fetch(extra.url, fetchOptions);
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.log(`Error fetching models from ${connection.provider}:`, errorText);
+        return NextResponse.json({ error: `Failed to fetch models: ${response.status}` }, { status: response.status });
+      }
+      const data = await response.json();
+      return NextResponse.json({
+        provider: connection.provider,
+        connectionId: connection.id,
+        models: parseOpenAIStyleModels(data),
+        source: "live",
+        fetchedAt: Date.now(),
+      });
+    }
+
+    const discoveryCfg = getProviderDiscoveryConfig(connection.provider);
+    if (!discoveryCfg || discoveryCfg.style === "static") {
       return NextResponse.json(
         { error: `Provider ${connection.provider} does not support models listing` },
         { status: 400 }
       );
     }
 
-    // Config-driven custom resolver path (OAuth refresh, non-OpenAI shape, etc.)
-    if (typeof config.customResolver === "function") {
-      const result = await config.customResolver(connection);
-      if (result.error) {
-        return NextResponse.json({ error: result.error }, { status: result.status || 500 });
-      }
-      return NextResponse.json({
-        provider: connection.provider,
-        connectionId: connection.id,
-        models: result.models,
-        ...(result.warning ? { warning: result.warning } : {})
-      });
+    const result = await discoverProviderModels(connection.provider, connection, { forceRefresh: true });
+    // Surface auth/proxy/HTTP errors when neither a live fetch nor a cached
+    // live catalog is available.
+    if (result.error && result.source !== "live" && result.source !== "cache") {
+      return NextResponse.json({ error: result.error }, { status: result.status || 500 });
     }
-
-    // Get auth token
-    const token = connection.providerSpecificData?.copilotToken || connection.accessToken || connection.apiKey;
-    if (!token) {
-      return NextResponse.json({ error: "No valid token found" }, { status: 401 });
-    }
-
-    // Build request URL
-    let url = config.url;
-    if (config.authQuery) {
-      url += `?${config.authQuery}=${token}`;
-    }
-
-    // Build headers
-    const headers = { ...config.headers };
-    if (config.authHeader && !config.authQuery) {
-      headers[config.authHeader] = (config.authPrefix || "") + token;
-    }
-
-    // Make request
-    const fetchOptions = {
-      method: config.method,
-      headers
-    };
-
-    if (config.body && config.method === "POST") {
-      fetchOptions.body = JSON.stringify(config.body);
-    }
-
-    // The account's own route; no route at all keeps the plain (system proxy) fetch.
-    const route = toProxyOptions(await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider));
-    if (route.blockedReason) {
-      return NextResponse.json({ error: `Request blocked: ${route.blockedReason}` }, { status: 502 });
-    }
-    const useRoute = route.vercelRelayUrl || route.direct || (route.connectionProxyEnabled && route.connectionProxyUrl);
-    const response = useRoute
-      ? await (await import("open-sse/utils/proxyFetch.js")).proxyAwareFetch(url, fetchOptions, route)
-      : await fetch(url, fetchOptions);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.log(`Error fetching models from ${connection.provider}:`, errorText);
-      return NextResponse.json(
-        { error: `Failed to fetch models: ${response.status}` },
-        { status: response.status }
-      );
-    }
-
-    const data = await response.json();
-    const models = config.parseResponse(data);
 
     return NextResponse.json({
       provider: connection.provider,
       connectionId: connection.id,
-      models
+      models: formatDashboardModels(connection.provider, result.models),
+      source: result.source,
+      fetchedAt: result.fetchedAt,
+      ...(result.stale ? { stale: true } : {}),
+      ...(result.warning ? { warning: result.warning } : {}),
     });
   } catch (error) {
     console.log("Error fetching provider models:", error);

@@ -46,4 +46,5 @@ export default {
     endpoint: "https://api.x.ai/v1/responses",
     pricingUrl: "https://x.ai/api#pricing",
   },
+  discovery: {"style":"openai","url":"https://api.x.ai/v1/models","filter":"xai-chat","modelsDevId":"xai"},
 };

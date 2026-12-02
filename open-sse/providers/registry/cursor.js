@@ -55,4 +55,5 @@ export default {
       machineId: "storage.serviceMachineId",
     },
   },
+  discovery: {"style":"custom","resolver":"cursor"},
 };
