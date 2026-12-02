@@ -6,6 +6,18 @@ import { getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
 // Module cache: one /api/models fetch shared by every useModelCaps instance.
 let cache = null; // { byFull, byId, discoveredByProvider, catalogMeta } | null
 let inflight = null;
+let cacheGeneration = 0;
+let inflightGeneration = 0;
+
+function emptyMaps() {
+  return { byFull: {}, byId: {}, discoveredByProvider: {}, catalogMeta: {} };
+}
+
+export function resetModelCapsCache() {
+  cacheGeneration += 1;
+  cache = null;
+  inflight = null;
+}
 
 function buildMaps(models, catalogMeta = {}) {
   const byFull = {};
@@ -44,22 +56,34 @@ function buildMaps(models, catalogMeta = {}) {
   return { byFull, byId, discoveredByProvider, catalogMeta: catalogMeta || {} };
 }
 
-function loadModelCaps() {
+export function loadModelCaps() {
   if (cache) return Promise.resolve(cache);
-  if (inflight) return inflight;
-  inflight = fetch("/api/models")
+  if (inflight && inflightGeneration === cacheGeneration) return inflight;
+  const gen = cacheGeneration;
+  inflightGeneration = gen;
+  const request = fetch("/api/models", { cache: "no-store" })
     .then(async (res) => {
       if (!res.ok) throw new Error(`models ${res.status}`);
       const data = await res.json();
-      cache = buildMaps(data.models, data.catalogMeta);
+      const maps = buildMaps(data.models, data.catalogMeta);
+      if (gen !== cacheGeneration) {
+        return loadModelCaps();
+      }
+      cache = maps;
       return cache;
     })
     .catch(() => {
+      if (gen !== cacheGeneration) {
+        return loadModelCaps();
+      }
       // Keep null so a later mount can retry
-      return { byFull: {}, byId: {}, discoveredByProvider: {}, catalogMeta: {} };
+      return emptyMaps();
     })
-    .finally(() => { inflight = null; });
-  return inflight;
+    .finally(() => {
+      if (inflight === request) inflight = null;
+    });
+  inflight = request;
+  return request;
 }
 
 export function formatRelativeAge(timestampMs, nowMs = Date.now()) {
@@ -128,7 +152,7 @@ export function useModelCaps() {
     }
     // Custom or discovered models change at runtime — drop the shared cache and refetch
     const invalidate = () => {
-      cache = null;
+      resetModelCapsCache();
       loadModelCaps().then(sync);
     };
     window.addEventListener("customModelChanged", invalidate);

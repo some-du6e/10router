@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, Button, ModelSelectModal, ManualConfigModal } from "@/shared/components";
 import Image from "next/image";
 import BaseUrlSelect from "./BaseUrlSelect";
@@ -68,30 +68,12 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
     if (initialStatus) setCodexStatus(initialStatus);
   }, [initialStatus]);
 
-  useEffect(() => {
-    if (isExpanded) {
-      if (!codexStatus) checkCodexStatus();
-      fetchModelAliases();
-      checkCodexModelRouting();
-    }
-  }, [isExpanded]);
-
-  const fetchModelAliases = async () => {
-    try {
-      const res = await fetch("/api/models/alias");
-      const data = await res.json();
-      if (res.ok) setModelAliases(data.aliases || {});
-    } catch (error) {
-      console.log("Error fetching model aliases:", error);
-    }
-  };
-
   // Codex asks for models of its own choosing — its side requests (thread
   // titles among them) carry a small Codex model rather than the one configured
   // for the session. Those names only route if a Codex account is connected or
   // the user has aliased them, so warn while it is fixable instead of leaving
   // the user to find silent 404s.
-  const checkCodexModelRouting = async () => {
+  const checkCodexModelRouting = useCallback(async () => {
     try {
       const [providersRes, aliasRes] = await Promise.all([
         fetch("/api/providers"),
@@ -120,6 +102,29 @@ export default function CodexToolCard({ tool, isExpanded, onToggle, baseUrl, api
     } catch (error) {
       setUnroutableCodexModels([]);
       console.log("Error checking Codex model routing:", error);
+    }
+  }, [getProviderModels]);
+
+  useEffect(() => {
+    if (isExpanded) {
+      if (!codexStatus) checkCodexStatus();
+      fetchModelAliases();
+    }
+  }, [isExpanded]);
+
+  useEffect(() => {
+    if (isExpanded) {
+      checkCodexModelRouting();
+    }
+  }, [isExpanded, checkCodexModelRouting]);
+
+  const fetchModelAliases = async () => {
+    try {
+      const res = await fetch("/api/models/alias");
+      const data = await res.json();
+      if (res.ok) setModelAliases(data.aliases || {});
+    } catch (error) {
+      console.log("Error fetching model aliases:", error);
     }
   };
 

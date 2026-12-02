@@ -127,6 +127,7 @@ export default function ProviderDetailPage() {
   const [oneByOneResults, setOneByOneResults] = useState({});
   const [oneByOneSummary, setOneByOneSummary] = useState(null);
   const stopOneByOneRef = useRef(false);
+  const catalogRequestGenRef = useRef(0);
   const [importingQoderModels, setImportingQoderModels] = useState(false);
   const { copied, copy } = useCopyToClipboard();
 
@@ -544,10 +545,11 @@ export default function ProviderDetailPage() {
     }
 
     let cancelled = false;
+    const requestGen = ++catalogRequestGenRef.current;
     fetch(`/api/providers/${connection.id}/models?cached=1`, { cache: "no-store" })
       .then(async (res) => ({ ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) }))
       .then(({ ok, status, data }) => {
-        if (cancelled) return;
+        if (cancelled || requestGen !== catalogRequestGenRef.current) return;
         if (status === 400) {
           setLiveCatalog({ providerId, models: [], meta: null, unsupported: true });
           return;
@@ -579,9 +581,11 @@ export default function ProviderDetailPage() {
     if (!connection?.id) return;
     setRefreshingModels(true);
     setModelsTestError("");
+    const requestGen = ++catalogRequestGenRef.current;
     try {
       const res = await fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
+      if (requestGen !== catalogRequestGenRef.current) return;
       if (res.status === 400) {
         setLiveCatalog({ providerId, models: [], meta: null, unsupported: true });
         return;
@@ -609,7 +613,9 @@ export default function ProviderDetailPage() {
         window.dispatchEvent(new CustomEvent("modelsCatalogChanged"));
       }
     } catch {
-      setModelsTestError("Failed to refresh models: network error");
+      if (requestGen === catalogRequestGenRef.current) {
+        setModelsTestError("Failed to refresh models: network error");
+      }
     } finally {
       setRefreshingModels(false);
     }
@@ -1238,7 +1244,13 @@ export default function ProviderDetailPage() {
     ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; });
     const disabledSet = new Set(disabledModelIds);
     const displayModels = allModels.filter((m) => !disabledSet.has(m.id));
-    const disabledDisplayModels = allModels.filter((m) => disabledSet.has(m.id));
+    const disabledInCatalog = allModels.filter((m) => disabledSet.has(m.id));
+    const disabledSeen = new Set(disabledInCatalog.map((m) => m.id));
+    const staticById = new Map(staticModels.map((m) => [m.id, m]));
+    const disabledExtra = disabledModelIds
+      .filter((id) => id && !disabledSeen.has(id))
+      .map((id) => staticById.get(id) || { id, name: id });
+    const disabledDisplayModels = [...disabledInCatalog, ...disabledExtra];
     const customModelRows = getProviderCustomModelRows({
       customModels,
       modelAliases,

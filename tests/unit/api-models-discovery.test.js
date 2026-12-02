@@ -39,7 +39,7 @@ const { GET: getApiModels } = await import("../../src/app/api/models/route.js");
 const { GET: getProviderModels } = await import("../../src/app/api/providers/[id]/models/route.js");
 const { writeDiscoveryCache, cacheKeyFor } = await import("../../src/lib/modelDiscovery/cache.js");
 const { resetModelDiscoveryState } = await import("../../src/lib/modelDiscovery/service.js");
-const { formatCatalogSourceLabel, formatRelativeAge } = await import("../../src/shared/hooks/useModelCaps.js");
+const { formatCatalogSourceLabel, formatRelativeAge, loadModelCaps, resetModelCapsCache } = await import("../../src/shared/hooks/useModelCaps.js");
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -176,5 +176,119 @@ describe("dashboard discovered catalog integration", () => {
     expect(formatCatalogSourceLabel({ source: "live", fetchedAt: now - 120_000 }, now)).toBe("Live · 2m ago");
     expect(formatCatalogSourceLabel({ source: "models-dev", fetchedAt: now - 7200_000 }, now)).toBe("models.dev · 2h ago");
     expect(formatCatalogSourceLabel({ source: "static", fetchedAt: null }, now)).toBe("Static");
+  });
+
+  it("preserves custom capability overrides when discovery finds the same model", async () => {
+    writeDiscoveryCache(cacheKeyFor("openai", "oa-custom-caps"), {
+      provider: "openai",
+      connectionId: "oa-custom-caps",
+      models: [{ id: "gpt-6.5-custom", name: "GPT-6.5 Custom", contextLength: 262144, maxOutputTokens: 32768 }],
+      source: "live",
+      fetchedAt: Date.now() - 5_000,
+      lastError: null,
+    });
+    mockState.customModels = [
+      { providerAlias: "openai", id: "gpt-6.5-custom", name: "Custom Override", caps: { contextWindow: 8192 } },
+    ];
+
+    const res = await getApiModels();
+    const { models } = await res.json();
+    const matches = models.filter((m) => m.fullModel === "openai/gpt-6.5-custom");
+    expect(matches).toHaveLength(1);
+    expect(matches[0].discovered).toBe(true);
+    expect(matches[0].caps.contextWindow).toBe(8192);
+    expect(matches[0].caps.maxOutput).toBe(32768);
+  });
+
+  it("computes multi-connection cache staleness across all contributing entries", async () => {
+    const now = Date.now();
+    const expiredAt = now - 60 * 60_000;
+    const freshAt = now - 10_000;
+
+    writeDiscoveryCache(cacheKeyFor("openai", "oa-expired"), {
+      provider: "openai",
+      connectionId: "oa-expired",
+      models: [{ id: "gpt-only-expired", name: "Expired Only" }],
+      source: "live",
+      fetchedAt: expiredAt,
+      lastError: null,
+    });
+    writeDiscoveryCache(cacheKeyFor("openai", "oa-fresh"), {
+      provider: "openai",
+      connectionId: "oa-fresh",
+      models: [{ id: "gpt-only-fresh", name: "Fresh Only" }],
+      source: "live",
+      fetchedAt: freshAt,
+      lastError: null,
+    });
+
+    const mixedRes = await (await getApiModels()).json();
+    expect(mixedRes.catalogMeta.openai.stale).toBe(true);
+    expect(mixedRes.catalogMeta.openai.source).toBe("cache");
+    expect(mixedRes.catalogMeta.openai.fetchedAt).toBe(expiredAt);
+    expect(mixedRes.models.find((m) => m.model === "gpt-only-expired").fetchedAt).toBe(expiredAt);
+    expect(mixedRes.models.find((m) => m.model === "gpt-only-fresh").fetchedAt).toBe(freshAt);
+
+    // Two fresh catalogs stay fresh.
+    fs.rmSync(path.join(tempDir, "model-discovery-cache.json"), { force: true });
+    resetModelDiscoveryState();
+    writeDiscoveryCache(cacheKeyFor("openai", "oa-f1"), {
+      provider: "openai",
+      connectionId: "oa-f1",
+      models: [{ id: "gpt-f1", name: "F1" }],
+      source: "live",
+      fetchedAt: freshAt - 5_000,
+      lastError: null,
+    });
+    writeDiscoveryCache(cacheKeyFor("openai", "oa-f2"), {
+      provider: "openai",
+      connectionId: "oa-f2",
+      models: [{ id: "gpt-f2", name: "F2" }],
+      source: "live",
+      fetchedAt: freshAt,
+      lastError: null,
+    });
+    const freshRes = await (await getApiModels()).json();
+    expect(freshRes.catalogMeta.openai.stale).toBe(false);
+    expect(freshRes.catalogMeta.openai.source).toBe("live");
+  });
+
+  it("drops stale in-flight /api/models responses when invalidated mid-flight", async () => {
+    resetModelCapsCache();
+    let resolveFirst;
+    let markFirstStarted;
+    const firstStarted = new Promise((r) => { markFirstStarted = r; });
+
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => {
+        markFirstStarted();
+        return new Promise((r) => { resolveFirst = r; });
+      })
+      .mockResolvedValueOnce(jsonResponse({
+        models: [{ provider: "openai", providerId: "openai", model: "gpt-fresh", name: "Fresh", fullModel: "openai/gpt-fresh", routedModel: "openai/gpt-fresh", discovered: true, source: "live", caps: { contextWindow: 128000 } }],
+        catalogMeta: { openai: { source: "live", fetchedAt: Date.now() } },
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const p1 = loadModelCaps();
+    await firstStarted;
+
+    // Invalidation fires while p1 is still pending.
+    resetModelCapsCache();
+    const p2 = loadModelCaps();
+
+    // Now finish p1 with stale data; neither p1 nor cache may retain stale data.
+    resolveFirst(jsonResponse({
+      models: [{ provider: "openai", providerId: "openai", model: "gpt-stale", name: "Stale", fullModel: "openai/gpt-stale", routedModel: "openai/gpt-stale", discovered: true, source: "cache", caps: { contextWindow: 64000 } }],
+      catalogMeta: { openai: { source: "cache", fetchedAt: Date.now() - 999_999 } },
+    }));
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(r2.discoveredByProvider.openai.map((m) => m.id)).toEqual(["gpt-fresh"]);
+    expect(r1.discoveredByProvider.openai.map((m) => m.id)).toEqual(["gpt-fresh"]);
+    const cachedAfter = await loadModelCaps();
+    expect(cachedAfter.discoveredByProvider.openai.map((m) => m.id)).toEqual(["gpt-fresh"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

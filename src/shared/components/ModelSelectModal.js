@@ -7,6 +7,7 @@ import ProviderIcon from "./ProviderIcon";
 import CapacityBadges from "./CapacityBadges";
 import { useModelCaps, formatCatalogSourceLabel } from "@/shared/hooks/useModelCaps";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
+import { modelIdListHas } from "open-sse/providers/models/modelIdMatch.js";
 import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, AI_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, getProviderAlias } from "@/shared/constants/providers";
 
 // Provider order: OAuth first, then Free Tier, then API Key (matches dashboard/providers)
@@ -62,6 +63,9 @@ export default function ModelSelectModal({
     for (const conn of activeProviders) {
       if (!conn?.id || !conn.provider) continue;
       if (isOpenAICompatibleProvider(conn.provider) || isAnthropicCompatibleProvider(conn.provider)) continue;
+      const providerInfo = AI_PROVIDERS[conn.provider];
+      const serviceKinds = providerInfo?.serviceKinds || ["llm"];
+      if (!serviceKinds.includes("llm")) continue;
       const meta = getCatalogMeta?.(conn.provider);
       if (meta?.strategy === "static") continue;
       // Cursor entitlements can differ per account, so query each Cursor connection;
@@ -427,15 +431,16 @@ export default function ModelSelectModal({
       }
     });
 
-    // Filter out disabled models per provider (disabled keyed by storage alias OR providerId)
+    // Filter out disabled models per provider (disabled keyed by storage alias OR providerId),
+    // matching equivalent version separators (5-5 vs 5.5) while keeping discovered ID spelling.
     Object.entries(groups).forEach(([providerId, group]) => {
       const aliasKey = getProviderAlias(providerId);
-      const disabledIds = new Set([
+      const disabledList = [
         ...(disabledModels[aliasKey] || []),
         ...(disabledModels[providerId] || []),
-      ]);
-      if (disabledIds.size === 0) return;
-      group.models = group.models.filter((m) => !disabledIds.has(m.id));
+      ];
+      if (disabledList.length === 0) return;
+      group.models = group.models.filter((m) => !modelIdListHas(disabledList, m.id));
       if (group.models.length === 0) delete groups[providerId];
     });
 

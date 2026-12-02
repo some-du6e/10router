@@ -74,26 +74,49 @@ export async function GET() {
     const cachedByProvider = new Map();
     for (const entry of Object.values(cacheEntries)) {
       if (!entry?.provider || !Array.isArray(entry.models) || entry.models.length === 0) continue;
+      const entryAge = now - entry.fetchedAt;
+      const entryStale = !(entryAge >= 0 && entryAge < DISCOVERY_TTL_MS);
+      const entrySource = entryStale ? "cache" : (entry.source || "live");
       const existing = cachedByProvider.get(entry.provider);
       if (!existing) {
+        const modelMap = new Map();
+        for (const m of entry.models) {
+          if (m?.id) {
+            modelMap.set(m.id, {
+              ...m,
+              _entryFetchedAt: entry.fetchedAt,
+              _entrySource: entrySource,
+            });
+          }
+        }
         cachedByProvider.set(entry.provider, {
-          models: [...entry.models],
-          fetchedAt: entry.fetchedAt,
+          modelMap,
+          newestFetchedAt: entry.fetchedAt,
+          oldestFetchedAt: entry.fetchedAt,
+          anyStale: entryStale,
           lastError: entry.lastError || null,
           source: entry.source,
         });
       } else {
-        const seen = new Set(existing.models.map((m) => m.id));
         for (const m of entry.models) {
-          if (m?.id && !seen.has(m.id)) {
-            seen.add(m.id);
-            existing.models.push(m);
+          if (!m?.id) continue;
+          const prev = existing.modelMap.get(m.id);
+          if (!prev || entry.fetchedAt > prev._entryFetchedAt) {
+            existing.modelMap.set(m.id, {
+              ...m,
+              _entryFetchedAt: entry.fetchedAt,
+              _entrySource: entrySource,
+            });
           }
         }
-        if (entry.fetchedAt > existing.fetchedAt) {
-          existing.fetchedAt = entry.fetchedAt;
-          existing.lastError = entry.lastError || null;
+        if (entryStale) existing.anyStale = true;
+        if (entry.fetchedAt < existing.oldestFetchedAt) existing.oldestFetchedAt = entry.fetchedAt;
+        if (entry.fetchedAt > existing.newestFetchedAt) {
+          existing.newestFetchedAt = entry.fetchedAt;
           existing.source = entry.source;
+        }
+        if (entry.lastError && (!existing.lastError || entry.fetchedAt >= existing.newestFetchedAt)) {
+          existing.lastError = entry.lastError;
         }
       }
     }
@@ -106,13 +129,15 @@ export async function GET() {
       for (const m of discoveredList) {
         const modelId = stripProviderPrefix(m?.id, providerId, providerAlias);
         if (!modelId || isModelDisabled(providerId, modelId)) continue;
+        const modelSource = m._entrySource || meta.source;
+        const modelFetchedAt = m._entryFetchedAt ?? meta.fetchedAt;
         const routedModel = `${providerAlias}/${modelId}`;
         const existingIdx = modelIndexByRouted.get(routedModel);
         if (existingIdx !== undefined) {
           const target = models[existingIdx];
           target.discovered = true;
-          target.source = meta.source;
-          target.fetchedAt = meta.fetchedAt;
+          target.source = modelSource;
+          target.fetchedAt = modelFetchedAt;
           if (Number.isFinite(m.contextLength) && m.contextLength > 0) {
             target.caps.contextWindow = m.contextLength;
           }
@@ -140,8 +165,8 @@ export async function GET() {
           routedModel,
           alias: modelAliases[routedModel] || modelAliases[`${providerId}/${modelId}`] || modelId,
           discovered: true,
-          source: meta.source,
-          fetchedAt: meta.fetchedAt,
+          source: modelSource,
+          fetchedAt: modelFetchedAt,
           caps: {
             vision: c.vision,
             search: c.search,
@@ -158,12 +183,12 @@ export async function GET() {
     for (const [providerId, cfg] of Object.entries(PROVIDER_DISCOVERY || {})) {
       const cached = cachedByProvider.get(providerId);
       if (cached) {
-        const age = now - cached.fetchedAt;
-        const stale = !(age >= 0 && age < DISCOVERY_TTL_MS);
+        const stale = cached.anyStale;
         const source = stale ? "cache" : (cached.source || "live");
-        mergeDiscoveredForProvider(providerId, cached.models, {
+        const fetchedAt = stale ? cached.oldestFetchedAt : cached.newestFetchedAt;
+        mergeDiscoveredForProvider(providerId, Array.from(cached.modelMap.values()), {
           source,
-          fetchedAt: cached.fetchedAt,
+          fetchedAt,
           stale,
           lastError: cached.lastError,
           strategy: cfg.style,
@@ -194,21 +219,30 @@ export async function GET() {
       };
     }
 
-    // Custom models ride along; their stored caps override the name heuristic
-    const seenFull = new Set(models.flatMap((m) => [m.fullModel, m.routedModel]));
+    // Custom models ride along; their stored caps override discovery/name heuristics
     const customModels = (await getCustomModels()).filter((m) => {
       if (!m?.id || (m.kind || m.type || "llm") !== "llm") return false;
-      if (isModelDisabled(m.providerAlias, m.id)) return false;
-      const providerId = resolveProviderId(m.providerAlias);
-      const providerAlias = getProviderAlias(providerId) || m.providerAlias;
-      return !seenFull.has(`${m.providerAlias}/${m.id}`) && !seenFull.has(`${providerAlias}/${m.id}`);
+      return !isModelDisabled(m.providerAlias, m.id);
     });
     for (const m of customModels) {
+      const providerId = resolveProviderId(m.providerAlias);
+      const providerAlias = getProviderAlias(providerId) || m.providerAlias;
       const fullModel = `${m.providerAlias}/${m.id}`;
+      const routedModel = `${providerAlias}/${m.id}`;
+      const existingIdx = modelIndexByRouted.get(routedModel) ?? modelIndexByRouted.get(fullModel);
+      if (existingIdx !== undefined) {
+        if (m.caps && typeof m.caps === "object") {
+          models[existingIdx].caps = {
+            ...models[existingIdx].caps,
+            ...m.caps,
+          };
+        }
+        continue;
+      }
       const c = getCapabilitiesForModel(m.providerAlias, m.id);
-      models.push({
+      const entry = {
         provider: m.providerAlias,
-        providerId: resolveProviderId(m.providerAlias),
+        providerId,
         model: m.id,
         name: m.name || m.id,
         fullModel,
@@ -223,7 +257,10 @@ export async function GET() {
           maxOutput: c.maxOutput,
           ...(m.caps || {}),
         },
-      });
+      };
+      modelIndexByRouted.set(fullModel, models.length);
+      modelIndexByRouted.set(routedModel, models.length);
+      models.push(entry);
     }
 
     return NextResponse.json({ models, catalogMeta });

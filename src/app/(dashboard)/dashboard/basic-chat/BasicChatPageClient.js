@@ -134,8 +134,7 @@ function normalizeLiveModel(model, connection) {
     : model?.name || model?.displayName || rawId;
 
   let requestModel = rawId;
-  const isCompatible = isOpenAICompatibleProvider(connection.provider) || isAnthropicCompatibleProvider(connection.provider);
-  if (isCompatible && !rawId.includes("/")) {
+  if (!rawId.startsWith(`${connection.provider}/`)) {
     requestModel = `${connection.provider}/${rawId}`;
   }
 
