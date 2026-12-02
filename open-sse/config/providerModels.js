@@ -4,8 +4,7 @@ import REGISTRY from "../providers/registry/index.js";
 import { PROVIDER_MODELS } from "../providers/index.js";
 import { modelQuotaFamily, modelStrip, modelTargetFormat, modelSupportedFormats } from "../providers/models/schema.js";
 import { findModelById } from "../providers/models/modelIdMatch.js";
-import { CODEX_REVIEW_SUFFIX, isMuseSparkModel } from "../providers/models/helpers.js";
-import { FORMATS } from "../translator/formats.js";
+import { resolveModelRules } from "../providers/models/modelRules.js";
 export { PROVIDER_MODELS };
 
 
@@ -40,28 +39,32 @@ export function findModelName(aliasOrId, modelId) {
   return found?.name || modelId;
 }
 
+function modelsFor(aliasOrId) {
+  return PROVIDER_MODELS[aliasOrId] || PROVIDER_MODELS[PROVIDER_ID_TO_ALIAS[aliasOrId]];
+}
+
 export function getModelTargetFormat(aliasOrId, modelId) {
-  if ((!aliasOrId || aliasOrId === "oc" || aliasOrId === "opencode") && isMuseSparkModel(modelId)) {
-    return FORMATS.OPENAI_RESPONSES;
-  }
-  const models = PROVIDER_MODELS[aliasOrId];
-  if (!models) return null;
-  return modelTargetFormat(findModel(models, modelId));
+  const models = modelsFor(aliasOrId);
+  const explicit = models ? modelTargetFormat(findModel(models, modelId)) : null;
+  if (explicit) return explicit;
+  return resolveModelRules(aliasOrId, modelId).targetFormat || null;
 }
 
 // Declared upstream formats for a model (registry `supportedFormats`). Drives the
 // per-model guard on the sourceFormat-matched transport; null when undeclared.
 export function getModelSupportedFormats(aliasOrId, modelId) {
-  const models = PROVIDER_MODELS[aliasOrId];
-  if (!models) return null;
-  return modelSupportedFormats(findModel(models, modelId));
+  const models = modelsFor(aliasOrId);
+  const explicit = models ? modelSupportedFormats(findModel(models, modelId)) : null;
+  if (explicit) return explicit;
+  return resolveModelRules(aliasOrId, modelId).supportedFormats || null;
 }
 
 export function getModelType(aliasOrId, modelId) {
-  const models = PROVIDER_MODELS[aliasOrId];
-  if (!models) return null;
-  const found = findModel(models, modelId);
-  return found?.kind || found?.type || null;
+  const models = modelsFor(aliasOrId);
+  const found = models ? findModel(models, modelId) : null;
+  const explicit = found?.kind || found?.type || null;
+  if (explicit) return explicit;
+  return resolveModelRules(aliasOrId, modelId).kind || null;
 }
 
 export function getModelUpstreamId(aliasOrId, modelId) {
@@ -70,24 +73,25 @@ export function getModelUpstreamId(aliasOrId, modelId) {
   const sufMatch = typeof modelId === "string" ? modelId.match(/\([^()]+\)\s*$/) : null;
   const suffix = sufMatch ? sufMatch[0] : "";
   const baseId = suffix ? modelId.slice(0, sufMatch.index).trim() : modelId;
-  const models = PROVIDER_MODELS[aliasOrId];
+  const models = modelsFor(aliasOrId);
   const found = findModel(models, baseId);
-  const resolvedId = found?.upstreamModelId || found?.id;
+  const resolvedId = found?.upstreamModelId || found?.id || resolveModelRules(aliasOrId, baseId).upstreamModelId;
   if (resolvedId) {
     const presetMatch = resolvedId.match(/\([^()]+\)\s*$/);
     const presetSuffix = presetMatch?.[0] || "";
     const resolvedBase = presetSuffix ? resolvedId.slice(0, presetMatch.index).trim() : resolvedId;
     return resolvedBase + (suffix || presetSuffix);
   }
-  if (aliasOrId === "cx" && typeof baseId === "string" && baseId.endsWith(CODEX_REVIEW_SUFFIX)) {
-    return baseId.slice(0, -CODEX_REVIEW_SUFFIX.length) + suffix;
-  }
   return baseId + suffix;
 }
 
 export function getModelQuotaFamily(aliasOrId, modelId) {
-  const models = PROVIDER_MODELS[aliasOrId];
-  return modelQuotaFamily(findModel(models, modelId));
+  const models = modelsFor(aliasOrId);
+  const found = models ? findModel(models, modelId) : null;
+  if (found?.quotaFamily) return found.quotaFamily;
+  const ruleFamily = resolveModelRules(aliasOrId, modelId).quotaFamily;
+  if (ruleFamily) return ruleFamily;
+  return modelQuotaFamily(found);
 }
 
 // OAuth short aliases — derived from registry `alias` (single source). everything else: alias = id.
@@ -106,8 +110,12 @@ export function getModelsByProviderId(providerId) {
   return PROVIDER_MODELS[alias] || [];
 }
 
-// Get strip list for a model entry (explicit opt-in only)
+// Get strip list for a model entry (explicit opt-in or provider pattern rule)
 // Returns array of content types to strip, e.g. ["image", "audio"]
 export function getModelStrip(alias, modelId) {
-  return modelStrip(findModel(PROVIDER_MODELS[alias], modelId));
+  const found = findModel(modelsFor(alias), modelId);
+  if (found?.strip) return found.strip;
+  const ruleStrip = resolveModelRules(alias, modelId).strip;
+  if (ruleStrip) return [...ruleStrip];
+  return modelStrip(found);
 }
