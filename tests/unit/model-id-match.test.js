@@ -31,9 +31,10 @@ describe("modelVersionKey", () => {
 
   it("handles long digit runs without quadratic backtracking", () => {
     const longDigits = "0".repeat(50_000);
-    const start = performance.now();
+    const start = process.cpuUsage();
     expect(modelVersionKey(longDigits)).toBe(longDigits);
-    expect(performance.now() - start).toBeLessThan(200);
+    const usage = process.cpuUsage(start);
+    expect((usage.user + usage.system) / 1000).toBeLessThan(200);
   });
 });
 
