@@ -40,6 +40,7 @@ import * as log from "../utils/logger.js";
 import { updateProviderCredentials, checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { getProjectIdForConnection } from "open-sse/services/projectId.js";
 import { answerClaudeSideSearch, enrichClaudeBuiltinSearch } from "../services/claudeBuiltinSearch.js";
+import { unreachableSearchDomains, withoutSearchDomains } from "../services/blockedSearchDomains.js";
 import { summarizeAccountFailures } from "../services/accountFailureSummary.js";
 import {
   isAffinityProvider,
@@ -1093,6 +1094,17 @@ async function routeSingleModelChat(
       return result;
     }
     if (signal?.aborted) return clientAbortResult();
+
+    // A web search naming a site the upstream's crawler can't reach: drop those
+    // domains and send the request again. The key did nothing wrong, so nothing
+    // is locked; each retry removes at least one domain, so this ends.
+    const unreachable = unreachableSearchDomains(result.status, result.error);
+    const narrowed = unreachable.length ? withoutSearchDomains(body as Parameters<typeof withoutSearchDomains>[0], unreachable) : null;
+    if (narrowed) {
+      log.warn("SEARCH", `${credentials.connectionName}: web search can't reach ${unreachable.join(", ")}, retrying without ${unreachable.length > 1 ? "them" : "it"}`);
+      body = narrowed as typeof body;
+      continue;
+    }
     accountErrors.push({ status: result.status, error: result.error });
 
     // Refresh Antigravity quota before deciding how long to lock the account.
