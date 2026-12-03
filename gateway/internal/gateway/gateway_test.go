@@ -542,6 +542,7 @@ func TestNativeHealthReportsTheSchemaGuard(t *testing.T) {
 			cfg.Mode = config.ModeNative
 			logs := &lockedBuffer{}
 			g := New(cfg, log.New(logs, "", 0), "test")
+			g.nativeOff = func() string { return "" } // the repo's GATEWAY_PROXY_ONLY isn't under test here
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			g.openNative(ctx, []string{"DATA_DIR=" + dataDir})
@@ -572,6 +573,7 @@ func TestNativeHealthReportsTheSchemaGuard(t *testing.T) {
 		cfg := baseConfig(portOf(t, app.URL))
 		cfg.Mode = config.ModeNative
 		g := New(cfg, log.New(io.Discard, "", 0), "test")
+		g.nativeOff = func() string { return "" }
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		g.openNative(ctx, []string{"DATA_DIR=" + dataDir})
