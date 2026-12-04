@@ -531,7 +531,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -558,7 +558,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -587,7 +587,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -610,7 +610,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -630,7 +630,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -653,7 +653,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -674,7 +674,7 @@
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TI\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:43.500Z\",\"modelLimit_m\":false,\"modelNoHeaders_m\":true,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by UPSTREAM_STREAM_HEADERS_TIMEOUT_MS)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      }
     ]
@@ -1245,7 +1245,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null}",
       "updatedAt": "2026-03-01T12:00:00.000Z"
      }
     ]
@@ -1266,7 +1266,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\\ud83d\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀z\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
       "updatedAt": "2026-03-01T12:00:00.000Z"
      }
     ]
@@ -1281,7 +1281,7 @@
      "retryAfter": "2026-03-01T12:00:30.000Z",
      "retryAfterHuman": "reset after 30s",
      "providerResetAtMs": null,
-     "lastError": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\ud83d",
+     "lastError": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀z",
      "lastErrorCode": 500,
      "lastErrorOwn": false
     },
@@ -1289,7 +1289,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\\ud83d\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀z\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
       "updatedAt": "2026-03-01T12:00:00.000Z"
      }
     ]
@@ -1303,7 +1303,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\\ud83d\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀z\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
       "updatedAt": "2026-03-01T12:00:00.000Z"
      }
     ]
@@ -1320,7 +1320,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\\ud83d\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_a\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_a\":false,\"providerReset_a\":null,\"testStatus\":\"unavailable\",\"lastError\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀z\",\"errorCode\":500,\"lastErrorAt\":\"2026-03-01T12:00:00.000Z\",\"backoffLevel\":0,\"modelLock_b\":\"2026-03-01T12:00:05.000Z\",\"modelLimit_b\":false,\"providerReset_b\":null,\"modelLock_c\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_c\":false,\"providerReset_c\":null,\"modelLock_d\":\"2026-03-01T12:02:00.000Z\",\"modelLimit_d\":false,\"providerReset_d\":null,\"modelLock_e\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_e\":false,\"providerReset_e\":null,\"modelLock_f\":\"2026-03-01T12:00:30.000Z\",\"modelLimit_f\":false,\"providerReset_f\":null}",
       "updatedAt": "2026-03-01T12:00:00.000Z"
      }
     ]

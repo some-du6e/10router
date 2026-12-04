@@ -200,6 +200,10 @@ export const TIMEOUT_PATTERN = /\b(timed out|etimedout|und_err_(connect|headers|
 export const NETWORK_PATTERN = /\b(enotfound|econnrefused|econnreset|econnaborted|ehostunreach|enetunreach|eai_again|epipe|und_err_socket|socket hang up|other side closed|fetch failed)\b/;
 // Only this much of an error message is classified; bodies can be megabytes.
 export const ERROR_CLASS_MAX_TEXT = 8 * 1024;
+// A key's stored lastError keeps this much of the upstream error: enough for the
+// whole message of a JSON error body, which the dashboard, the logs and an
+// all-accounts-locked answer show.
+export const LAST_ERROR_MAX_TEXT = 2000;
 
 // Upstream messages (case-insensitive) that describe the request itself, so
 // every key of a custom endpoint would refuse it the same way

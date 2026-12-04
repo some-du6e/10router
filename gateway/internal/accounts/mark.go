@@ -118,7 +118,7 @@ func (a *Accounts) MarkUnavailable(ctx context.Context, connectionID, provider s
 	set = append(set, jsjson.Member{Key: "testStatus", Value: "unavailable"})
 	if !keptLock {
 		set = append(set,
-			jsjson.Member{Key: "lastError", Value: utf16Prefix(errorText, 100)},
+			jsjson.Member{Key: "lastError", Value: utf16Prefix(errorText, tbl.LastErrorMaxText)},
 			jsjson.Member{Key: "errorCode", Value: float64(status)},
 			jsjson.Member{Key: "lastErrorAt", Value: isoMs(now)},
 		)

@@ -1734,7 +1734,7 @@ describe("a key refused on only one model", () => {
     expect((await load(dead.id)).lastError).toBe(MESSAGE);
     vi.advanceTimersByTime(3 * MIN);
     await fail(dead.id, { times: 1, models: ["m1"], peers: [healthy] });
-    expect((await load(dead.id)).lastError).toBe(DEAD_403.slice(0, 100));
+    expect((await load(dead.id)).lastError).toBe(DEAD_403);
     await failOnce(dead.id, "m2", 429, "Too many requests");
     expect(await load(dead.id)).toMatchObject({ lastError: "Too many requests", authDemote_m1: { demotedAt: expect.any(String) } });
   });
@@ -3303,5 +3303,14 @@ describe("an auto-disabled key", () => {
     stubFetch(200);
     expect((await testSingleConnection(manual.id)).valid).toBe(true);
     expect((await load(manual.id)).isActive).toBe(false);
+  });
+});
+
+describe("a key's stored error", () => {
+  it("keeps the upstream message whole, so a limit says which one", async () => {
+    const key = await addKey("limited");
+    const text = '[429]: {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."},"request_id":"req_011CVabcdefghijklmnopqrstu"}';
+    await failOnce(key.id, "m1", 429, text);
+    expect((await load(key.id)).lastError).toBe(text);
   });
 });

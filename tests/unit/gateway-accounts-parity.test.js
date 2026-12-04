@@ -49,6 +49,7 @@ function tablesText() {
     maxRateLimitCooldownMs: errorConfig.MAX_RATE_LIMIT_COOLDOWN_MS,
     badKeyTexts: errorConfig.BAD_KEY_TEXTS,
     billingTexts: errorConfig.BILLING_TEXTS,
+    lastErrorMaxText: errorConfig.LAST_ERROR_MAX_TEXT,
     limitErrorTexts: limitHold.LIMIT_ERROR_TEXTS,
     requestErrorStatuses: [...fallback.REQUEST_ERROR_STATUSES],
     headersTimeout: errorConfig.HEADERS_TIMEOUT,

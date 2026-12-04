@@ -104,6 +104,7 @@
     "usage limit reached",
     "usage limit exceeded"
   ],
+  "lastErrorMaxText": 2000,
   "limitErrorTexts": [
     "usage_limit_reached",
     "usage limit",
