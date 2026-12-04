@@ -459,7 +459,8 @@ func allLocked(conns []conn, model string, now float64) *AllLocked {
 		limitedLock := c.modelLockActive(model, now) &&
 			((c.ownLockEnd(model) > now && c.get(modelLimitPrefix+scope(model)) == true) ||
 				(dateMs(c.get(ModelLockAll)) > now && c.get(modelLimitPrefix+"__all") == true))
-		if !limitedLock {
+		lastErr, _ := c.get("lastError").(string)
+		if !limitedLock || IsCapacityError(lastErr) {
 			out.AllLimitsExhausted = false
 		}
 	}

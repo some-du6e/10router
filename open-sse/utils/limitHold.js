@@ -10,6 +10,7 @@ import { ROLE, OPENAI_FINISH } from "../translator/schema/index.js";
 import { formatSSE } from "./stream.js";
 import { abortableSleep } from "./abortableSleep.js";
 import { isRequestError } from "../services/accountFallback.js";
+import { CAPACITY_ERROR } from "../config/errorConfig.js";
 
 // Present in every banner we emit. Later requests carry the banner back inside
 // their history; detecting this marker is what triggers the "ignore that line"
@@ -47,6 +48,16 @@ export function isLimitError(status, errorText = "") {
   if (status === 429) return true;
   const text = typeof errorText === "string" ? errorText.toLowerCase() : "";
   return LIMIT_ERROR_TEXTS.some((t) => text.includes(t));
+}
+
+/** The provider is overloaded ("Codex is at capacity"): retry soon, no quota ran out. */
+export function isCapacityError(errorText = "") {
+  return typeof errorText === "string" && CAPACITY_ERROR.test(errorText);
+}
+
+/** A limit that means this account's usage ran out, not a provider at capacity. */
+export function isExhaustedLimit(status, errorText = "") {
+  return isLimitError(status, errorText) && !isCapacityError(errorText);
 }
 
 /**

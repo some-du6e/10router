@@ -85,6 +85,7 @@ var tbl struct {
 		MaxText       int             `json:"maxText"`
 	} `json:"sameRequestError"`
 	ModelRefusal                   jsregex.Regex     `json:"modelRefusal"`
+	CapacityError                  jsregex.Regex     `json:"capacityError"`
 	OperationRefusal               jsregex.Regex     `json:"operationRefusal"`
 	UpstreamStreamHeadersTimeoutMs float64           `json:"upstreamStreamHeadersTimeoutMs"`
 	DefaultErrorMessages           map[string]string `json:"defaultErrorMessages"`
@@ -100,6 +101,7 @@ var (
 	dataURIRe, claudeSessionRe, billingHeaderRe = never, never, never
 	sameLimitRes, sameShapeRes                  []*regexp.Regexp
 	sameKeyLimitRe, keyRefusalRe                = never, never
+	capacityErrorRe                             = never
 	requestErrorStatus                          = map[int]bool{}
 	sameRequestStatus                           = map[int]bool{}
 	affinityProvider                            = map[string]bool{}
@@ -153,6 +155,7 @@ func init() {
 	sameKeyLimitRe = compile(tbl.SameRequestError.KeyLimit)
 	// KEY_REFUSAL: MODEL_REFUSAL and OPERATION_REFUSAL joined, case-insensitive.
 	keyRefusalRe = compile(jsregex.Regex{Source: tbl.ModelRefusal.Source + "|" + tbl.OperationRefusal.Source, Flags: "i"})
+	capacityErrorRe = compile(tbl.CapacityError)
 	for _, s := range tbl.RequestErrorStatuses {
 		requestErrorStatus[s] = true
 	}

@@ -21,7 +21,7 @@ import { clientDemandsJson } from "open-sse/utils/replyShape.js";
 import { KEEPALIVE_FORMATS } from "open-sse/utils/sseConstants.js";
 import { respondWithEarlyHeaders } from "open-sse/utils/earlyHeaders.js";
 import { errorResponse, unavailableResponse, clientAbortResult } from "open-sse/utils/error.js";
-import { createLimitHoldResponse, awaitLimitClear, isLimitError, allLockedError } from "open-sse/utils/limitHold.js";
+import { createLimitHoldResponse, awaitLimitClear, isLimitError, isExhaustedLimit, allLockedError } from "open-sse/utils/limitHold.js";
 import { resolveLimitHold } from "../services/limitHoldConfig.js";
 import { checkApiKeyLimits, apiKeyLimitDenial, keepAllowedAdapterModels, keepAllowedComboMembers, comboMembersRefusal, keyHasBudget } from "../services/keyLimits.js";
 import { handleComboChat, handleFusionChat, detectRequiredCapabilities } from "open-sse/services/combo.js";
@@ -1003,7 +1003,7 @@ async function routeSingleModelChat(
           error: errorMsg,
           limited,
           limitsExhausted: credentials.allLimitsExhausted === true &&
-            accountFailures.every(failure => isLimitError(failure.status, failure.error)),
+            accountFailures.every(failure => isExhaustedLimit(failure.status, failure.error)),
           resetAtMs: credentials.providerResetAtMs,
           retryAtMs,
           response: unavailableResponse(status, prefixedError, credentials.retryAfter, credentials.retryAfterHuman),
@@ -1026,7 +1026,7 @@ async function routeSingleModelChat(
       const allLimited = accountFailures.length > 0 && accountFailures.every(failure => isLimitError(failure.status, failure.error));
       return { success: false, status, error: errorMsg,
         limited: allLimited,
-        limitsExhausted: allLimited,
+        limitsExhausted: allLimited && accountFailures.every(failure => isExhaustedLimit(failure.status, failure.error)),
         retryAtMs: lockedUntil,
         response: errorResponse(status, errorMsg) };
     }

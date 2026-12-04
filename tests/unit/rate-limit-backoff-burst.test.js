@@ -222,4 +222,15 @@ describe("all accounts hit their limits", () => {
     });
     expect(await exhausted()).toBe(true);
   });
+
+  it("doesn't count a key locked because the provider is at capacity", async () => {
+    await markAccountUnavailable("key-a", 429, '[429]: {"error":{"type":"rate_limit_error","code":"turn_rate_limit_exceeded","message":"Codex is at capacity, please try again later"}}', PROVIDER, MODEL);
+    expect(store.rows.get("key-a")[`modelLimit_${MODEL}`]).toBe(true);
+    expect(await exhausted()).toBe(false);
+  });
+
+  it("counts a key locked on its own usage limit", async () => {
+    await markAccountUnavailable("key-a", 429, RATE_LIMIT, PROVIDER, MODEL);
+    expect(await exhausted()).toBe(true);
+  });
 });

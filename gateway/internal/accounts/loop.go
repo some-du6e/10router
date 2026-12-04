@@ -355,7 +355,7 @@ func (a *Accounts) noAccount(in LoopInput, locked *AllLocked, exclude map[string
 		}
 		exhausted := locked.AllLimitsExhausted
 		for _, f := range failures {
-			exhausted = exhausted && IsLimitError(f.status, f.err)
+			exhausted = exhausted && IsExhaustedLimit(f.status, f.err)
 		}
 		return Outcome{
 			Status: st, Error: msg, Limited: IsLimitError(st, msg), LimitsExhausted: exhausted,
@@ -373,7 +373,11 @@ func (a *Accounts) noAccount(in LoopInput, locked *AllLocked, exclude map[string
 	for _, f := range failures {
 		allLimited = allLimited && IsLimitError(f.status, f.err)
 	}
-	return Outcome{Status: st, Error: msg, Limited: allLimited, LimitsExhausted: allLimited, RetryAtMs: lockedUntil, AccountErrors: accountErrors, Reply: Reply{Status: st, Message: msg}}
+	exhausted := allLimited
+	for _, f := range failures {
+		exhausted = exhausted && IsExhaustedLimit(f.status, f.err)
+	}
+	return Outcome{Status: st, Error: msg, Limited: allLimited, LimitsExhausted: exhausted, RetryAtMs: lockedUntil, AccountErrors: accountErrors, Reply: Reply{Status: st, Message: msg}}
 }
 
 // allLockedError is limitHold.js's allLockedError: which status and error

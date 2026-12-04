@@ -17,7 +17,7 @@ import { getAntigravityQuotaCache } from "./antigravityQuota.js";
 import { getRoutingQuotas, getResetState, pickSoonestReset } from "./soonestReset.js";
 import * as log from "../utils/logger.js";
 import { getNextAccountReset, PROVIDER_RESET_PREFIX, extractProviderMessage } from "./accountFailureSummary.js";
-import { isLimitError } from "open-sse/utils/limitHold.js";
+import { isLimitError, isCapacityError } from "open-sse/utils/limitHold.js";
 import { extractGoogleValidation } from "open-sse/utils/googleValidation.js";
 import { warmJitterMs, warmRetryAt } from "open-sse/services/cacheAffinity.js";
 import { CACHE_AFFINITY, HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
@@ -694,7 +694,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
           || soonestOf(frees);
         const report = earliestConn ? reportOf(earliestConn) : { code: null, error: null, own: true };
         const eligibleConnections = connections.filter(c => planCanServeModel(providerId, c, model));
-        log.warn("AUTH", `${provider} | all ${connections.length} accounts locked for ${model || "all"} (${formatRetryAfter(earliest)}) | lastError=${report.error ? extractProviderMessage(report.error) : null}`);
+        log.warn("AUTH", `${provider} | all ${eligibleConnections.length || connections.length} accounts locked for ${model || "all"} (${formatRetryAfter(earliest)}) | lastError=${report.error ? extractProviderMessage(report.error) : null}`);
         return {
           allRateLimited: true,
           allLimitsExhausted: eligibleConnections.length > 0 && eligibleConnections.every(c => {
@@ -705,7 +705,9 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
             const activeScopes = [[getModelLockKey(model), model || "__all"], [MODEL_LOCK_ALL, "__all"]]
               .filter(([key]) => new Date(c[key] || 0).getTime() > Date.now())
               .map(([, scope]) => scope);
-            const limitedLock = locked && activeScopes.some(scope => c[`${MODEL_LIMIT_PREFIX}${scope}`] === true);
+            // A lock for a provider at capacity is a short wait, not a used-up quota.
+            const limitedLock = locked && activeScopes.some(scope => c[`${MODEL_LIMIT_PREFIX}${scope}`] === true) &&
+              !isCapacityError(c.lastError);
             return (!locked || limitedLock) && (limitedLock || resetStates.get(c.id).blockedUntil > Date.now() ||
               (quota?.remainingPercentage <= 0 && new Date(quota.resetAt).getTime() > Date.now()));
           }),

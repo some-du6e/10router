@@ -221,6 +221,10 @@
     "source": "does not have access to (?:the )?model|model_not_found|\\bmodel\\b.{0,60}?\\bnot (?:available|allowed|enabled|permitted|supported)\\b",
     "flags": "i"
   },
+  "capacityError": {
+    "source": "turn_rate_limit_exceeded|at capacity|server_is_overloaded|overloaded|slow_down",
+    "flags": "i"
+  },
   "operationRefusal": {
     "source": "insufficient (?:permissions?|scopes?|privileges?)|missing (?:required )?(?:scopes?|permissions?)|permission denied for this operation|not (?:allowed|permitted|authorized) to perform this operation",
     "flags": ""
