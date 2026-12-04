@@ -6,7 +6,7 @@ import { AUTH_DEMOTE_PREFIX, getAuthDemoteKey } from "@/lib/db/index.js";
 import { resolveConnectionProxyConfig, pickProxyPoolId } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
 import { formatRetryAfter, checkFallbackError, getQuotaCooldown, isModelLockActive, getModelLockUntil, buildModelLockUpdate, getEarliestModelLockUntil, getModelLockKey, MODEL_LOCK_ALL, isHeadersTimeout } from "open-sse/services/accountFallback.js";
-import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, HEADERS_TIMEOUT } from "open-sse/config/errorConfig.js";
+import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, HEADERS_TIMEOUT, LAST_ERROR_MAX_TEXT } from "open-sse/config/errorConfig.js";
 import { isBackoffText } from "open-sse/utils/errorClass.js";
 import { resolveProviderId, FREE_PROVIDERS } from "@/shared/constants/providers.js";
 import { isRemovedProvider } from "./removedProviders.js";
@@ -694,7 +694,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
           || soonestOf(frees);
         const report = earliestConn ? reportOf(earliestConn) : { code: null, error: null, own: true };
         const eligibleConnections = connections.filter(c => planCanServeModel(providerId, c, model));
-        log.warn("AUTH", `${provider} | all ${connections.length} accounts locked for ${model || "all"} (${formatRetryAfter(earliest)}) | lastError=${report.error?.slice(0, 50)}`);
+        log.warn("AUTH", `${provider} | all ${connections.length} accounts locked for ${model || "all"} (${formatRetryAfter(earliest)}) | lastError=${report.error ? extractProviderMessage(report.error) : null}`);
         return {
           allRateLimited: true,
           allLimitsExhausted: eligibleConnections.length > 0 && eligibleConnections.every(c => {
@@ -932,7 +932,7 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
       : {};
   const reason = validation
     ? validation.message
-    : (typeof errorText === "string" ? errorText.slice(0, 100) : "Provider error");
+    : (typeof errorText === "string" ? errorText.slice(0, LAST_ERROR_MAX_TEXT) : "Provider error");
   const lockUpdate = keptLock ? { [getModelLockKey(model)]: conn[getModelLockKey(model)] } : buildModelLockUpdate(githubResetAtMs ? null : model, cooldownMs);
   const providerResetAtMs = githubResetAtMs || resetsAtMs;
   const lockScope = githubResetAtMs ? "__all" : model || "__all";
