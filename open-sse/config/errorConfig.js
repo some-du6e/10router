@@ -184,6 +184,9 @@ export const LIMIT_REFUSAL = [
 // out. It is still a wait-and-retry, but never an exhausted limit: the client is
 // told to retry rather than to stop until a quota resets.
 export const CAPACITY_ERROR = /turn_rate_limit_exceeded|at capacity|server_is_overloaded|overloaded|slow_down/i;
+// An error naming the account's own usage running out is never capacity, even
+// if its message also says "overloaded".
+export const USAGE_LIMIT_ERROR = /usage_limit_reached|insufficient_quota|usage limit/i;
 export const MODEL_REFUSAL = /does not have access to (?:the )?model|model_not_found|\bmodel\b.{0,60}?\bnot (?:available|allowed|enabled|permitted|supported)\b/i;
 export const OPERATION_REFUSAL = /insufficient (?:permissions?|scopes?|privileges?)|missing (?:required )?(?:scopes?|permissions?)|permission denied for this operation|not (?:allowed|permitted|authorized) to perform this operation/;
 

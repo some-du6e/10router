@@ -36,7 +36,7 @@ export function writeConfig<T>(db: ConfigWriteDb, fn: () => T): T {
 // Connection fields the request path writes on every request or error:
 // locks, backoff, errors, auth evidence and demotions, rotation state, token
 // refreshes. Writing only these is not a config change.
-const RUNTIME_FIELD_PREFIXES: readonly string[] = ["modelLock_", "modelLimit_", "modelNoHeaders_", "providerReset_", "authDemote_", "authFail"];
+const RUNTIME_FIELD_PREFIXES: readonly string[] = ["modelLock_", "modelLimit_", "modelNoHeaders_", "modelCapacity_", "providerReset_", "authDemote_", "authFail"];
 const RUNTIME_FIELDS: ReadonlySet<string> = new Set([
   "updatedAt", "backoffLevel", "lastError", "lastErrorAt", "errorCode", "testStatus", "lastTested",
   "validationUrl", "validationLinkText", "appealUrl", "appealLinkText",

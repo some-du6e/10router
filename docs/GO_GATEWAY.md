@@ -148,7 +148,7 @@ Phase 1 doesn't open the database. From phase 2 both processes share `DATA_DIR/d
 | `apiKeys` | key lookup, policy (budget, allowlist, expiry) | `spentUsd`, `requestCount`, `lastUsedAt` (in the usage transaction) |
 | `combos` | by name | never |
 | `providerNodes` | `openai-compatible` nodes (prefix, baseUrl, apiType, modelRoutes, droppedBetas, overrides) | `droppedBetas` (merge) |
-| `providerConnections` | active connections with `data` | in `data` only: `modelLock_*`, `modelLimit_*`, `modelNoHeaders_*`, `providerReset_*`, `backoffLevel`, `lastError`, `lastErrorAt`, `errorCode`, `testStatus`, the `authFail*` streak fields, `authDemote_*` (compare-and-swap, as Node does) and `authDemoteOkAt`, `lastUsedAt`, `consecutiveUseCount`, `providerSpecificData.droppedBetas` (merge); and auto-disable: the `isActive` column with `autoDisabledAt` and `autoDisabledReason` |
+| `providerConnections` | active connections with `data` | in `data` only: `modelLock_*`, `modelLimit_*`, `modelNoHeaders_*`, `modelCapacity_*`, `providerReset_*`, `backoffLevel`, `lastError`, `lastErrorAt`, `errorCode`, `testStatus`, the `authFail*` streak fields, `authDemote_*` (compare-and-swap, as Node does) and `authDemoteOkAt`, `lastUsedAt`, `consecutiveUseCount`, `providerSpecificData.droppedBetas` (merge); and auto-disable: the `isActive` column with `autoDisabledAt` and `autoDisabledReason` |
 | `proxyPools` | by id | never |
 | `kv` | scopes `modelAliases`, `pricing`, `customModels` | never |
 | `usageHistory` | never | insert |

@@ -67,6 +67,7 @@ function tablesText() {
     },
     modelRefusal: re(errorConfig.MODEL_REFUSAL),
     capacityError: re(errorConfig.CAPACITY_ERROR),
+    usageLimitError: re(errorConfig.USAGE_LIMIT_ERROR),
     operationRefusal: re(errorConfig.OPERATION_REFUSAL),
     upstreamStreamHeadersTimeoutMs: runtime.UPSTREAM_STREAM_HEADERS_TIMEOUT_MS,
     defaultErrorMessages: errorConfig.DEFAULT_ERROR_MESSAGES,
@@ -93,6 +94,7 @@ const ERROR_TEXTS = [
   "[400]: premium request quota", "[418]: teapot",
   '[429]: {"error":{"type":"rate_limit_error","code":"turn_rate_limit_exceeded","message":"Codex is at capacity, please try again later"}}',
   '[529]: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
+  '[429]: {"error":{"type":"usage_limit_reached","message":"The usage limit has been reached while the server is overloaded"}}',
 ];
 const STATUSES = [400, 401, 402, 403, 404, 413, 418, 422, 429, 500, 502, 503, 504];
 

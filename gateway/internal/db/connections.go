@@ -138,7 +138,7 @@ func (d *DB) ConnectionByID(ctx context.Context, id string) (*Connection, error)
 // Demote and LiftDemote, authDemoteOkAt through NoteServed, and the turn-off
 // fields through AutoDisable.
 var (
-	ownedPrefixes = []string{"modelLock_", "modelLimit_", "modelNoHeaders_", "providerReset_"}
+	ownedPrefixes = []string{"modelLock_", "modelLimit_", "modelNoHeaders_", "modelCapacity_", "providerReset_"}
 	ownedFields   = map[string]bool{
 		"backoffLevel": true, "lastError": true, "lastErrorAt": true, "errorCode": true, "testStatus": true,
 		"lastUsedAt": true, "consecutiveUseCount": true,

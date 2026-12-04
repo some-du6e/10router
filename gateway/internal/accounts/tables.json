@@ -225,6 +225,10 @@
     "source": "turn_rate_limit_exceeded|at capacity|server_is_overloaded|overloaded|slow_down",
     "flags": "i"
   },
+  "usageLimitError": {
+    "source": "usage_limit_reached|insufficient_quota|usage limit",
+    "flags": "i"
+  },
   "operationRefusal": {
     "source": "insufficient (?:permissions?|scopes?|privileges?)|missing (?:required )?(?:scopes?|permissions?)|permission denied for this operation|not (?:allowed|permitted|authorized) to perform this operation",
     "flags": ""

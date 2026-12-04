@@ -994,6 +994,36 @@
    }
   },
   {
+   "status": 400,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 400,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 400,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 401,
    "text": "",
    "level": 0,
@@ -1987,6 +2017,36 @@
    }
   },
   {
+   "status": 401,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 401,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 401,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 402,
    "text": "",
    "level": 0,
@@ -2980,6 +3040,36 @@
    }
   },
   {
+   "status": 402,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 402,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 402,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 403,
    "text": "",
    "level": 0,
@@ -3973,6 +4063,36 @@
    }
   },
   {
+   "status": 403,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 403,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 403,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 404,
    "text": "",
    "level": 0,
@@ -4966,6 +5086,36 @@
    }
   },
   {
+   "status": 404,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 404,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 404,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 413,
    "text": "",
    "level": 0,
@@ -5959,6 +6109,36 @@
    }
   },
   {
+   "status": 413,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 413,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 413,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 418,
    "text": "",
    "level": 0,
@@ -6952,6 +7132,36 @@
    }
   },
   {
+   "status": 418,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 418,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 418,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 422,
    "text": "",
    "level": 0,
@@ -7945,6 +8155,36 @@
    }
   },
   {
+   "status": 422,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 422,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 422,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 429,
    "text": "",
    "level": 0,
@@ -9016,6 +9256,36 @@
    }
   },
   {
+   "status": 429,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 429,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 429,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 500,
    "text": "",
    "level": 0,
@@ -10009,6 +10279,36 @@
    }
   },
   {
+   "status": 500,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 500,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 500,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 502,
    "text": "",
    "level": 0,
@@ -11002,6 +11302,36 @@
    }
   },
   {
+   "status": 502,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 502,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 502,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 503,
    "text": "",
    "level": 0,
@@ -11995,6 +12325,36 @@
    }
   },
   {
+   "status": 503,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 503,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 503,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
    "status": 504,
    "text": "",
    "level": 0,
@@ -12980,6 +13340,36 @@
   {
    "status": 504,
    "text": "[529]: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",
+   "level": 15,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 300000,
+    "newBackoffLevel": 15
+   }
+  },
+  {
+   "status": 504,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 0,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 2000,
+    "newBackoffLevel": 1
+   }
+  },
+  {
+   "status": 504,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "level": 3,
+   "out": {
+    "shouldFallback": true,
+    "cooldownMs": 16000,
+    "newBackoffLevel": 4
+   }
+  },
+  {
+   "status": 504,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
    "level": 15,
    "out": {
     "shouldFallback": true,
@@ -13482,6 +13872,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 400,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 401,
    "text": "",
    "requestError": false,
@@ -13950,6 +14353,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 401,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 402,
    "text": "",
    "requestError": false,
@@ -14418,6 +14834,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 402,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 403,
    "text": "",
    "requestError": false,
@@ -14886,6 +15315,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 403,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 404,
    "text": "",
    "requestError": true,
@@ -15352,6 +15794,19 @@
    "signature": null,
    "upstreamMessage": "Overloaded",
    "normalized": "overloaded"
+  },
+  {
+   "status": 404,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
   },
   {
    "status": 413,
@@ -15870,6 +16325,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 413,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 418,
    "text": "",
    "requestError": false,
@@ -16336,6 +16804,19 @@
    "signature": null,
    "upstreamMessage": "Overloaded",
    "normalized": "overloaded"
+  },
+  {
+   "status": 418,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
   },
   {
    "status": 422,
@@ -16830,6 +17311,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 422,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 429,
    "text": "",
    "requestError": false,
@@ -17298,6 +17792,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 429,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 500,
    "text": "",
    "requestError": false,
@@ -17766,6 +18273,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 500,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 502,
    "text": "",
    "requestError": false,
@@ -18234,6 +18754,19 @@
    "normalized": "overloaded"
   },
   {
+   "status": 502,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
+  },
+  {
    "status": 503,
    "text": "",
    "requestError": false,
@@ -18700,6 +19233,19 @@
    "signature": null,
    "upstreamMessage": "Overloaded",
    "normalized": "overloaded"
+  },
+  {
+   "status": 503,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
   },
   {
    "status": 504,
@@ -19168,6 +19714,19 @@
    "signature": null,
    "upstreamMessage": "Overloaded",
    "normalized": "overloaded"
+  },
+  {
+   "status": 504,
+   "text": "[429]: {\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"The usage limit has been reached while the server is overloaded\"}}",
+   "requestError": false,
+   "limitError": true,
+   "exhaustedLimit": true,
+   "headersTimeout": false,
+   "namesAccountOrLimit": true,
+   "requestFault": false,
+   "signature": null,
+   "upstreamMessage": "The usage limit has been reached while the server is overloaded",
+   "normalized": "the usage limit has been reached while the server is overloaded"
   }
  ],
  "affinityCases": [

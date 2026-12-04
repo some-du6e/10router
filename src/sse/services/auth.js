@@ -30,6 +30,9 @@ const selectionMutexes = (global._selectionMutexes ??= new Map());
 const MODEL_LIMIT_PREFIX = "modelLimit_";
 // Set on a model lock written for a header timeout (HEADERS_TIMEOUT).
 const NO_HEADERS_PREFIX = "modelNoHeaders_";
+// Set on a limit lock written for a provider at capacity (CAPACITY_ERROR): a short
+// wait, so the lock never counts toward allLimitsExhausted.
+const CAPACITY_PREFIX = "modelCapacity_";
 
 const GITHUB_MONTHLY_USAGE_LIMIT = "you've reached your additional usage limit for your plan";
 
@@ -706,8 +709,8 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
               .filter(([key]) => new Date(c[key] || 0).getTime() > Date.now())
               .map(([, scope]) => scope);
             // A lock for a provider at capacity is a short wait, not a used-up quota.
-            const limitedLock = locked && activeScopes.some(scope => c[`${MODEL_LIMIT_PREFIX}${scope}`] === true) &&
-              !isCapacityError(c.lastError);
+            const limitedLock = locked && activeScopes.some(scope => c[`${MODEL_LIMIT_PREFIX}${scope}`] === true &&
+              c[`${CAPACITY_PREFIX}${scope}`] !== true);
             return (!locked || limitedLock) && (limitedLock || resetStates.get(c.id).blockedUntil > Date.now() ||
               (quota?.remainingPercentage <= 0 && new Date(quota.resetAt).getTime() > Date.now()));
           }),
@@ -940,6 +943,7 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
   const lockScope = githubResetAtMs ? "__all" : model || "__all";
   const limitKey = `${MODEL_LIMIT_PREFIX}${lockScope}`;
   const noHeadersKey = `${NO_HEADERS_PREFIX}${lockScope}`;
+  const capacityKey = `${CAPACITY_PREFIX}${lockScope}`;
 
   // Auth rejections build a streak that only a success clears; other errors
   // leave it alone. A dead key is turned off unless it is the provider's last.
@@ -965,6 +969,10 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     ...lockUpdate,
     // A straggler in the model's own lock can mark it a limit, never unmark it or drop its reset time.
     [limitKey]: limitFlag,
+    // A straggler in the model's own lock keeps the lock's kind, like its limit flag.
+    ...(isCapacityError(errorText) || conn?.[capacityKey] ? {
+      [capacityKey]: (inOwnLock && conn[limitKey] === true ? conn[capacityKey] === true : limitFlag && isCapacityError(errorText)) || null,
+    } : {}),
     ...(isHeadersTimeout(status, errorText) || conn?.[noHeadersKey] ? {
       [noHeadersKey]: (keptLock ? conn[noHeadersKey] === true : isHeadersTimeout(status, errorText) && !limitFlag) || null,
     } : {}),
@@ -1023,7 +1031,7 @@ export async function clearAccountError(connectionId, currentConnection, model =
   // whatever cleared it left its reset time or limit flag behind.
   const allLockKeys = Object.keys(conn).filter(k => k.startsWith("modelLock_")
     && (conn[k] || conn[k.replace("modelLock_", PROVIDER_RESET_PREFIX)] || conn[k.replace("modelLock_", MODEL_LIMIT_PREFIX)]
-      || conn[k.replace("modelLock_", NO_HEADERS_PREFIX)]));
+      || conn[k.replace("modelLock_", NO_HEADERS_PREFIX)] || conn[k.replace("modelLock_", CAPACITY_PREFIX)]));
 
   // The model's demotion record goes, even one written after the snapshot. A
   // record on another model stays, and authDemoteOkAt notes the key served
@@ -1066,6 +1074,7 @@ export async function clearAccountError(connectionId, currentConnection, model =
     clearObj[key.replace("modelLock_", PROVIDER_RESET_PREFIX)] = null;
     clearObj[key.replace("modelLock_", MODEL_LIMIT_PREFIX)] = null;
     clearObj[key.replace("modelLock_", NO_HEADERS_PREFIX)] = null;
+    if (conn[key.replace("modelLock_", CAPACITY_PREFIX)] != null) clearObj[key.replace("modelLock_", CAPACITY_PREFIX)] = null;
   }
 
   // Only reset error state if no active locks remain

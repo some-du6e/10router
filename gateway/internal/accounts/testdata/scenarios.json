@@ -498,7 +498,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -525,7 +525,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -552,7 +552,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -581,7 +581,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -604,7 +604,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -624,7 +624,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -647,7 +647,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":\"2026-03-01T12:00:21.500Z\",\"modelLimit_m\":false,\"providerReset_m\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: overloaded\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:13.500Z\",\"backoffLevel\":3,\"modelCapacity_m\":null}",
       "updatedAt": "2026-03-01T12:00:13.500Z"
      },
      {
@@ -668,7 +668,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":null,\"modelLimit_m\":null,\"providerReset_m\":null,\"testStatus\":\"active\",\"lastError\":null,\"errorCode\":null,\"lastErrorAt\":null,\"backoffLevel\":0,\"modelNoHeaders_m\":null,\"authDemoteOkAt\":\"2026-03-01T12:01:13.500Z\"}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"baseUrl\":\"https://up.example.test/v1\"},\"modelLock_m\":null,\"modelLimit_m\":null,\"providerReset_m\":null,\"testStatus\":\"active\",\"lastError\":null,\"errorCode\":null,\"lastErrorAt\":null,\"backoffLevel\":0,\"modelCapacity_m\":null,\"modelNoHeaders_m\":null,\"authDemoteOkAt\":\"2026-03-01T12:01:13.500Z\"}",
       "updatedAt": "2026-03-01T12:01:13.500Z"
      },
      {
