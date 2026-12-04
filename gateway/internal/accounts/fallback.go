@@ -86,6 +86,17 @@ func IsLimitError(status int, errorText string) bool {
 	return false
 }
 
+// IsExhaustedLimit is limitHold.js's isExhaustedLimit: a limit that isn't a
+// provider at capacity.
+func IsExhaustedLimit(status int, errorText string) bool {
+	return IsLimitError(status, errorText) && !IsCapacityError(errorText)
+}
+
+// IsCapacityError is limitHold.js's isCapacityError.
+func IsCapacityError(errorText string) bool {
+	return capacityErrorRe.MatchString(errorText) && !usageLimitErrorRe.MatchString(errorText)
+}
+
 // NamesAccountOrLimit is accountFallback.js's namesAccountOrLimit.
 func NamesAccountOrLimit(errorText string) bool {
 	lower := jsLowerASCIIOnly(errorText)
@@ -121,6 +132,7 @@ const (
 	ModelLockAll        = ModelLockPrefix + "__all"
 	modelLimitPrefix    = "modelLimit_"
 	noHeadersPrefix     = "modelNoHeaders_"
+	capacityPrefix      = "modelCapacity_"
 	providerResetPrefix = "providerReset_"
 )
 

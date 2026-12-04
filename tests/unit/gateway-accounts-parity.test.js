@@ -66,6 +66,8 @@ function tablesText() {
       maxText: errorConfig.SAME_REQUEST_ERROR_MAX_TEXT,
     },
     modelRefusal: re(errorConfig.MODEL_REFUSAL),
+    capacityError: re(errorConfig.CAPACITY_ERROR),
+    usageLimitError: re(errorConfig.USAGE_LIMIT_ERROR),
     operationRefusal: re(errorConfig.OPERATION_REFUSAL),
     upstreamStreamHeadersTimeoutMs: runtime.UPSTREAM_STREAM_HEADERS_TIMEOUT_MS,
     defaultErrorMessages: errorConfig.DEFAULT_ERROR_MESSAGES,
@@ -90,6 +92,9 @@ const ERROR_TEXTS = [
   "[400]: context window exceeded\r\nretry later", "[400]: INPUT TOKENS EXCEED the limit of 100000 vs 200000",
   "[400]:    spaced   message   with   1234   and   56789", "[400]: 请求过长 maximum context length 1000000 > 800000",
   "[400]: premium request quota", "[418]: teapot",
+  '[429]: {"error":{"type":"rate_limit_error","code":"turn_rate_limit_exceeded","message":"Codex is at capacity, please try again later"}}',
+  '[529]: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
+  '[429]: {"error":{"type":"usage_limit_reached","message":"The usage limit has been reached while the server is overloaded"}}',
 ];
 const STATUSES = [400, 401, 402, 403, 404, 413, 418, 422, 429, 500, 502, 503, 504];
 
@@ -105,6 +110,7 @@ function vectors() {
       status, text,
       requestError: fallback.isRequestError(status, text),
       limitError: limitHold.isLimitError(status, text),
+      exhaustedLimit: limitHold.isExhaustedLimit(status, text),
       headersTimeout: fallback.isHeadersTimeout(status, text),
       namesAccountOrLimit: fallback.namesAccountOrLimit(text),
       requestFault: sameRequest.isRequestFault(status, text),

@@ -659,7 +659,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:00:08.000Z\",\"modelLimit_m1\":false,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: {\\\"error\\\":{\\\"message\\\":\\\"The model is overloaded\\\"}}\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:06.000Z\",\"backoffLevel\":1}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:00:08.000Z\",\"modelLimit_m1\":false,\"modelCapacity_m1\":null,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: {\\\"error\\\":{\\\"message\\\":\\\"The model is overloaded\\\"}}\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:06.000Z\",\"backoffLevel\":1}",
       "updatedAt": "2026-03-01T12:00:06.000Z"
      },
      {

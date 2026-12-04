@@ -94,6 +94,20 @@ func (a *Accounts) MarkUnavailable(ctx context.Context, connectionID, provider s
 	}
 	limitFlag := (inOwnLock && c.get(limitKey) == true) || IsLimitError(status, errorText)
 	set = append(set, jsjson.Member{Key: limitKey, Value: limitFlag})
+	capacityKey := capacityPrefix + sc
+	if capacity := IsCapacityError(errorText); capacity || (c != nil && c.truthy(capacityKey)) {
+		var flag bool
+		if inOwnLock && c.get(limitKey) == true {
+			flag = c.get(capacityKey) == true
+		} else {
+			flag = limitFlag && capacity
+		}
+		var v any
+		if flag {
+			v = true
+		}
+		set = append(set, jsjson.Member{Key: capacityKey, Value: v})
+	}
 	timeout := IsHeadersTimeout(status, errorText)
 	if timeout || (c != nil && c.truthy(noHeadersKey)) {
 		flag := false
@@ -167,7 +181,7 @@ func (a *Accounts) ClearError(ctx context.Context, picked *db.Connection, model 
 			continue
 		}
 		rest := k[len(ModelLockPrefix):]
-		if jsjson.Truthy(m.Value) || c.truthy(providerResetPrefix+rest) || c.truthy(modelLimitPrefix+rest) || c.truthy(noHeadersPrefix+rest) {
+		if jsjson.Truthy(m.Value) || c.truthy(providerResetPrefix+rest) || c.truthy(modelLimitPrefix+rest) || c.truthy(noHeadersPrefix+rest) || c.truthy(capacityPrefix+rest) {
 			allLockKeys = append(allLockKeys, k)
 		}
 	}
@@ -212,6 +226,9 @@ func (a *Accounts) ClearError(ctx context.Context, picked *db.Connection, model 
 		obj.Set(providerResetPrefix+rest, nil)
 		obj.Set(modelLimitPrefix+rest, nil)
 		obj.Set(noHeadersPrefix+rest, nil)
+		if c.get(capacityPrefix+rest) != nil {
+			obj.Set(capacityPrefix+rest, nil)
+		}
 	}
 	if remaining == 0 {
 		obj.Set("testStatus", "active")
