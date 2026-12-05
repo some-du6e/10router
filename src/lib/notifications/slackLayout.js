@@ -75,7 +75,7 @@ function templateValues(payload) {
   return {
     provider: payload?.provider ? notificationProviderName(payload.provider) : "Not provided",
     account: maskEmails(payload?.connection?.name) || "Not provided",
-    limit: payload?.quota?.name || "Not provided",
+    limit: payload?.quota?.label || payload?.quota?.name || "Not provided",
     resetAt: formatResetAt(payload?.quota?.resetAt),
     remaining: Number.isFinite(remaining) ? `${Math.max(0, Math.round(remaining))}%` : "Not provided",
   };
