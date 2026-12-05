@@ -104,10 +104,21 @@ describe("quota notification transitions", () => {
     expect(reset.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaLabel: "Session (5h)" })]);
   });
 
+  it("keeps a quota's state through a poll that leaves it out", () => {
+    const t0 = Date.parse("2026-12-05T15:50:00Z");
+    const resetAt = "2026-12-08T14:26:51Z";
+    const prev = { quotas: { gemini_weekly: { exhausted: true, remainingPercentage: 0, resetAt } } };
+    const missing = detectQuotaTransitions(prev, { quotas: { "gemini-3-flash": { remainingPercentage: 50, resetAt } } }, "antigravity", t0);
+    const reset = detectQuotaTransitions(missing.state, { quotas: { gemini_weekly: { remainingPercentage: 100, resetAt: "2026-12-15T14:26:51Z" } } }, "antigravity", Date.parse(resetAt) + 1000);
+
+    expect(missing.state.quotas.gemini_weekly.exhausted).toBe(true);
+    expect(reset.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaName: "gemini_weekly" })]);
+  });
+
   it("labels limits the way the quota page does", () => {
     expect(quotaLabel("gemini_weekly", { displayName: "Gemini (Weekly)" }, {}, "antigravity")).toBe("Gemini (Weekly)");
     expect(quotaLabel("session (5h)", {}, {}, "claude")).toBe("Session (5h)");
-    expect(quotaLabel("session", {}, { plan: "plus" }, "codex")).toBe("Session (5h)");
+    expect(quotaLabel("session", {}, { plan: "plus" }, "codex")).toBe("5h");
     expect(quotaLabel("session", {}, { plan: "free" }, "codex")).toBe("Monthly");
   });
 

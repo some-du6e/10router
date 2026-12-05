@@ -1,6 +1,44 @@
 import { NOTIFICATION_EVENTS } from "./constants.js";
 
-function finiteNumber(value) {
+export interface UsageQuota {
+  remainingPercentage?: unknown;
+  used?: unknown;
+  total?: unknown;
+  remaining?: unknown;
+  unlimited?: boolean;
+  resetAt?: string | null;
+  displayName?: unknown;
+}
+
+export interface UsageReport {
+  plan?: unknown;
+  quotas?: Record<string, UsageQuota | null | undefined>;
+}
+
+export interface QuotaState {
+  label?: string;
+  exhausted: boolean;
+  remainingPercentage: number;
+  resetAt: string | null;
+  // Set while an early refill waits out EARLY_RESET_CONFIRM_MS.
+  availableSince?: string;
+}
+
+export interface QuotaNotificationState {
+  quotas?: Record<string, QuotaState>;
+  updatedAt?: string;
+}
+
+export interface QuotaTransitionEvent {
+  type: string;
+  quotaName: string;
+  quotaLabel?: string;
+  exhausted: boolean;
+  remainingPercentage: number;
+  resetAt: string | null;
+}
+
+function finiteNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim()) {
     const parsed = Number(value);
@@ -9,7 +47,7 @@ function finiteNumber(value) {
   return null;
 }
 
-export function getQuotaRemainingPercentage(quota) {
+export function getQuotaRemainingPercentage(quota: UsageQuota | null | undefined): number | null {
   if (!quota || quota.unlimited === true) return null;
   const remainingPercentage = finiteNumber(quota.remainingPercentage);
   if (remainingPercentage !== null) return Math.max(0, remainingPercentage);
@@ -32,15 +70,16 @@ export function getQuotaRemainingPercentage(quota) {
 // or one exhausted pool would send a message per model.
 const ANTIGRAVITY_POOL_KEYS = new Set(["gemini_session", "gemini_weekly", "claude_gpt_session", "claude_gpt_weekly"]);
 
-function notifiedQuotas(usage, provider) {
+function notifiedQuotas(usage: UsageReport | null | undefined, provider?: string) {
   const quotas = Object.entries(usage?.quotas || {});
   if (provider !== "antigravity") return quotas;
   const pools = quotas.filter(([name]) => ANTIGRAVITY_POOL_KEYS.has(name));
   return pools.length > 0 ? pools : quotas;
 }
 
-const CODEX_QUOTA_LABELS = {
-  session: "Session (5h)",
+// Same names as the Codex rows on the quota page (ProviderLimits/utils.js).
+const CODEX_QUOTA_LABELS: Record<string, string> = {
+  session: "5h",
   weekly: "Weekly",
   spark_session: "Spark (5h)",
   spark_weekly: "Spark (Weekly)",
@@ -48,9 +87,12 @@ const CODEX_QUOTA_LABELS = {
   review_weekly: "Review (Weekly)",
 };
 
-// The name people see for a limit, matching the quota page where it has one:
-// "gemini_weekly" reads "Gemini (Weekly)", "session (5h)" reads "Session (5h)".
-export function quotaLabel(name, quota, usage, provider) {
+export function quotaLabel(
+  name: string,
+  quota: UsageQuota | null | undefined,
+  usage: UsageReport | null | undefined,
+  provider?: string,
+): string {
   if (typeof quota?.displayName === "string" && quota.displayName.trim()) return quota.displayName.trim();
   if (provider === "codex") {
     const plan = String(usage?.plan || "").toLowerCase();
@@ -61,8 +103,8 @@ export function quotaLabel(name, quota, usage, provider) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function buildQuotaSnapshot(usage, provider) {
-  const snapshot = {};
+export function buildQuotaSnapshot(usage: UsageReport | null | undefined, provider?: string) {
+  const snapshot: Record<string, QuotaState> = {};
   for (const [name, quota] of notifiedQuotas(usage, provider)) {
     const remainingPercentage = getQuotaRemainingPercentage(quota);
     if (remainingPercentage === null) continue;
@@ -84,24 +126,28 @@ export function buildQuotaSnapshot(usage, provider) {
 // the real numbers; the usage summary is cached for 3 minutes, so this outlasts it.
 export const EARLY_RESET_CONFIRM_MS = 5 * 60_000;
 
-function resetIsDue(previous, now) {
-  const resetAt = Date.parse(previous?.resetAt || "");
+function resetIsDue(previous: QuotaState, now: number): boolean {
+  const resetAt = Date.parse(previous.resetAt || "");
   return !Number.isFinite(resetAt) || resetAt <= now + 60_000;
 }
 
-export function detectQuotaTransitions(previousState, usage, provider, now = Date.now()) {
+export function detectQuotaTransitions(
+  previousState: QuotaNotificationState | null | undefined,
+  usage: UsageReport | null | undefined,
+  provider?: string,
+  now: number = Date.now(),
+) {
   const previousQuotas = previousState?.quotas || {};
   const quotas = buildQuotaSnapshot(usage, provider);
-  const events = [];
+  const events: QuotaTransitionEvent[] = [];
 
   for (const [name, current] of Object.entries(quotas)) {
     const previous = previousQuotas[name];
-    const event = { quotaName: name, quotaLabel: current.label, ...current };
-    delete event.label;
+    const { label, ...rest } = current;
+    const event = { quotaName: name, quotaLabel: label, ...rest };
     if (previous && current.exhausted && previous.exhausted !== true) {
       events.push({ type: NOTIFICATION_EVENTS.QUOTA_EXHAUSTED, ...event });
     } else if (!current.exhausted && previous?.exhausted === true) {
-      // A refill before the reset time has to hold for a while first.
       const since = Date.parse(previous.availableSince || "");
       const confirmed = resetIsDue(previous, now)
         || (Number.isFinite(since) && now - since >= EARLY_RESET_CONFIRM_MS);
@@ -110,11 +156,17 @@ export function detectQuotaTransitions(previousState, usage, provider, now = Dat
       } else {
         quotas[name] = {
           ...previous,
-          label: current.label,
+          label,
           availableSince: Number.isFinite(since) ? previous.availableSince : new Date(now).toISOString(),
         };
       }
     }
+  }
+
+  // A poll that leaves a quota out (say Antigravity's summary request failed)
+  // keeps its last state, so an exhausted quota still reports its reset later.
+  for (const [name, previous] of Object.entries(previousQuotas)) {
+    if (!(name in quotas)) quotas[name] = previous;
   }
 
   return {
