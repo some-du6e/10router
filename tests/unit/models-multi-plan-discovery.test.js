@@ -121,17 +121,69 @@ describe("buildModelsList multi-plan model discovery", () => {
       providerSpecificData: { chatgptPlanType: "plus" },
     });
 
+    const seenTokens = [];
     vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
-      if (init?.headers?.Authorization === "Bearer tok-plus-dead") {
+      const auth = init?.headers?.Authorization || "";
+      seenTokens.push(auth);
+      if (auth === "Bearer tok-plus-dead") {
         return jsonResponse({ error: "unauthorized" }, 401);
       }
-      return jsonResponse({ models: [{ slug: "gpt-6-astra" }, { slug: "gpt-6-luna" }] });
+      return jsonResponse({ models: [{ slug: "gpt-6-live-only" }, { slug: "gpt-6-luna" }] });
     }));
 
     const models = await buildModelsList(["llm"]);
     const ids = models.map((m) => m.id);
 
-    expect(ids).toContain("cx/gpt-6-astra");
+    expect(seenTokens).toEqual(["Bearer tok-plus-dead", "Bearer tok-plus-live"]);
+    expect(ids).toContain("cx/gpt-6-live-only");
     expect(ids).toContain("cx/gpt-6-luna");
+  });
+
+  it("retains static Codex LLM models when one plan bucket succeeds and another times out", async () => {
+    vi.useFakeTimers();
+    try {
+      await db.createProviderConnection({
+        provider: "codex",
+        authType: "oauth",
+        name: "free-ok",
+        priority: 1,
+        accessToken: "tok-free-ok",
+        isActive: true,
+        providerSpecificData: { chatgptPlanType: "free" },
+      });
+      await db.createProviderConnection({
+        provider: "codex",
+        authType: "oauth",
+        name: "plus-hang",
+        priority: 2,
+        accessToken: "tok-plus-hang",
+        isActive: true,
+        providerSpecificData: { chatgptPlanType: "plus" },
+      });
+
+      vi.stubGlobal("fetch", vi.fn((_url, init) => {
+        if (init?.headers?.Authorization === "Bearer tok-free-ok") {
+          return Promise.resolve(jsonResponse({ models: [{ slug: "gpt-6-live-free" }] }));
+        }
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        });
+      }));
+
+      const timedOut = [];
+      const pending = buildModelsList(["llm"], {
+        onLiveTimeout: (id, meta) => timedOut.push({ id, ...meta }),
+      });
+      await vi.advanceTimersByTimeAsync(9000);
+      const models = await pending;
+      const ids = models.map((m) => m.id);
+
+      expect(timedOut).toEqual([{ id: "codex", alias: "cx" }]);
+      expect(ids).toContain("cx/gpt-6-live-free");
+      // Static Codex Plus models remain available while the Plus bucket is timed out.
+      expect(ids).toContain("cx/gpt-6-astra");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

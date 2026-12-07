@@ -182,21 +182,34 @@ function groupConnectionsByPlan(conns) {
 async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skipLiveCatalogs, onLiveTimeout }) {
   const primaryConn = conns[0];
   if (discoveryCfg.style === "public" || conns.length <= 1) {
+    let timedOut = false;
     const discovered = await discoverProviderModels(providerId, primaryConn, {
       skipLive: skipLiveCatalogs,
-      onLiveTimeout: (id) => onLiveTimeout?.(id, { alias: outputAliasFor(providerId, primaryConn) }),
+      onLiveTimeout: (id) => {
+        timedOut = true;
+        onLiveTimeout?.(id, { alias: outputAliasFor(providerId, primaryConn) });
+      },
     });
-    return discovered.source !== "static" && discovered.models.length > 0 ? discovered.models : [];
+    const models = discovered.source !== "static" && discovered.models.length > 0 ? discovered.models : [];
+    return { models, timedOut };
   }
 
+  const deadline = Date.now() + LIVE_CATALOG_TIMEOUT_MS;
   const buckets = groupConnectionsByPlan(conns);
+  let anyBucketTimedOut = false;
   const bucketResults = await Promise.allSettled(buckets.map(async (bucket) => {
     let timedOut = false;
     for (const candidate of bucket) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        timedOut = true;
+        break;
+      }
       let candidateTimedOut = false;
       try {
         const discovered = await discoverProviderModels(providerId, candidate, {
           skipLive: skipLiveCatalogs,
+          timeoutMs: remainingMs,
           onLiveTimeout: () => { candidateTimedOut = true; },
         });
         if (discovered.source !== "static" && discovered.models.length > 0) {
@@ -208,7 +221,10 @@ async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skip
         console.log(`Live model fetch failed for ${providerId}: ${err?.message || err}`);
       }
     }
-    if (timedOut) onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, primaryConn) });
+    if (timedOut) {
+      anyBucketTimedOut = true;
+      onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, primaryConn) });
+    }
     return [];
   }));
 
@@ -222,7 +238,7 @@ async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skip
       merged.push(model);
     }
   }
-  return merged;
+  return { models: merged, timedOut: anyBucketTimedOut };
 }
 
 /**
@@ -255,7 +271,7 @@ async function resolveProviderModelIds(providerId, conns, { kindFilter, skipDyna
 
   if (shouldDiscoverLlm) {
     try {
-      const discoveredModels = await discoverAcrossConnections(providerId, connList, discoveryCfg, {
+      const { models: discoveredModels, timedOut } = await discoverAcrossConnections(providerId, connList, discoveryCfg, {
         skipLiveCatalogs,
         onLiveTimeout,
       });
@@ -263,7 +279,12 @@ async function resolveProviderModelIds(providerId, conns, { kindFilter, skipDyna
         const nonLlmStaticIds = staticEntries
           .filter((m) => modelKind(m) !== LLM_KIND)
           .map((m) => m.id);
-        result.rawModelIds = [...discoveredModels.map((m) => m.id), ...nonLlmStaticIds];
+        // If another plan bucket timed out, retain static LLM models as fallback
+        // alongside the live models from the buckets that succeeded.
+        const staticLlmFallbackIds = timedOut
+          ? staticEntries.filter((m) => modelKind(m) === LLM_KIND).map((m) => m.id)
+          : [];
+        result.rawModelIds = [...discoveredModels.map((m) => m.id), ...staticLlmFallbackIds, ...nonLlmStaticIds];
         result.liveModelKindById = new Map(discoveredModels.filter((m) => m?.id).map((m) => [m.id, modelKind(m)]));
         result.liveCapabilitiesById = new Map(discoveredModels.filter((m) => m?.id && m.capabilities).map((m) => [m.id, m.capabilities]));
         result.liveLimitsById = new Map(

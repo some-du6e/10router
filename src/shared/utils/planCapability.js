@@ -72,5 +72,5 @@ function upstreamModelId(model) {
 export function planCanServeModel(provider, connection, model) {
   if (provider !== "codex" || !model) return true;
   if (resolveConnectionPlan(connection) !== "free") return true;
-  return CODEX_FREE_PLAN_MODELS.has(String(model)) || CODEX_FREE_PLAN_MODELS.has(upstreamModelId(model));
+  return CODEX_FREE_PLAN_MODELS.has(upstreamModelId(model));
 }

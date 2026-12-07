@@ -13,7 +13,7 @@ import { isRemovedProvider } from "./removedProviders.js";
 import { planCanServeModel } from "@/shared/utils/planCapability.js";
 import { SPREAD_NOTE } from "@/shared/utils/connectionStatus.js";
 import { endSpreadProbe } from "./spreadLeases.js";
-import { getAntigravityQuotaCache } from "./antigravityQuota.js";
+import { getAntigravityQuotaCache, getAntigravityQuotaForModel } from "./antigravityQuota.js";
 import { getRoutingQuotas, getResetState, pickSoonestReset } from "./soonestReset.js";
 import * as log from "../utils/logger.js";
 import { getNextAccountReset, PROVIDER_RESET_PREFIX, extractProviderMessage } from "./accountFailureSummary.js";
@@ -568,7 +568,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     const antigravityQuotaCache = isAntigravity && model ? getAntigravityQuotaCache() : null;
     // Antigravity's live quota for this model is used up until a reset still ahead.
     const quotaBlocked = (c) => {
-      const quota = antigravityQuotaCache?.get(c.id)?.[model];
+      const quota = getAntigravityQuotaForModel(antigravityQuotaCache?.get(c.id), model);
       return !!(quota && quota.remainingPercentage <= 0 && quota.resetAt && new Date(quota.resetAt).getTime() > Date.now());
     };
 
@@ -585,7 +585,8 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       // Antigravity: skip if live quota exhausted for this model
       if (quotaBlocked(c)) {
         const account = c.id?.slice(0, 8) || "unknown";
-        log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream until ${antigravityQuotaCache.get(c.id)[model].resetAt}`);
+        const blockedQuota = getAntigravityQuotaForModel(antigravityQuotaCache?.get(c.id), model);
+        log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream until ${blockedQuota?.resetAt}`);
         return false;
       }
       return true;
@@ -648,7 +649,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       const expiries = frees.map(([, until]) => new Date(until).toISOString());
       if (isAntigravity && model && antigravityQuotaCache) {
         connections.forEach((c) => {
-          const resetAt = antigravityQuotaCache.get(c.id)?.[model]?.resetAt;
+          const resetAt = getAntigravityQuotaForModel(antigravityQuotaCache.get(c.id), model)?.resetAt;
           if (resetAt && new Date(resetAt).getTime() > Date.now()) expiries.push(resetAt);
         });
       }
@@ -701,7 +702,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
         return {
           allRateLimited: true,
           allLimitsExhausted: eligibleConnections.length > 0 && eligibleConnections.every(c => {
-            const quota = antigravityQuotaCache?.get(c.id)?.[model];
+            const quota = getAntigravityQuotaForModel(antigravityQuotaCache?.get(c.id), model);
             if (quota?.circuitBreaker) return false;
             const locked = isModelLockActive(c, model);
             // Only a lock still in force counts; the account-wide one can belong to a different model.

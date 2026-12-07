@@ -312,7 +312,12 @@ function mergeAntigravityConfiguredModels(liveModels: DiscoveredModel[]): Discov
     const id = typeof m?.id === "string" ? m.id : "";
     const upstreamId = typeof m?.upstreamModelId === "string" ? m.upstreamModelId : "";
     const isLlm = !m?.kind || m.kind === "llm";
-    if (upstreamId) coveredUpstreamIds.add(upstreamId.toLowerCase());
+    if (upstreamId) {
+      const lowerUpstream = upstreamId.toLowerCase();
+      coveredUpstreamIds.add(lowerUpstream);
+      const baseUpstream = lowerUpstream.replace(/\([^()]+\)\s*$/, "").trim();
+      if (baseUpstream) coveredUpstreamIds.add(baseUpstream);
+    }
     if (!id || !isLlm || m.hidden) continue;
     coveredIds.add(id.toLowerCase());
     visibleStaticLlm.push({
