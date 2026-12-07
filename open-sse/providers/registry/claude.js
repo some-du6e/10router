@@ -1,4 +1,4 @@
-import { CLAUDE_CLI_VERSION } from "../shared.js";
+import { CLAUDE_CLI_VERSION, CLAUDE_STAINLESS_PACKAGE_VERSION } from "../shared.js";
 
 export default {
   id: "claude",
@@ -23,14 +23,14 @@ export default {
     urlSuffix: "?beta=true",
     headers: {
       "Anthropic-Version": "2023-06-01",
-      "Anthropic-Beta": "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,context-management-2025-06-27,prompt-caching-scope-2026-01-05,advanced-tool-use-2025-11-20,effort-2025-11-24,structured-outputs-2025-12-15,fast-mode-2026-02-01,redact-thinking-2026-02-12,token-efficient-tools-2026-03-28",
+      "Anthropic-Beta": "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,context-management-2025-06-27,prompt-caching-scope-2026-01-05,advanced-tool-use-2025-11-20,effort-2025-11-24,structured-outputs-2025-12-15,fast-mode-2026-02-01,redact-thinking-2026-02-12,token-efficient-tools-2026-03-28,per-turn-control-2026-07-01,timing-2026-09-09,program-use-case-ids-2026-09-17",
       "Anthropic-Dangerous-Direct-Browser-Access": "true",
       "User-Agent": `claude-cli/${CLAUDE_CLI_VERSION} (external, sdk-cli)`,
       "X-App": "cli",
       "X-Stainless-Helper-Method": "stream",
       "X-Stainless-Retry-Count": "0",
       "X-Stainless-Runtime-Version": "v24.14.0",
-      "X-Stainless-Package-Version": "0.80.0",
+      "X-Stainless-Package-Version": CLAUDE_STAINLESS_PACKAGE_VERSION,
       "X-Stainless-Runtime": "node",
       "X-Stainless-Lang": "js",
       "X-Stainless-Arch": "arm64",
@@ -66,12 +66,27 @@ export default {
   ],
   oauth: {
     clientId: "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
-    authorizeUrl: "https://claude.ai/oauth/authorize",
-    tokenUrl: "https://api.anthropic.com/v1/oauth/token",
+    authorizeUrl: "https://claude.com/cai/oauth/authorize",
+    tokenUrl: "https://platform.claude.com/v1/oauth/token",
+    revokeUrl: "https://platform.claude.com/v1/oauth/token/revoke",
+    profileUrl: "https://api.anthropic.com/api/oauth/profile",
     scopes: [
       "org:create_api_key",
       "user:profile",
       "user:inference",
+      "user:sessions:claude_code",
+      "user:mcp_servers",
+      "user:file_upload",
+      "user:plugins",
+      "user:privacy_consents:write",
+    ],
+    refreshScopes: [
+      "user:profile",
+      "user:inference",
+      "user:sessions:claude_code",
+      "user:mcp_servers",
+      "user:file_upload",
+      "user:plugins",
     ],
     codeChallengeMethod: "S256",
     refreshLeadMs: 14400000,

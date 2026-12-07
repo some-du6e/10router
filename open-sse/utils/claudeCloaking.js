@@ -6,14 +6,50 @@ import { capToolName } from "../translator/concerns/toolNamespace.js";
 import { isToolChangeBlock } from "../translator/concerns/toolChanges.js";
 
 const CC_ENTRYPOINT = "sdk-cli";
+const CLAUDE_VERSION_FINGERPRINT_SALT = "59cf53e54c78";
+
+function extractFirstUserMessageText(messages) {
+  if (!Array.isArray(messages)) return "";
+  const msg = messages.find((m) => m?.role === "user");
+  if (!msg) return "";
+  if (typeof msg.content === "string") return msg.content;
+  if (Array.isArray(msg.content)) {
+    const textBlock = msg.content.find((b) => b?.type === "text" && typeof b.text === "string");
+    if (textBlock) return textBlock.text;
+  }
+  return "";
+}
+
+// Compute the 3-char cc_version suffix matching official Claude Code CLI (L6i):
+// sha256("59cf53e54c78" + (text[4]||"0") + (text[7]||"0") + (text[20]||"0") + version).slice(0, 3)
+export function computeVersionFingerprint(messages, version = CLAUDE_CLI_VERSION) {
+  const text = extractFirstUserMessageText(messages);
+  const chars = [4, 7, 20].map((idx) => text[idx] || "0").join("");
+  return createHash("sha256").update(`${CLAUDE_VERSION_FINGERPRINT_SALT}${chars}${version}`).digest("hex").slice(0, 3);
+}
+
+function deriveTurnPosition(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return null;
+  let userTurns = 0;
+  let assistantTurns = 0;
+  for (const m of messages) {
+    if (m?.role === "user") userTurns++;
+    else if (m?.role === "assistant") assistantTurns++;
+  }
+  if (userTurns === 0) return null;
+  return { promptIndex: userTurns - 1, turnIndex: assistantTurns + 1 };
+}
 
 // Generate the billing header expected from current Claude Code clients.
-// x-anthropic-billing-header: cc_version=<ver>.<build>; cc_entrypoint=sdk-cli; cch=<hash>;
-function generateBillingHeader(payload) {
+// x-anthropic-billing-header: cc_version=<ver>.<hash>; cc_entrypoint=sdk-cli; cch=<hash>; cc_prompt_id=<uuid>; cc_prompt_index=<n>; cc_turn_index=<n>;
+function generateBillingHeader(payload, promptId = null) {
   const content = JSON.stringify(payload);
   const cch = createHash("sha256").update(content).digest("hex").slice(0, 5);
-  const buildHash = randomBytes(2).toString("hex").slice(0, 3);
-  return `x-anthropic-billing-header: cc_version=${CLAUDE_CLI_VERSION}.${buildHash}; cc_entrypoint=${CC_ENTRYPOINT}; cch=${cch};`;
+  const buildHash = computeVersionFingerprint(payload?.messages, CLAUDE_CLI_VERSION);
+  const promptPart = promptId ? ` cc_prompt_id=${promptId};` : "";
+  const turn = deriveTurnPosition(payload?.messages);
+  const turnPart = turn ? ` cc_prompt_index=${turn.promptIndex}; cc_turn_index=${turn.turnIndex};` : "";
+  return `x-anthropic-billing-header: cc_version=${CLAUDE_CLI_VERSION}.${buildHash}; cc_entrypoint=${CC_ENTRYPOINT}; cch=${cch};${promptPart}${turnPart}`;
 }
 
 // Drop a leading billing header line: its cch hash changes on every request.
@@ -28,14 +64,43 @@ function deriveUuid(seed) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16], 16) & 0x3) | 0x8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-// Generate fake user ID in the current Claude Code JSON format:
+// Generate user ID in the current Claude Code JSON format:
 // {"device_id":"<64hex>","account_uuid":"<uuid>","session_id":"<uuid>"}
-// device_id/account_uuid derive from apiKey (stable per account), session_id per-conversation
-function generateFakeUserID(sessionId, apiKey) {
-  const deviceId = apiKey ? createHash("sha256").update(`device:${apiKey}`).digest("hex") : randomBytes(32).toString("hex");
-  const accountUuid = apiKey ? deriveUuid(`account:${apiKey}`) : randomUUID();
+// Prefer persisted OAuth deviceId / accountUuid (or connectionId) so identity stays stable
+// across access token refreshes; fall back to apiKey only when no connection identity exists.
+function generateFakeUserID(sessionId, apiKey, identity = null) {
+  const stableSeed = identity?.connectionId || apiKey || null;
+  const deviceId = identity?.deviceId
+    || (stableSeed ? createHash("sha256").update(`device:${stableSeed}`).digest("hex") : randomBytes(32).toString("hex"));
+  const accountUuid = identity?.accountUuid
+    || (stableSeed ? deriveUuid(`account:${stableSeed}`) : randomUUID());
   const sessionUuid = sessionId || randomUUID();
   return `{"device_id":"${deviceId}","account_uuid":"${accountUuid}","session_id":"${sessionUuid}"}`;
+}
+
+// Extract session_id and cc_prompt_id from a prepared Claude body so outbound
+// X-Claude-Code-Session-Id and x-claude-code-prompt-id headers stay aligned with the body.
+export function extractClaudeHeaderIds(body) {
+  let sessionId = null;
+  const userId = body?.metadata?.user_id;
+  if (typeof userId === "string" && userId) {
+    if (userId[0] === "{") {
+      try {
+        const parsed = JSON.parse(userId);
+        if (typeof parsed?.session_id === "string" && parsed.session_id) sessionId = parsed.session_id;
+      } catch { /* ignore */ }
+    } else {
+      const m = userId.match(/_session_([a-f0-9-]+)$/i);
+      if (m) sessionId = m[1];
+    }
+  }
+  let promptId = null;
+  const sys0 = Array.isArray(body?.system) ? body.system[0]?.text : null;
+  if (typeof sys0 === "string" && sys0.startsWith("x-anthropic-billing-header:")) {
+    const m = sys0.match(/\bcc_prompt_id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12});/i);
+    if (m) promptId = m[1];
+  }
+  return { sessionId, promptId };
 }
 
 /**
@@ -191,13 +256,14 @@ const CC_DECOY_TOOLS = [
  * @param {string} [sessionId] - Session ID to align with X-Claude-Code-Session-Id header
  * @returns {object} Modified body
  */
-export function applyCloaking(body, apiKey, sessionId) {
+export function applyCloaking(body, apiKey, sessionId, identity = null) {
   if (!apiKey || !apiKey.includes("sk-ant-oat")) return body;
 
   const result = { ...body };
+  const promptId = identity?.promptId || randomUUID();
 
   // Inject billing header as system[0], preserve existing system blocks
-  const billingText = generateBillingHeader(body);
+  const billingText = generateBillingHeader(body, promptId);
   const billingBlock = { type: "text", text: billingText };
 
   if (Array.isArray(result.system)) {
@@ -211,10 +277,10 @@ export function applyCloaking(body, apiKey, sessionId) {
     result.system = [billingBlock];
   }
 
-  // Inject fake user ID into metadata (session_id must match X-Claude-Code-Session-Id)
+  // Inject user ID into metadata (session_id must match X-Claude-Code-Session-Id)
   const existingUserId = result.metadata?.user_id;
   if (!existingUserId) {
-    result.metadata = { ...result.metadata, user_id: generateFakeUserID(sessionId, apiKey) };
+    result.metadata = { ...result.metadata, user_id: generateFakeUserID(sessionId, apiKey, identity) };
   }
 
   return result;

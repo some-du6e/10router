@@ -66,7 +66,7 @@ export type NodeQuirks = {
 // Identity headers each client sends. Kept here (not imported from open-sse,
 // which pulls node:os) so the dashboard can show them; tests/unit/
 // endpoint-overrides.test.js checks they match the executors' own values.
-export const CLIENT_VERSIONS = { claudeCode: "2.1.258", codex: "0.136.0", geminiCli: "0.34.0", geminiApiClient: "google-genai-sdk/1.41.0 gl-node/v22.19.0" } as const;
+export const CLIENT_VERSIONS = { claudeCode: "2.1.332", codex: "0.136.0", geminiCli: "0.34.0", geminiApiClient: "google-genai-sdk/1.41.0 gl-node/v22.19.0" } as const;
 export const MIMIC_HEADERS: Record<Exclude<Mimic, "none" | "custom">, string> = {
   "claude-code": `user-agent: claude-cli/${CLIENT_VERSIONS.claudeCode} (external, sdk-cli)\nx-app: cli\nanthropic-beta: claude-code-20250219,interleaved-thinking-2025-05-14`,
   codex: `user-agent: codex_cli_rs/${CLIENT_VERSIONS.codex}\noriginator: codex_cli_rs`,

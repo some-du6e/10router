@@ -385,7 +385,7 @@ function toProviderClaudeTools(tools, provider) {
 // - Add thinking block for Anthropic endpoint (provider === "claude")
 // - Fix tool_use/tool_result ordering
 // - Apply cloaking (billing header + fake user ID) for OAuth tokens
-export function prepareClaudeRequest(body, provider = null, apiKey = null, connectionId = null, rawHeaders = null, sessionId = null) {
+export function prepareClaudeRequest(body, provider = null, apiKey = null, connectionId = null, rawHeaders = null, sessionId = null, providerSpecificData = null) {
   // quirk: MiniMax's Claude-compatible endpoint rejects Anthropic's output_config (400 invalid params)
   if (PROVIDERS[provider]?.quirks?.dropOutputConfig) {
     delete body.output_config;
@@ -552,11 +552,17 @@ export function prepareClaudeRequest(body, provider = null, apiKey = null, conne
   // drop `thinking` or rename the model, so the thinking check runs on the outgoing body.
   relaxForcedToolChoiceForThinking(body, provider, false);
 
-  // Apply cloaking for OAuth tokens (billing header + fake user ID)
+  // Apply cloaking for OAuth tokens (billing header + stable user ID)
   // session_id in user_id must match X-Claude-Code-Session-Id for fingerprint consistency
   if ((provider === "claude" || provider?.startsWith("anthropic-compatible")) && apiKey) {
     const sid = sessionId || resolveSessionId({ headers: rawHeaders, body, connectionId, scope: "claude" });
-    body = applyCloaking(body, apiKey, sid);
+    const promptId = rawHeaders?.["x-claude-code-prompt-id"] || rawHeaders?.["X-Claude-Code-Prompt-Id"] || null;
+    body = applyCloaking(body, apiKey, sid, {
+      connectionId,
+      deviceId: providerSpecificData?.deviceId || null,
+      accountUuid: providerSpecificData?.accountUuid || null,
+      promptId,
+    });
   }
 
   return body;

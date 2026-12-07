@@ -198,7 +198,15 @@ export function translateRequest(
     if (provider === "claude" || apiKey?.includes("sk-ant-oat")) {
       result.system = withClaudeCodePrompt(result.system);
     }
-    result = prepareClaudeRequest(result, provider as any, apiKey as any, connectionId as any, credentials?.rawHeaders as any, clientSessionId as any);
+    result = prepareClaudeRequest(
+      result,
+      provider as any,
+      apiKey as any,
+      connectionId as any,
+      credentials?.rawHeaders as any,
+      clientSessionId as any,
+      credentials?.providerSpecificData as any,
+    );
   }
 
   // Claude cloaking: rename client tools with CLAUDE_TOOL_SUFFIX (anti-ban)

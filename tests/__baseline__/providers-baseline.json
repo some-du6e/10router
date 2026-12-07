@@ -28,6 +28,7 @@
     },
     "usage": {
       "quotaApiUrl": "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
+      "quotaSummaryApiUrl": "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
       "loadProjectApiUrl": "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
       "tokenUrl": "https://oauth2.googleapis.com/token"
     },
@@ -51,14 +52,14 @@
     "urlSuffix": "?beta=true",
     "headers": {
       "Anthropic-Version": "2023-06-01",
-      "Anthropic-Beta": "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,context-management-2025-06-27,prompt-caching-scope-2026-01-05,advanced-tool-use-2025-11-20,effort-2025-11-24,structured-outputs-2025-12-15,fast-mode-2026-02-01,redact-thinking-2026-02-12,token-efficient-tools-2026-03-28",
+      "Anthropic-Beta": "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,context-management-2025-06-27,prompt-caching-scope-2026-01-05,advanced-tool-use-2025-11-20,effort-2025-11-24,structured-outputs-2025-12-15,fast-mode-2026-02-01,redact-thinking-2026-02-12,token-efficient-tools-2026-03-28,per-turn-control-2026-07-01,timing-2026-09-09,program-use-case-ids-2026-09-17",
       "Anthropic-Dangerous-Direct-Browser-Access": "true",
-      "User-Agent": "claude-cli/2.1.258 (external, sdk-cli)",
+      "User-Agent": "claude-cli/2.1.332 (external, sdk-cli)",
       "X-App": "cli",
       "X-Stainless-Helper-Method": "stream",
       "X-Stainless-Retry-Count": "0",
       "X-Stainless-Runtime-Version": "v24.14.0",
-      "X-Stainless-Package-Version": "0.80.0",
+      "X-Stainless-Package-Version": "0.128.0",
       "X-Stainless-Runtime": "node",
       "X-Stainless-Lang": "js",
       "X-Stainless-Arch": "arm64",
@@ -84,7 +85,7 @@
       "settingsUrl": "https://api.anthropic.com/v1/settings"
     },
     "clientId": "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
-    "tokenUrl": "https://api.anthropic.com/v1/oauth/token"
+    "tokenUrl": "https://platform.claude.com/v1/oauth/token"
   },
   "cline": {
     "baseUrl": "https://api.cline.bot/api/v1/chat/completions",
@@ -221,6 +222,14 @@
     },
     "format": "openai"
   },
+  "glm-cn": {
+    "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
+    "headers": {},
+    "usage": {
+      "url": "https://open.bigmodel.cn/api/monitor/usage/quota/limit"
+    },
+    "format": "openai"
+  },
   "glm": {
     "baseUrl": "https://api.z.ai/api/anthropic/v1/messages",
     "format": "claude",
@@ -262,14 +271,6 @@
         }
       }
     ]
-  },
-  "glm-cn": {
-    "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions",
-    "headers": {},
-    "usage": {
-      "url": "https://open.bigmodel.cn/api/monitor/usage/quota/limit"
-    },
-    "format": "openai"
   },
   "grok-cli": {
     "baseUrl": "https://cli-chat-proxy.grok.com/v1/responses",
@@ -413,57 +414,6 @@
       "limitsPath": "/getUsageLimits"
     }
   },
-  "minimax": {
-    "baseUrl": "https://api.minimax.io/anthropic/v1/messages",
-    "format": "claude",
-    "urlSuffix": "?beta=true",
-    "headers": {
-      "Anthropic-Version": "2023-06-01",
-      "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-    },
-    "quirks": {
-      "dropOutputConfig": true
-    },
-    "reasoningInject": {
-      "scope": "all"
-    },
-    "auth": {
-      "combined": true,
-      "header": "x-api-key",
-      "scheme": "raw"
-    },
-    "usage": {
-      "urls": [
-        "https://www.minimax.io/v1/token_plan/remains",
-        "https://api.minimax.io/v1/api/openplatform/coding_plan/remains"
-      ]
-    },
-    "transports": [
-      {
-        "format": "openai",
-        "baseUrl": "https://api.minimax.io/v1/chat/completions",
-        "auth": {
-          "combined": true,
-          "header": "Authorization",
-          "scheme": "bearer"
-        }
-      },
-      {
-        "format": "claude",
-        "baseUrl": "https://api.minimax.io/anthropic/v1/messages",
-        "urlSuffix": "?beta=true",
-        "headers": {
-          "Anthropic-Version": "2023-06-01",
-          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
-        },
-        "auth": {
-          "combined": true,
-          "header": "x-api-key",
-          "scheme": "raw"
-        }
-      }
-    ]
-  },
   "minimax-cn": {
     "baseUrl": "https://api.minimaxi.com/anthropic/v1/messages",
     "format": "claude",
@@ -515,13 +465,64 @@
       }
     ]
   },
-  "ollama": {
-    "baseUrl": "https://ollama.com/api/chat",
-    "validateUrl": "https://ollama.com/api/tags",
-    "format": "ollama"
+  "minimax": {
+    "baseUrl": "https://api.minimax.io/anthropic/v1/messages",
+    "format": "claude",
+    "urlSuffix": "?beta=true",
+    "headers": {
+      "Anthropic-Version": "2023-06-01",
+      "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
+    },
+    "quirks": {
+      "dropOutputConfig": true
+    },
+    "reasoningInject": {
+      "scope": "all"
+    },
+    "auth": {
+      "combined": true,
+      "header": "x-api-key",
+      "scheme": "raw"
+    },
+    "usage": {
+      "urls": [
+        "https://www.minimax.io/v1/token_plan/remains",
+        "https://api.minimax.io/v1/api/openplatform/coding_plan/remains"
+      ]
+    },
+    "transports": [
+      {
+        "format": "openai",
+        "baseUrl": "https://api.minimax.io/v1/chat/completions",
+        "auth": {
+          "combined": true,
+          "header": "Authorization",
+          "scheme": "bearer"
+        }
+      },
+      {
+        "format": "claude",
+        "baseUrl": "https://api.minimax.io/anthropic/v1/messages",
+        "urlSuffix": "?beta=true",
+        "headers": {
+          "Anthropic-Version": "2023-06-01",
+          "Anthropic-Beta": "claude-code-20250219,interleaved-thinking-2025-05-14"
+        },
+        "auth": {
+          "combined": true,
+          "header": "x-api-key",
+          "scheme": "raw"
+        }
+      }
+    ]
   },
   "ollama-local": {
     "baseUrl": "http://localhost:11434/api/chat",
+    "format": "ollama"
+  },
+  "ollama": {
+    "baseUrl": "https://ollama.com/api/chat",
+    "validateUrl": "https://ollama.com/api/tags",
     "format": "ollama"
   },
   "openai": {
@@ -539,14 +540,6 @@
         }
       }
     ]
-  },
-  "opencode": {
-    "baseUrl": "https://opencode.ai",
-    "headers": {
-      "x-opencode-client": "desktop"
-    },
-    "noAuth": true,
-    "format": "openai"
   },
   "opencode-go": {
     "baseUrl": "https://opencode.ai/zen/go/v1/chat/completions",
@@ -586,6 +579,14 @@
       }
     ]
   },
+  "opencode": {
+    "baseUrl": "https://opencode.ai",
+    "headers": {
+      "x-opencode-client": "desktop"
+    },
+    "noAuth": true,
+    "format": "openai"
+  },
   "perplexity-web": {
     "baseUrl": "https://www.perplexity.ai/rest/sse/perplexity_ask",
     "format": "perplexity-web",
@@ -601,13 +602,13 @@
     },
     "format": "openai"
   },
-  "vertex": {
-    "baseUrl": "https://aiplatform.googleapis.com",
-    "format": "vertex"
-  },
   "vertex-partner": {
     "baseUrl": "https://aiplatform.googleapis.com",
     "format": "openai"
+  },
+  "vertex": {
+    "baseUrl": "https://aiplatform.googleapis.com",
+    "format": "vertex"
   },
   "xai": {
     "baseUrl": "https://api.x.ai/v1/chat/completions",

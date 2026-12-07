@@ -11,6 +11,7 @@ import {
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider, isCustomEmbeddingProvider } from "@/shared/constants/providers";
 import { resolveKeyBaseUrl, withKeyBaseUrl, withoutKeyBaseUrl } from "@/shared/utils/connectionBaseUrl";
 import { isLocalRequest } from "@/dashboardGuard";
+import { revokeClaudeToken } from "@/lib/oauth/providers/claude.js";
 
 function normalizeProxyConfig(body = {}) {
   const hasAnyProxyField =
@@ -258,9 +259,21 @@ export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
 
+    const existing = await getProviderConnectionById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Connection not found" }, { status: 404 });
+    }
+
     const deleted = await deleteProviderConnection(id);
     if (!deleted) {
       return NextResponse.json({ error: "Connection not found" }, { status: 404 });
+    }
+
+    // Best-effort upstream revocation for Claude OAuth (matching Claude Code logout).
+    if (existing.provider === "claude" && existing.authType === "oauth") {
+      const token = existing.refreshToken || existing.accessToken;
+      const hint = existing.refreshToken ? "refresh_token" : "access_token";
+      if (token) revokeClaudeToken(token, hint).catch(() => {});
     }
 
     return NextResponse.json({ message: "Connection deleted successfully" });
