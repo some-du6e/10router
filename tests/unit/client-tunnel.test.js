@@ -432,4 +432,80 @@ describe("Client-only tunnels (Claude Code + Antigravity, default-on)", () => {
     expect(read.claudeCodeTunnelOnly).toBe(false);
     expect(read.antigravityTunnelOnly).toBe(false);
   });
+
+  it("replaces a tunnel-blocked fusion judge with an eligible panel model instead of failing 403", async () => {
+    const { db, handleChat } = await setup({
+      settings: {
+        comboStrategies: {
+          "fusion-blocked-judge": {
+            fallbackStrategy: "fusion",
+            judgeModel: "cc/claude-opus-5-5",
+          },
+        },
+      },
+    });
+    await db.createCombo({
+      name: "fusion-blocked-judge",
+      models: ["kiro/claude-opus-5-5", "anthropic/claude-opus-5-5"],
+    });
+
+    const res = await handleChat(
+      makeRequest("/v1/chat/completions", {
+        model: "fusion-blocked-judge",
+        messages: [{ role: "user", content: "hi" }],
+      }, { "user-agent": "cursor/1.0" }),
+    );
+    expect(res.status).toBe(200);
+    expect(coreCalls.calls.every((c) => c.provider !== "claude")).toBe(true);
+  });
+
+  it("preserves the structured 403 tunnel refusal envelope through parent fallback and fusion combos", async () => {
+    const { db, handleChat } = await setup({
+      settings: {
+        comboStrategies: {
+          "outer-fusion": { fallbackStrategy: "fusion" },
+        },
+      },
+    });
+    await db.createCombo({ name: "inner-cc", models: ["cc/claude-opus-5-5"] });
+    await db.createCombo({ name: "outer-fallback", models: ["inner-cc"] });
+    await db.createCombo({ name: "outer-fusion", models: ["inner-cc"] });
+
+    // Parent fallback combo on OpenAI format preserves code & type.
+    const fbOpenAi = await handleChat(
+      makeRequest("/v1/chat/completions", {
+        model: "outer-fallback",
+        messages: [{ role: "user", content: "hi" }],
+      }, { "user-agent": "cursor/1.0" }),
+    );
+    expect(fbOpenAi.status).toBe(403);
+    const fbOpenAiBody = await fbOpenAi.json();
+    expect(fbOpenAiBody.error?.code).toBe("claude_code_tunnel_only");
+    expect(fbOpenAiBody.error?.type).toBe("permission_error");
+
+    // Parent fallback combo on /v1/messages preserves Anthropic envelope.
+    const fbClaude = await handleChat(
+      makeRequest("/v1/messages", {
+        model: "outer-fallback",
+        max_tokens: 32,
+        messages: [{ role: "user", content: "hi" }],
+      }, { "user-agent": "Anthropic/JS 0.50.0", "anthropic-version": "2023-06-01" }),
+    );
+    expect(fbClaude.status).toBe(403);
+    const fbClaudeBody = await fbClaude.json();
+    expect(fbClaudeBody.type).toBe("error");
+    expect(fbClaudeBody.error?.type).toBe("permission_error");
+
+    // Parent fusion combo of tunnel-blocked nested combos returns 403, not 503.
+    const fusRes = await handleChat(
+      makeRequest("/v1/chat/completions", {
+        model: "outer-fusion",
+        messages: [{ role: "user", content: "hi" }],
+      }, { "user-agent": "cursor/1.0" }),
+    );
+    expect(fusRes.status).toBe(403);
+    const fusBody = await fusRes.json();
+    expect(fusBody.error?.code).toBe("claude_code_tunnel_only");
+    expect(coreCalls.calls).toHaveLength(0);
+  });
 });

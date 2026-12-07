@@ -117,6 +117,9 @@ interface RoutingFailure {
   // Each account's own failure on this request, in the pass that set this
   // entry. Empty when it reached no account (all locked, none configured).
   accountErrors?: AccountError[];
+  // Set when this member was refused by a client-only tunnel, so a parent
+  // combo where every expanded branch was tunnel-blocked preserves the 403.
+  tunnelBlocked?: ClientTunnelProvider[];
 }
 
 interface AccountError {
@@ -364,6 +367,28 @@ async function admittedChat(
   return respondWithEarlyHeaders({ run, sourceFormat, json, delayMs, signal: request.signal, log });
 }
 
+function eligibleFusionJudge(
+  judgeModel: string | undefined,
+  blockedTunnels: ReadonlySet<ClientTunnelProvider>,
+): string | undefined {
+  const trimmed = judgeModel?.trim();
+  if (!trimmed) return undefined;
+  const { models } = filterClientTunnelModels([trimmed], blockedTunnels);
+  return models.length ? trimmed : undefined;
+}
+
+function preserveAllTunnelBlockedRefusal(
+  response: Response,
+  failures: RoutingFailure[],
+  sourceFormat?: string | null,
+): Response {
+  if (response.ok || failures.length === 0) return response;
+  if (!failures.every((f) => f.tunnelBlocked && f.tunnelBlocked.length > 0)) return response;
+  const providers = failures.flatMap((f) => f.tunnelBlocked || []);
+  response.body?.cancel?.().catch(() => {});
+  return clientTunnelRefusal(providers, sourceFormat);
+}
+
 async function keepAllowedAndTunnelAdapterModels(
   apiKey: string | null,
   augmented: string[],
@@ -444,27 +469,31 @@ async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, re
 
     if (comboStrategy === "fusion") {
       log.info("CHAT", `Combo "${modelStr}" with ${comboModels.length} models (strategy: fusion)`);
-      const judgeModel = comboStrategies[comboKey]?.judgeModel;
+      const judgeModel = eligibleFusionJudge(comboStrategies[comboKey]?.judgeModel, blockedTunnels);
       return withComboLimitHold({
-        run: () => handleFusionChat({
-          body,
-          models: comboModels,
-          handleSingleModel: (b: ChatBody, m: string, isPanel?: boolean) => {
-            let cleanRawReq = clientRawRequest;
-            if (isPanel && clientRawRequest) {
-              const { tools, tool_choice, ...cleanBody } = clientRawRequest.body || {};
-              cleanRawReq = { ...clientRawRequest, body: cleanBody };
-            }
-            return handleSingleModelChat(b, m, cleanRawReq, request, apiKey, { allowHold: false, routingFailures, blockedBilling, signal, comboPath: [comboKey] });
-          },
-          log,
-          comboName: comboKey,
-          judgeModel,
-          tuning: comboStrategies[comboKey]?.fusionTuning,
-        }),
+        run: async () => {
+          const mark = routingFailures.length;
+          const res = await handleFusionChat({
+            body,
+            models: comboModels,
+            handleSingleModel: (b: ChatBody, m: string, isPanel?: boolean) => {
+              let cleanRawReq = clientRawRequest;
+              if (isPanel && clientRawRequest) {
+                const { tools, tool_choice, ...cleanBody } = clientRawRequest.body || {};
+                cleanRawReq = { ...clientRawRequest, body: cleanBody };
+              }
+              return handleSingleModelChat(b, m, cleanRawReq, request, apiKey, { allowHold: false, routingFailures, blockedBilling, signal, comboPath: [comboKey] });
+            },
+            log,
+            comboName: comboKey,
+            judgeModel,
+            tuning: comboStrategies[comboKey]?.fusionTuning,
+          });
+          return preserveAllTunnelBlockedRefusal(res, routingFailures.slice(mark), sourceFormat);
+        },
         // The final answer comes from a panel model or the judge, so either
         // may be the one whose response shape the client sees.
-        models: judgeModel?.trim() ? [...comboModels, judgeModel.trim()] : comboModels,
+        models: judgeModel ? [...comboModels, judgeModel] : comboModels,
         body, modelStr, request, apiKey, clientRawRequest, routingFailures, signal,
       });
     }
@@ -472,18 +501,22 @@ async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, re
     const comboStickyLimit = settings.comboStickyRoundRobinLimit;
     log.info("CHAT", `Combo "${modelStr}" with ${augmentedModels.length} models (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
     return withComboLimitHold({
-      run: () => handleComboChat({
-        body,
-        models: augmentedModels,
-        handleSingleModel: withCapacityAdapterStripping(
-          (b: ChatBody, m: string) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey, { allowHold: false, routingFailures, blockedBilling, signal, comboPath: [comboKey] }),
-          adapterAdded
-        ),
-        log,
-        comboName: comboKey,
-        comboStrategy,
-        comboStickyLimit
-      }),
+      run: async () => {
+        const mark = routingFailures.length;
+        const res = await handleComboChat({
+          body,
+          models: augmentedModels,
+          handleSingleModel: withCapacityAdapterStripping(
+            (b: ChatBody, m: string) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey, { allowHold: false, routingFailures, blockedBilling, signal, comboPath: [comboKey] }),
+            adapterAdded
+          ),
+          log,
+          comboName: comboKey,
+          comboStrategy,
+          comboStickyLimit
+        });
+        return preserveAllTunnelBlockedRefusal(res, routingFailures.slice(mark), sourceFormat);
+      },
       models: augmentedModels, body, modelStr, request, apiKey, clientRawRequest, routingFailures, signal,
     });
   }
@@ -888,7 +921,7 @@ async function routeSingleModelChat(
         const errorMsg = filteredNested.removedProviders.length === 1
           ? getClientTunnelSpec(filteredNested.removedProviders[0])?.errorMessage
           : `Client-only tunnel blocked all targets in combo "${comboKey}"`;
-        routingFailures.push({ limited: false, unconfigured: true, error: errorMsg });
+        routingFailures.push({ limited: false, unconfigured: true, error: errorMsg, tunnelBlocked: filteredNested.removedProviders });
         log.warn("CHAT", `Combo "${comboKey}": blocked by client tunnel (${filteredNested.removedProviders.join(", ")})`);
         return clientTunnelRefusal(filteredNested.removedProviders, effectiveSourceFormat);
       }
@@ -908,7 +941,9 @@ async function routeSingleModelChat(
 
       if (comboStrategy === "fusion") {
         log.info("CHAT", `Combo "${modelStr}" with ${activeComboModels.length} models (strategy: fusion)`);
-        return handleFusionChat({
+        const nestedJudge = eligibleFusionJudge(comboStrategies[comboKey]?.judgeModel, nestedBlockedTunnels);
+        const mark = routingFailures.length;
+        const res = await handleFusionChat({
           body,
           models: activeComboModels,
           handleSingleModel: (b: ChatBody, m: string, isPanel?: boolean) => {
@@ -921,14 +956,16 @@ async function routeSingleModelChat(
           },
           log,
           comboName: comboKey,
-          judgeModel: comboStrategies[comboKey]?.judgeModel,
+          judgeModel: nestedJudge,
           tuning: comboStrategies[comboKey]?.fusionTuning,
         });
+        return preserveAllTunnelBlockedRefusal(res, routingFailures.slice(mark), effectiveSourceFormat);
       }
 
       const comboStickyLimit = chatSettings.comboStickyRoundRobinLimit;
       log.info("CHAT", `Combo "${modelStr}" with ${augmentedModels.length} models (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
-      return handleComboChat({
+      const mark = routingFailures.length;
+      const res = await handleComboChat({
         body,
         models: augmentedModels,
         handleSingleModel: withCapacityAdapterStripping(
@@ -940,6 +977,7 @@ async function routeSingleModelChat(
         comboStrategy,
         comboStickyLimit
       });
+      return preserveAllTunnelBlockedRefusal(res, routingFailures.slice(mark), effectiveSourceFormat);
     }
     routingFailures.push({ limited: false, unconfigured: true });
     log.warn("CHAT", "Invalid model format", { model: modelStr });
@@ -969,7 +1007,7 @@ async function routeSingleModelChat(
       sourceFormat: effectiveSourceFormat,
     });
     if (blockedSpec) {
-      routingFailures.push({ limited: false, unconfigured: true, error: blockedSpec.errorMessage });
+      routingFailures.push({ limited: false, unconfigured: true, error: blockedSpec.errorMessage, tunnelBlocked: [blockedSpec.provider] });
       log.warn("CHAT", `${provider}/${model}: blocked by ${blockedSpec.label} tunnel (non-${blockedSpec.label} client)`);
       return clientTunnelRefusal(blockedSpec.provider, effectiveSourceFormat);
     }

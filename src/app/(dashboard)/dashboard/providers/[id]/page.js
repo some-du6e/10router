@@ -135,6 +135,7 @@ export default function ProviderDetailPage() {
   const [clientTunnelOnly, setClientTunnelOnly] = useState(true);
   const [clientTunnelSaving, setClientTunnelSaving] = useState(false);
   const [clientTunnelError, setClientTunnelError] = useState("");
+  const clientTunnelGenRef = useRef(0);
   const clientTunnelConfig = CLIENT_TUNNEL_CONFIG[providerId] || null;
   const [suggestedModels, setSuggestedModels] = useState([]);
   const [liveCatalog, setLiveCatalog] = useState(null); // { providerId, models, meta, unsupported }
@@ -383,6 +384,7 @@ export default function ProviderDetailPage() {
   }, [providerId]);
 
   const fetchConnections = useCallback(async () => {
+    const tunnelGen = clientTunnelGenRef.current;
     try {
       const [connectionsRes, nodesRes, proxyPoolsRes, settingsRes, lifespans] = await Promise.all([
         fetch("/api/providers", { cache: "no-store" }),
@@ -399,7 +401,7 @@ export default function ProviderDetailPage() {
         setSettingsLoaded(true);
         setSettingsLoadError("");
         const tunnelKey = CLIENT_TUNNEL_CONFIG[providerId]?.settingsKey;
-        if (tunnelKey) {
+        if (tunnelKey && tunnelGen === clientTunnelGenRef.current) {
           setClientTunnelOnly(settingsData[tunnelKey] !== false);
         }
       } else {
@@ -567,11 +569,14 @@ export default function ProviderDetailPage() {
 
   const handleClientTunnelToggle = async (next) => {
     if (!clientTunnelConfig || !settingsLoaded || clientTunnelSaving) return;
+    const saveGen = ++clientTunnelGenRef.current;
     setClientTunnelSaving(true);
     setClientTunnelError("");
     try {
       const saved = await api.patch("/api/settings", { [clientTunnelConfig.settingsKey]: next });
-      setClientTunnelOnly(saved?.[clientTunnelConfig.settingsKey] !== false);
+      if (saveGen === clientTunnelGenRef.current) {
+        setClientTunnelOnly(saved?.[clientTunnelConfig.settingsKey] !== false);
+      }
     } catch (error) {
       setClientTunnelError(error?.message || `Failed to save ${clientTunnelConfig.title} setting`);
     } finally {
