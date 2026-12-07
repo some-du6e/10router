@@ -37,6 +37,9 @@ const DEFAULT_SETTINGS = {
   // Restrict the Claude Code OAuth upstream (`claude` / `cc`) to genuine
   // Claude Code clients speaking the Anthropic Messages API. On by default.
   claudeCodeTunnelOnly: true,
+  // Restrict the Antigravity OAuth upstream (`antigravity` / `ag`) to genuine
+  // Antigravity clients (CLI, App, IDE). On by default.
+  antigravityTunnelOnly: true,
   // Rate-limit hold: instead of failing when a provider limit is hit, keep the
   // client's stream open, print a status line, and retry when the limit resets.
   // Per-API-key `limitHold` overrides this; keyless requests use it directly.

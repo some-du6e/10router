@@ -35,6 +35,23 @@ const AUTO_PING_SETTINGS_KEYS = {
   codex: "codexAutoPing",
 };
 
+const CLIENT_TUNNEL_CONFIG = {
+  claude: {
+    settingsKey: "claudeCodeTunnelOnly",
+    title: "Claude Code Tunnel",
+    badgeOn: "Claude Code only",
+    description:
+      "Only allow Claude Code clients to route through Claude Code OAuth accounts (lossless Messages API passthrough). Other clients skip it in combos or receive HTTP 403.",
+  },
+  antigravity: {
+    settingsKey: "antigravityTunnelOnly",
+    title: "Antigravity Tunnel",
+    badgeOn: "Antigravity only",
+    description:
+      "Only allow Antigravity clients (CLI, App, IDE) to route through Antigravity OAuth accounts. Other clients skip it in combos or receive HTTP 403.",
+  },
+};
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -115,9 +132,10 @@ export default function ProviderDetailPage() {
   const [autoPing, setAutoPing] = useState({ enabled: false, connections: {} });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settingsLoadError, setSettingsLoadError] = useState("");
-  const [claudeCodeTunnelOnly, setClaudeCodeTunnelOnly] = useState(true);
-  const [claudeTunnelSaving, setClaudeTunnelSaving] = useState(false);
-  const [claudeTunnelError, setClaudeTunnelError] = useState("");
+  const [clientTunnelOnly, setClientTunnelOnly] = useState(true);
+  const [clientTunnelSaving, setClientTunnelSaving] = useState(false);
+  const [clientTunnelError, setClientTunnelError] = useState("");
+  const clientTunnelConfig = CLIENT_TUNNEL_CONFIG[providerId] || null;
   const [suggestedModels, setSuggestedModels] = useState([]);
   const [liveCatalog, setLiveCatalog] = useState(null); // { providerId, models, meta, unsupported }
   const [refreshingModels, setRefreshingModels] = useState(false);
@@ -380,7 +398,10 @@ export default function ProviderDetailPage() {
       if (settingsRes.ok) {
         setSettingsLoaded(true);
         setSettingsLoadError("");
-        setClaudeCodeTunnelOnly(settingsData.claudeCodeTunnelOnly !== false);
+        const tunnelKey = CLIENT_TUNNEL_CONFIG[providerId]?.settingsKey;
+        if (tunnelKey) {
+          setClientTunnelOnly(settingsData[tunnelKey] !== false);
+        }
       } else {
         setSettingsLoaded(false);
         const errBody = await settingsRes.json().catch(() => null);
@@ -544,17 +565,17 @@ export default function ProviderDetailPage() {
     saveAutoPing({ ...autoPing, connections: { ...autoPing.connections, [connectionId]: on } });
   };
 
-  const handleClaudeCodeTunnelToggle = async (next) => {
-    if (!settingsLoaded || claudeTunnelSaving) return;
-    setClaudeTunnelSaving(true);
-    setClaudeTunnelError("");
+  const handleClientTunnelToggle = async (next) => {
+    if (!clientTunnelConfig || !settingsLoaded || clientTunnelSaving) return;
+    setClientTunnelSaving(true);
+    setClientTunnelError("");
     try {
-      const saved = await api.patch("/api/settings", { claudeCodeTunnelOnly: next });
-      setClaudeCodeTunnelOnly(saved?.claudeCodeTunnelOnly !== false);
+      const saved = await api.patch("/api/settings", { [clientTunnelConfig.settingsKey]: next });
+      setClientTunnelOnly(saved?.[clientTunnelConfig.settingsKey] !== false);
     } catch (error) {
-      setClaudeTunnelError(error?.message || "Failed to save Claude Code tunnel setting");
+      setClientTunnelError(error?.message || `Failed to save ${clientTunnelConfig.title} setting`);
     } finally {
-      setClaudeTunnelSaving(false);
+      setClientTunnelSaving(false);
     }
   };
 
@@ -1703,7 +1724,7 @@ export default function ProviderDetailPage() {
 
 
 
-      {providerId === "claude" && (
+      {clientTunnelConfig && (
         <Card>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 min-w-0">
@@ -1712,30 +1733,30 @@ export default function ProviderDetailPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm font-semibold text-text-main">Claude Code Tunnel</h2>
-                  <Badge variant={claudeCodeTunnelOnly ? "success" : "default"} size="sm">
-                    {claudeCodeTunnelOnly ? "Claude Code only" : "All clients"}
+                  <h2 className="text-sm font-semibold text-text-main">{clientTunnelConfig.title}</h2>
+                  <Badge variant={clientTunnelOnly ? "success" : "default"} size="sm">
+                    {clientTunnelOnly ? clientTunnelConfig.badgeOn : "All clients"}
                   </Badge>
                 </div>
                 <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                  Only allow Claude Code clients to route through Claude Code OAuth accounts (lossless Messages API passthrough). Other clients skip it in combos or receive HTTP 403.
+                  {clientTunnelConfig.description}
                 </p>
                 {settingsLoadError && (
                   <p role="alert" className="text-xs text-red-500 mt-1.5">
                     Could not load settings ({settingsLoadError}); toggle is locked until settings load.
                   </p>
                 )}
-                {claudeTunnelError && (
-                  <p role="alert" className="text-xs text-red-500 mt-1.5">{claudeTunnelError}</p>
+                {clientTunnelError && (
+                  <p role="alert" className="text-xs text-red-500 mt-1.5">{clientTunnelError}</p>
                 )}
               </div>
             </div>
             <div className="shrink-0">
               <Toggle
-                checked={claudeCodeTunnelOnly}
-                onChange={handleClaudeCodeTunnelToggle}
-                disabled={!settingsLoaded || claudeTunnelSaving}
-                ariaLabel="Claude Code Tunnel"
+                checked={clientTunnelOnly}
+                onChange={handleClientTunnelToggle}
+                disabled={!settingsLoaded || clientTunnelSaving}
+                ariaLabel={clientTunnelConfig.title}
               />
             </div>
           </div>

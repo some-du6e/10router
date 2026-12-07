@@ -142,11 +142,10 @@ export async function PATCH(request) {
       body[key] = clean;
     }
 
-    if (
-      Object.prototype.hasOwnProperty.call(body, "claudeCodeTunnelOnly") &&
-      typeof body.claudeCodeTunnelOnly !== "boolean"
-    ) {
-      return NextResponse.json({ error: "Invalid claudeCodeTunnelOnly: must be a boolean" }, { status: 400 });
+    for (const key of ["claudeCodeTunnelOnly", "antigravityTunnelOnly"]) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && typeof body[key] !== "boolean") {
+        return NextResponse.json({ error: `Invalid ${key}: must be a boolean` }, { status: 400 });
+      }
     }
 
     if (Object.prototype.hasOwnProperty.call(body, "globalProxyPoolId")) {

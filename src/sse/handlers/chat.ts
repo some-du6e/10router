@@ -63,13 +63,13 @@ import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
 import { finalizeRoutingError } from "../services/finalRoutingError.js";
 import { detectClientTool } from "open-sse/utils/clientDetector.js";
 import {
-  CLAUDE_CODE_TUNNEL_ERROR,
-  claudeCodeTunnelRefusal,
-  filterClaudeTunnelModels,
-  isClaudeCodeTunnelBlocked,
-  isClaudeCodeTunnelClient,
-  isClaudeCodeTunnelEnabled,
-} from "../services/claudeCodeTunnel.js";
+  blockedClientTunnels,
+  clientTunnelRefusal,
+  filterClientTunnelModels,
+  getBlockedClientTunnel,
+  getClientTunnelSpec,
+} from "../services/clientTunnel.js";
+import type { ClientTunnelProvider } from "../services/clientTunnel.js";
 import { sanitizeNodeQuirks } from "@/shared/utils/nodeQuirks.js";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers.js";
 import { recordEndpointRequests } from "@/lib/endpointRequestLog.js";
@@ -102,6 +102,7 @@ type ChatSettings = Omit<Awaited<ReturnType<typeof getSettings>>, "comboStrategi
   comboStrategies?: Record<string, ComboStrategyConfig>;
   ccFilterNaming?: boolean;
   claudeCodeTunnelOnly?: boolean;
+  antigravityTunnelOnly?: boolean;
   providerThinking?: Record<string, unknown>;
 };
 
@@ -367,24 +368,27 @@ async function keepAllowedAndTunnelAdapterModels(
   apiKey: string | null,
   augmented: string[],
   base: string[],
-  claudeTunnelBlocked: boolean,
+  blockedTunnels: ReadonlySet<ClientTunnelProvider>,
 ): Promise<string[]> {
   const allowed = (await keepAllowedAdapterModels(apiKey, augmented, base)) as string[];
-  if (!claudeTunnelBlocked) return allowed;
+  if (blockedTunnels.size === 0) return allowed;
   const baseSet = new Set(base);
   const added = allowed.filter((m) => !baseSet.has(m));
   if (added.length === 0) return allowed;
-  const { models: keptAdded, removedAny } = filterClaudeTunnelModels(added, true);
-  if (!removedAny) return allowed;
+  const { models: keptAdded, removedProviders } = filterClientTunnelModels(added, blockedTunnels);
+  if (removedProviders.length === 0) return allowed;
   const keptAddedSet = new Set(keptAdded);
   return allowed.filter((m) => baseSet.has(m) || keptAddedSet.has(m));
 }
 
 async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, request, apiKey, routingFailures, signal = null, ingressCombo = null, sourceFormat }: RoutedChatArgs): Promise<Response> {
   const requiredCapabilities = detectRequiredCapabilities(body);
-  const claudeTunnelBlocked =
-    isClaudeCodeTunnelEnabled(settings) &&
-    !isClaudeCodeTunnelClient({ headers: request?.headers ?? clientRawRequest?.headers, body, sourceFormat });
+  const blockedTunnels = blockedClientTunnels({
+    settings,
+    headers: request?.headers ?? clientRawRequest?.headers,
+    body,
+    sourceFormat,
+  });
 
   // Check if model is a combo (has multiple models with fallback). A bare id
   // with no combo or alias falls back across every provider serving it, from
@@ -405,11 +409,11 @@ async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, re
       resolved = null;
     }
   }
-  if (resolved && claudeTunnelBlocked) {
-    const filtered = filterClaudeTunnelModels(resolved, true);
-    if (filtered.removedAny && filtered.models.length === 0) {
-      log.warn("CHAT", `${modelStr}: blocked by Claude Code tunnel (all targets use claude/cc)`);
-      return claudeCodeTunnelRefusal(sourceFormat);
+  if (resolved && blockedTunnels.size > 0) {
+    const filtered = filterClientTunnelModels(resolved, blockedTunnels);
+    if (filtered.removedProviders.length > 0 && filtered.models.length === 0) {
+      log.warn("CHAT", `${modelStr}: blocked by client tunnel (${filtered.removedProviders.join(", ")})`);
+      return clientTunnelRefusal(filtered.removedProviders, sourceFormat);
     }
     resolved = filtered.models;
   }
@@ -434,7 +438,7 @@ async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, re
       apiKey,
       augmentModelsWithCapacityAdapter(comboModels, requiredCapabilities, settings),
       comboModels,
-      claudeTunnelBlocked,
+      blockedTunnels,
     );
     const adapterAdded = augmentedModels.filter((m: string) => !comboModels.includes(m));
 
@@ -493,7 +497,7 @@ async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, re
     apiKey,
     augmentModelsWithCapacityAdapter([modelStr], requiredCapabilities, settings),
     [modelStr],
-    claudeTunnelBlocked,
+    blockedTunnels,
   );
   if (soloAugmented.length > 1) {
     const adapterAdded = soloAugmented.filter((m: string) => m !== modelStr);
@@ -555,14 +559,17 @@ interface IngressComboArgs extends Omit<RoutedChatArgs, "ingressCombo"> {
  */
 async function routeIngressCombo({ body, modelStr, settings, clientRawRequest, request, apiKey, routingFailures, signal = null, requiredCapabilities, models, home, sourceFormat }: IngressComboArgs): Promise<Response> {
   const blockedBilling = blockedBillingSets(settings);
-  const claudeTunnelBlocked =
-    isClaudeCodeTunnelEnabled(settings) &&
-    !isClaudeCodeTunnelClient({ headers: request?.headers ?? clientRawRequest?.headers, body, sourceFormat });
+  const blockedTunnels = blockedClientTunnels({
+    settings,
+    headers: request?.headers ?? clientRawRequest?.headers,
+    body,
+    sourceFormat,
+  });
   const augmentedModels = await keepAllowedAndTunnelAdapterModels(
     apiKey,
     augmentModelsWithCapacityAdapter(models, requiredCapabilities, settings),
     models,
-    claudeTunnelBlocked,
+    blockedTunnels,
   );
   const adapterAdded = augmentedModels.filter((m: string) => !models.includes(m));
   const comboKey = comboLookupName(modelStr);
@@ -870,14 +877,20 @@ async function routeSingleModelChat(
       const nestedPath = [...comboPath, comboKey];
       const chatSettings = (await getSettings()) as ChatSettings;
       const effectiveSourceFormat = sourceFormatOverride || detectFormat(body);
-      const nestedTunnelBlocked =
-        isClaudeCodeTunnelEnabled(chatSettings) &&
-        !isClaudeCodeTunnelClient({ headers: request?.headers ?? clientRawRequest?.headers, body, sourceFormat: effectiveSourceFormat });
-      const filteredNested = filterClaudeTunnelModels(comboModels, nestedTunnelBlocked);
-      if (filteredNested.removedAny && filteredNested.models.length === 0) {
-        routingFailures.push({ limited: false, unconfigured: true, error: CLAUDE_CODE_TUNNEL_ERROR });
-        log.warn("CHAT", `Combo "${comboKey}": blocked by Claude Code tunnel (all targets use claude/cc)`);
-        return claudeCodeTunnelRefusal(effectiveSourceFormat);
+      const nestedBlockedTunnels = blockedClientTunnels({
+        settings: chatSettings,
+        headers: request?.headers ?? clientRawRequest?.headers,
+        body,
+        sourceFormat: effectiveSourceFormat,
+      });
+      const filteredNested = filterClientTunnelModels(comboModels, nestedBlockedTunnels);
+      if (filteredNested.removedProviders.length > 0 && filteredNested.models.length === 0) {
+        const errorMsg = filteredNested.removedProviders.length === 1
+          ? getClientTunnelSpec(filteredNested.removedProviders[0])?.errorMessage
+          : `Client-only tunnel blocked all targets in combo "${comboKey}"`;
+        routingFailures.push({ limited: false, unconfigured: true, error: errorMsg });
+        log.warn("CHAT", `Combo "${comboKey}": blocked by client tunnel (${filteredNested.removedProviders.join(", ")})`);
+        return clientTunnelRefusal(filteredNested.removedProviders, effectiveSourceFormat);
       }
       const activeComboModels = filteredNested.models;
       // Check for combo-specific strategy first, fallback to global
@@ -889,7 +902,7 @@ async function routeSingleModelChat(
         apiKey,
         augmentModelsWithCapacityAdapter(activeComboModels, requiredCapabilities, chatSettings),
         activeComboModels,
-        nestedTunnelBlocked,
+        nestedBlockedTunnels,
       );
       const adapterAdded = augmentedModels.filter((m: string) => !activeComboModels.includes(m));
 
@@ -946,20 +959,19 @@ async function routeSingleModelChat(
   }
 
   const effectiveSourceFormat = sourceFormatOverride || detectFormat(body);
-  if (provider === "claude") {
+  if (getClientTunnelSpec(provider)) {
     const tunnelSettings = (await getSettings()) as ChatSettings;
-    if (
-      isClaudeCodeTunnelBlocked({
-        provider,
-        settings: tunnelSettings,
-        headers: request?.headers ?? clientRawRequest?.headers,
-        body,
-        sourceFormat: effectiveSourceFormat,
-      })
-    ) {
-      routingFailures.push({ limited: false, unconfigured: true, error: CLAUDE_CODE_TUNNEL_ERROR });
-      log.warn("CHAT", `${provider}/${model}: blocked by Claude Code tunnel (non-Claude Code client)`);
-      return claudeCodeTunnelRefusal(effectiveSourceFormat);
+    const blockedSpec = getBlockedClientTunnel({
+      provider,
+      settings: tunnelSettings,
+      headers: request?.headers ?? clientRawRequest?.headers,
+      body,
+      sourceFormat: effectiveSourceFormat,
+    });
+    if (blockedSpec) {
+      routingFailures.push({ limited: false, unconfigured: true, error: blockedSpec.errorMessage });
+      log.warn("CHAT", `${provider}/${model}: blocked by ${blockedSpec.label} tunnel (non-${blockedSpec.label} client)`);
+      return clientTunnelRefusal(blockedSpec.provider, effectiveSourceFormat);
     }
   }
 

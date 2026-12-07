@@ -508,6 +508,42 @@ describe("provider page Claude Code Tunnel toggle", () => {
     await tunnelToggle(render()).props.onChange(false);
     expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toEqual([]);
   });
+
+  it("shows and persists Antigravity Tunnel on the Antigravity provider page", async () => {
+    const agImports = {
+      ...claudeImports,
+      "next/navigation": { useParams: () => ({ id: "antigravity" }), useRouter: () => ({ push: vi.fn() }) },
+      "@/shared/constants/providers": {
+        OAUTH_PROVIDERS: { antigravity: { id: "antigravity", name: "Antigravity", color: "#4285F4" } },
+        APIKEY_PROVIDERS: {}, FREE_PROVIDERS: {}, FREE_TIER_PROVIDERS: {}, WEB_COOKIE_PROVIDERS: {}, AI_PROVIDERS: {},
+        getProviderAlias: () => "ag", isOpenAICompatibleProvider: () => false, isAnthropicCompatibleProvider: () => false,
+      },
+    };
+    const agToggle = (tree) => elements(tree, (el) => el.type === "Toggle" && el.props.ariaLabel === "Antigravity Tunnel")[0];
+    const fetch = vi.fn(async (url, init = {}) => {
+      if (url === "/api/settings" && init.method === "PATCH") {
+        const body = JSON.parse(init.body);
+        return Response.json({ antigravityTunnelOnly: body.antigravityTunnelOnly });
+      }
+      if (url === "/api/settings") return Response.json({ antigravityTunnelOnly: true });
+      if (url === "/api/providers") return Response.json({ connections: [] });
+      if (url === "/api/provider-nodes") return Response.json({ nodes: [] });
+      if (url.startsWith("/api/proxy-pools")) return Response.json({ proxyPools: [] });
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const page = dashboardComponent(providerPath, agImports);
+    const render = () => page.render({});
+    render();
+    await vi.waitFor(() => expect(agToggle(render())?.props.disabled).toBe(false));
+    expect(agToggle(render()).props.checked).toBe(true);
+
+    await agToggle(render()).props.onChange(false);
+    expect(agToggle(render()).props.checked).toBe(false);
+    const patchCalls = fetch.mock.calls.filter(([u, init]) => u === "/api/settings" && init?.method === "PATCH");
+    expect(patchCalls).toHaveLength(1);
+    expect(JSON.parse(patchCalls[0][1].body)).toEqual({ antigravityTunnelOnly: false });
+  });
 });
 
 describe("Cowork combo create", () => {

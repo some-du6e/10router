@@ -22,6 +22,7 @@ const defaultSettingsJSON = `{
   "stickyRoundRobinLimit": 3,
   "codexSessionAffinity": false,
   "claudeCodeTunnelOnly": true,
+  "antigravityTunnelOnly": true,
   "limitHoldEnabled": false,
   "limitHoldOnPinned": false,
   "providerStrategies": {},
