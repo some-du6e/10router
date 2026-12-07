@@ -47,18 +47,24 @@ describe("planCanServeModel", () => {
   it("keeps a free account off the models it cannot run", () => {
     expect(planCanServeModel("codex", free, "gpt-5.6-sol")).toBe(false);
     expect(planCanServeModel("codex", free, "gpt-5.6-sol-review")).toBe(false);
+    expect(planCanServeModel("codex", free, "gpt-6-sol")).toBe(false);
+    expect(planCanServeModel("codex", free, "gpt-6-astra")).toBe(false);
   });
 
   it("still serves the free-tier models from a free account", () => {
     expect(planCanServeModel("codex", free, "gpt-5.6-luna")).toBe(true);
     expect(planCanServeModel("codex", free, "gpt-5.6-terra")).toBe(true);
     expect(planCanServeModel("codex", free, "gpt-5.6-terra-review")).toBe(true);
+    expect(planCanServeModel("codex", free, "gpt-6-luna")).toBe(true);
+    expect(planCanServeModel("codex", free, "gpt-reserve")).toBe(true);
+    expect(planCanServeModel("codex", free, "codex-auto-review")).toBe(true);
   });
 
   it("keeps a free account on a free-tier model carrying an effort suffix", () => {
     expect(planCanServeModel("codex", free, "gpt-5.6-terra-high")).toBe(true);
     expect(planCanServeModel("codex", free, "gpt-5.6-luna-low")).toBe(true);
     expect(planCanServeModel("codex", free, "gpt-5.6-luna-xhigh")).toBe(true);
+    expect(planCanServeModel("codex", free, "gpt-6-luna-xhigh")).toBe(true);
   });
 
   it("still skips a model a free account cannot run, suffix or not", () => {

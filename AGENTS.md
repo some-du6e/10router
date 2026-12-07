@@ -62,6 +62,9 @@ Test real behavior by importing production code. Keep static checks to cross-tab
 ### Provider registry (`open-sse/providers/registry/`)
 One file per provider, starting from `open-sse/providers/REGISTRY_TEMPLATE.js`, with models in `open-sse/config/providerModels.js`. `index.js` is generated: rerun `scripts/generate-registry-index.mjs` after adding a file. Write an executor only for an upstream that is not OpenAI-compatible.
 
+### Provider OAuth & client contracts
+When implementing, updating, or debugging OAuth or upstream client behavior for provider X, always decompile or inspect the official X client binary or package installed on the host (e.g., `agy` for Antigravity, `codex`, `claude`, `kiro`, `qoder`, `grok`) before editing. Verify the live authorize/token/userinfo/API endpoints, client ID and secret, scopes, PKCE/query parameters, `User-Agent`, and required headers directly from the binary or bundle, and update its conformance baseline (such as `tests/__baseline__/agy-conformance.json`) when the contract changes.
+
 ### Persistence
 State lives in SQLite under `src/lib/db/` (the old `db.json` is gone). `driver.js` picks an adapter: on Bun, `bun:sqlite` then `sql.js`; on Node, `better-sqlite3` then `node:sqlite` then `sql.js`. With `GATEWAY_MODE=native` it never falls back to `sql.js`, which would overwrite the Go gateway's writes. `better-sqlite3` is in `optionalDependencies` so installs succeed without build tools.
 - Import from `@/lib/db/index.js`. `src/lib/localDb.js` is a compatibility shim. Per-entity logic lives in `src/lib/db/repos/`, migrations in `src/lib/db/migrations/`.

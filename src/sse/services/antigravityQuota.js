@@ -6,8 +6,23 @@
 
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
+import { getModelUpstreamId } from "open-sse/config/providerModels.js";
+import { stripThinkingSuffix } from "open-sse/translator/concerns/thinkingUnified.js";
 import { getAntigravityUsage } from "open-sse/services/usage/google.js";
 import * as log from "../utils/logger.js";
+
+/**
+ * Look up a model's entry in an Antigravity quotas map, falling back from a
+ * public/bare alias (e.g. "gemini-4-neon" or "gemini-3.8-flash-high") to its
+ * resolved upstream model ID ("gemini-4-neon-high", "gemini-3.8-flash-tiered").
+ */
+export function getAntigravityQuotaForModel(quotas, model) {
+  if (!quotas || !model) return undefined;
+  if (quotas[model]) return quotas[model];
+  const upstream = stripThinkingSuffix(getModelUpstreamId("antigravity", model));
+  if (upstream && upstream !== model && quotas[upstream]) return quotas[upstream];
+  return undefined;
+}
 
 // In-memory cache: connectionId → { [modelId]: { remainingPercentage, resetAt } }
 const quotaCache = new Map();
@@ -136,7 +151,10 @@ export async function handleAntigravityQuotaError(connectionId, status, model, a
 
   // Throttle applies to error paths too: one quota request per account/30s.
   // The first 409/429 populates cache; concurrent or repeated errors reuse it.
-  const quota = (await refreshAntigravityQuota(connectionId, accessToken, providerSpecificData))?.[model];
+  const quota = getAntigravityQuotaForModel(
+    await refreshAntigravityQuota(connectionId, accessToken, providerSpecificData),
+    model,
+  );
 
   // Strike breaker: count every 429 whose quota reading is either optimistic
   // (remaining > 0) or unavailable (quota API 403/error). 3 within the window

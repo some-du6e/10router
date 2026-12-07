@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { parseQuotaData } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils.js";
 import { getModelsByProviderId } from "@/shared/constants/models.js";
+import { getModelUpstreamId } from "../../open-sse/config/providerModels.js";
+import { applyThinking } from "../../open-sse/translator/concerns/thinkingUnified.js";
 import antigravityRegistry from "../../open-sse/providers/registry/antigravity.js";
 import { getCapabilitiesForModel } from "../../open-sse/providers/capabilities.js";
 import { getPricingForModel } from "../../open-sse/providers/pricing.js";
@@ -230,17 +232,42 @@ describe("Antigravity quota summary and dashboard grouping", () => {
 
   it("exposes current Antigravity catalog models with capabilities and pricing", () => {
     const ids = antigravityRegistry.models.map((m) => m.id);
+    expect(ids).toContain("gemini-4-neon-xhigh");
+    expect(ids).toContain("gemini-4-neon-high");
+    expect(ids).toContain("gemini-4-neon-medium");
+    expect(ids).toContain("gemini-4-neon-low");
+    expect(ids).toContain("gemini-4-neon");
+    expect(ids).toContain("gemini-4-carbon-high");
+    expect(ids).toContain("gemini-4-carbon");
+    expect(ids).toContain("gemini-4-hydrogen-xhigh");
+    expect(ids).toContain("gemini-4-hydrogen-high");
+    expect(ids).toContain("gemini-4-hydrogen");
     expect(ids).toContain("claude-opus-5-5-high");
     expect(ids).toContain("claude-opus-5-5-medium");
     expect(ids).toContain("claude-opus-5-5-low");
+    expect(ids).toContain("claude-opus-5-5");
     expect(ids).toContain("claude-sonnet-5-5-high");
     expect(ids).toContain("claude-sonnet-5-5-medium");
     expect(ids).toContain("claude-sonnet-5-5-low");
+    expect(ids).toContain("claude-sonnet-5-5");
     expect(ids).toContain("gemini-4-hydrogen-sonar");
     expect(ids).toContain("gemini-3.5-flash-lite");
     expect(ids).toContain("gemini-3.1-flash-lite");
     expect(ids).not.toContain("claude-opus-4-6-thinking");
     expect(ids).not.toContain("claude-sonnet-4-6");
+
+    expect(getModelUpstreamId("ag", "gemini-4-neon")).toBe("gemini-4-neon-high");
+    expect(getModelUpstreamId("ag", "gemini-4-carbon")).toBe("gemini-4-carbon-high");
+    expect(getModelUpstreamId("ag", "gemini-4-hydrogen")).toBe("gemini-4-hydrogen-high");
+    expect(getModelUpstreamId("ag", "claude-opus-5-5")).toBe("claude-opus-5-5-high");
+    expect(getModelUpstreamId("ag", "claude-sonnet-5-5")).toBe("claude-sonnet-5-5-high");
+
+    const g4Body = { request: { generationConfig: {} } };
+    applyThinking("antigravity", "gemini-4-neon-low", g4Body, "antigravity", { mode: "none" });
+    expect(g4Body.request.generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: "low",
+      includeThoughts: true,
+    });
 
     const visibleIds = getModelsByProviderId("antigravity").map((m) => m.id);
     expect(visibleIds).toContain("claude-opus-5-5-high");

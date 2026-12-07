@@ -17,6 +17,7 @@ const {
 } = await import("@/lib/modelDiscovery/parsers.js");
 const { getDiscoveryCacheFile } = await import("@/lib/modelDiscovery/cache.js");
 const {
+  CODEX_CLIENT_VERSION,
   discoverProviderModels,
   getDiscoveryStatus,
   resetModelDiscoveryState,
@@ -108,11 +109,14 @@ describe("model discovery parsers and filters", () => {
         "disabled-1": { displayName: "Disabled", disabled: true },
         "gemini-2.5-flash": { displayName: "Gemini Flash" },
         "gemini-3.5-flash-lite": { displayName: "Gemini Flash" },
+        "gemini-4-hydrogen-tiered-high": { displayName: "Gemini 4 Hydrogen (High)" },
+        "gemini-4-hydrogen-high": { displayName: "Gemini 4 Hydrogen (High)" },
         "claude-opus-6-high": { displayName: "Claude Opus 6 (High)" },
       },
     };
     expect(parseAntigravityModels(raw).map((m) => m.id)).toEqual([
       "gemini-3.5-flash-lite",
+      "gemini-4-hydrogen-high",
       "claude-opus-6-high",
     ]);
   });
@@ -313,6 +317,7 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
 
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
       models: {
+        "gemini-3.8-flash-tiered": { displayName: "Gemini 3.8 Flash" },
         "gemini-3.8-flash-tiered(high)": { displayName: "Gemini 3.8 Flash" },
         "gemini-4.5-pro": { displayName: "Gemini 4.5 Pro" },
       },
@@ -331,6 +336,7 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
     expect(ids).toContain("gemini-3.8-flash-low");
     expect(ids).toContain("gemini-3.8-flash");
     expect(ids).toContain("gemini-4.5-pro");
+    expect(ids).not.toContain("gemini-3.8-flash-tiered");
     expect(ids).not.toContain("gemini-3.8-flash-tiered(high)");
   });
 
@@ -590,5 +596,53 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
     const olderThrowResult = await olderThrowPromise;
     expect(olderThrowResult.models.map((m) => m.id)).toEqual(["gpt-v3"]);
     expect(getDiscoveryStatus().cache["openai:oa-force-race"].lastError).toBeNull();
+  });
+
+  it("keeps CODEX_CLIENT_VERSION at or above every minimal_client_version in codex/models.json", () => {
+    const modelsJsonPath = path.resolve(process.cwd(), "../open-sse/config/codex/models.json");
+    const altPath = path.resolve(process.cwd(), "open-sse/config/codex/models.json");
+    const catalog = JSON.parse(fs.readFileSync(fs.existsSync(modelsJsonPath) ? modelsJsonPath : altPath, "utf8"));
+    const parseSemver = (v) => String(v).split(".").map((n) => Number.parseInt(n, 10) || 0);
+    const compareSemver = (a, b) => {
+      const pa = parseSemver(a);
+      const pb = parseSemver(b);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const diff = (pa[i] || 0) - (pb[i] || 0);
+        if (diff !== 0) return diff;
+      }
+      return 0;
+    };
+    const mins = (catalog.models || [])
+      .map((m) => m?.minimal_client_version)
+      .filter((v) => typeof v === "string" && v.trim());
+    expect(mins.length).toBeGreaterThan(0);
+    for (const minVer of mins) {
+      expect(compareSemver(CODEX_CLIENT_VERSION, minVer)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("sends ChatGPT-Account-Id on Codex model discovery when present on the connection", async () => {
+    const seenHeaders = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      seenHeaders.push(init?.headers || {});
+      return jsonResponse({ models: [{ slug: "gpt-6-luna" }] });
+    }));
+
+    await discoverProviderModels("codex", {
+      id: "cx-acct-id",
+      provider: "codex",
+      authType: "oauth",
+      accessToken: "tok-1",
+      providerSpecificData: { chatgptAccountId: "acct-123" },
+    });
+    await discoverProviderModels("codex", {
+      id: "cx-no-acct-id",
+      provider: "codex",
+      authType: "oauth",
+      accessToken: "tok-2",
+    });
+
+    expect(seenHeaders[0]["ChatGPT-Account-Id"]).toBe("acct-123");
+    expect(seenHeaders[1]["ChatGPT-Account-Id"]).toBeUndefined();
   });
 });
