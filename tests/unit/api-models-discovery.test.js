@@ -28,6 +28,9 @@ vi.mock("@/models", () => ({
   setModelAlias: vi.fn(async () => {}),
   getCustomModels: vi.fn(async () => mockState.customModels),
   getProviderConnectionById: vi.fn(async (id) => mockState.connectionById[id] || null),
+  getProviderConnections: vi.fn(async (filter = {}) =>
+    Object.values(mockState.connectionById).filter((c) => !filter.provider || c.provider === filter.provider),
+  ),
   getProviderNodeById: vi.fn(async () => null),
 }));
 
@@ -289,6 +292,54 @@ describe("dashboard discovered catalog integration", () => {
     expect(r1.discoveredByProvider.openai.map((m) => m.id)).toEqual(["gpt-fresh"]);
     const cachedAfter = await loadModelCaps();
     expect(cachedAfter.discoveredByProvider.openai.map((m) => m.id)).toEqual(["gpt-fresh"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("unions models across distinct plan tiers when scope=provider is requested", async () => {
+    const freeConn = {
+      id: "cx-free",
+      provider: "codex",
+      authType: "oauth",
+      accessToken: "tok-free",
+      plan: "free",
+      isActive: true,
+    };
+    const plusConn = {
+      id: "cx-plus",
+      provider: "codex",
+      authType: "oauth",
+      accessToken: "tok-plus",
+      plan: "plus",
+      isActive: true,
+    };
+    mockState.connectionById["cx-free"] = freeConn;
+    mockState.connectionById["cx-plus"] = plusConn;
+
+    const fetchMock = vi.fn(async (_url, init) => {
+      if (init?.headers?.Authorization === "Bearer tok-free") {
+        return jsonResponse({
+          models: [{ slug: "gpt-6-luna", display_name: "GPT 6 Luna" }],
+        });
+      }
+      return jsonResponse({
+        models: [
+          { slug: "gpt-6-luna", display_name: "GPT 6 Luna" },
+          { slug: "gpt-6-astra", display_name: "GPT 6 Astra" },
+        ],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Querying via the Free account with scope=provider still discovers Plus models.
+    const res = await getProviderModels(
+      new Request("http://localhost/api/providers/cx-free/models?cached=1&scope=provider"),
+      { params: Promise.resolve({ id: "cx-free" }) },
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const ids = body.models.map((m) => m.id);
+    expect(ids).toContain("gpt-6-luna");
+    expect(ids).toContain("gpt-6-astra");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

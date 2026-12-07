@@ -13,6 +13,23 @@ export const MODEL_DEFAULTS = {
   targetFormat: null
 };
 
+// Recognized 10router model/service kinds. Upstream API payloads (e.g.
+// Anthropic `/v1/models` returning `type: "model"`) must not be mistaken
+// for a non-LLM media kind.
+export const KNOWN_MODEL_KINDS = new Set([
+  "llm",
+  "embedding",
+  "image",
+  "imageToText",
+  "tts",
+  "stt",
+  "video",
+  "music",
+  "webSearch",
+  "webFetch",
+  "systemone",
+]);
+
 // Normalize a registry model entry: accept terse "id" string, fill name via regex when omitted.
 // Override always wins (raw spread last); name falls back to regex → id.
 export function normalizeModel(raw) {
@@ -23,7 +40,9 @@ export function normalizeModel(raw) {
 
 // Resolve model kind with default (accepts legacy `type` field)
 export function modelKind(model) {
-  return model?.kind || model?.type || MODEL_DEFAULTS.kind;
+  if (typeof model?.kind === "string" && KNOWN_MODEL_KINDS.has(model.kind)) return model.kind;
+  if (typeof model?.type === "string" && KNOWN_MODEL_KINDS.has(model.type)) return model.type;
+  return MODEL_DEFAULTS.kind;
 }
 export function modelQuotaFamily(model) {
   return model?.quotaFamily || MODEL_DEFAULTS.quotaFamily;

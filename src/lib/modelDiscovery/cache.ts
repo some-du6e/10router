@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getDataDir } from "@/lib/dataDir.js";
-import type { DiscoveredModel } from "./parsers.js";
+import { stripUnknownModelKind, type DiscoveredModel } from "./parsers.js";
 
 export type DiscoverySource = "live" | "cache" | "models-dev" | "static";
 
@@ -56,7 +56,7 @@ function sanitizeDiscoveredModel(raw: unknown): DiscoveredModel | null {
   if (rec.maxOutputTokens !== undefined && !(typeof rec.maxOutputTokens === "number" && Number.isFinite(rec.maxOutputTokens) && rec.maxOutputTokens > 0)) {
     delete model.maxOutputTokens;
   }
-  return model;
+  return stripUnknownModelKind(model);
 }
 
 function sanitizeCacheEntry(raw: unknown): DiscoveryCacheEntry | null {

@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
-import { getProviderConnectionById } from "@/models";
+import { getProviderConnectionById, getProviderConnections } from "@/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
-import { discoverProviderModels, getProviderDiscoveryConfig } from "@/lib/modelDiscovery/service.js";
+import {
+  discoverProviderModels,
+  discoverProviderModelsAcrossConnections,
+  getProviderDiscoveryConfig,
+} from "@/lib/modelDiscovery/service.js";
 import { parseOpenAIStyleModels } from "@/lib/modelDiscovery/parsers.js";
 
 // Non-LLM providers that still support a direct /models probe from the dashboard.
@@ -161,10 +165,24 @@ export async function GET(request, { params }) {
 
     const reqUrl = request?.url ? new URL(request.url) : null;
     const cachedOnly = reqUrl?.searchParams.get("cached") === "1";
+    const providerScope = reqUrl?.searchParams.get("scope") === "provider";
 
-    const result = await discoverProviderModels(connection.provider, connection, {
-      forceRefresh: !cachedOnly,
-    });
+    let result;
+    if (providerScope) {
+      const siblingConns = await getProviderConnections({ provider: connection.provider });
+      const activeSiblings = (siblingConns || []).filter((c) => c?.isActive !== false);
+      const orderedConns = [
+        connection,
+        ...activeSiblings.filter((c) => c.id !== connection.id),
+      ];
+      result = await discoverProviderModelsAcrossConnections(connection.provider, orderedConns, {
+        forceRefresh: !cachedOnly,
+      });
+    } else {
+      result = await discoverProviderModels(connection.provider, connection, {
+        forceRefresh: !cachedOnly,
+      });
+    }
     // Surface auth/proxy/HTTP errors when neither a live fetch nor a cached
     // live catalog is available.
     if (result.error && result.source !== "live" && result.source !== "cache") {

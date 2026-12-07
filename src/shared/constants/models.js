@@ -18,6 +18,7 @@ import {
   isValidModel as isValidModelLoose,
   getModelsByProviderId as getAllModelsByProviderId,
 } from "open-sse/config/providerModels.js";
+import { KNOWN_MODEL_KINDS } from "open-sse/providers/models/schema.js";
 
 export function getModelsByProviderId(providerId) {
   return getAllModelsByProviderId(providerId).filter((m) => !m?.hidden);
@@ -42,7 +43,11 @@ export const AI_MODELS = Object.entries(MODELS).flatMap(([alias, models]) =>
   models.filter((m) => !m?.hidden).map(m => ({ provider: alias, model: m.id, name: m.name }))
 );
 
-export const getModelKind = (m, fallback = null) => m?.kind || m?.type || fallback;
+export const getModelKind = (m, fallback = null) => {
+  if (typeof m?.kind === "string" && KNOWN_MODEL_KINDS.has(m.kind)) return m.kind;
+  if (typeof m?.type === "string" && KNOWN_MODEL_KINDS.has(m.type)) return m.type;
+  return fallback;
+};
 
 // Capacity metadata for UI badges — icon + label + color per capability.
 export const CAPACITY_META = {

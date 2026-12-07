@@ -15,7 +15,8 @@ const {
   parseCodexModels,
   applyModelFilter,
 } = await import("@/lib/modelDiscovery/parsers.js");
-const { getDiscoveryCacheFile } = await import("@/lib/modelDiscovery/cache.js");
+const { getDiscoveryCacheFile, readDiscoveryCache, cacheKeyFor } = await import("@/lib/modelDiscovery/cache.js");
+const { getModelKind } = await import("@/shared/constants/models.js");
 const {
   CODEX_CLIENT_VERSION,
   discoverProviderModels,
@@ -127,6 +128,53 @@ describe("model discovery parsers and filters", () => {
       { id: "gpt-5.7", quotaFamily: undefined, upstreamModelId: undefined },
       { id: "gpt-5.7-review", quotaFamily: "review", upstreamModelId: "gpt-5.7" },
     ]);
+  });
+
+  it("strips upstream type values like Anthropic type: 'model' while keeping known kinds", () => {
+    const raw = {
+      data: [
+        { id: "claude-opus-4-6", display_name: "Claude Opus 4.6", type: "model", created_at: "2026-02-01T00:00:00Z" },
+        { id: "custom-chat", type: "chat" },
+        { id: "text-embed-1", type: "embedding" },
+      ],
+    };
+    const parsed = parseOpenAIStyleModels(raw);
+    expect(parsed[0]).toMatchObject({ id: "claude-opus-4-6", name: "Claude Opus 4.6" });
+    expect(parsed[0].type).toBeUndefined();
+    expect(parsed[1].type).toBeUndefined();
+    expect(parsed[2].type).toBe("embedding");
+
+    // getModelKind also ignores unrecognized upstream type strings directly
+    expect(getModelKind({ id: "claude-opus-4-6", type: "model" })).toBeNull();
+    expect(getModelKind({ id: "claude-opus-4-6", type: "model" }, "llm")).toBe("llm");
+    expect(getModelKind({ id: "tts-1", type: "tts" })).toBe("tts");
+  });
+
+  it("heals legacy disk cache entries that persisted upstream type: 'model'", () => {
+    const key = cacheKeyFor("claude", "cl-1");
+    fs.writeFileSync(
+      getDiscoveryCacheFile(),
+      JSON.stringify({
+        v: 1,
+        entries: {
+          [key]: {
+            provider: "claude",
+            connectionId: "cl-1",
+            source: "live",
+            fetchedAt: Date.now() - 60_000,
+            lastError: null,
+            models: [
+              { id: "claude-opus-4-6", name: "Claude Opus 4.6", type: "model" },
+            ],
+          },
+        },
+      }),
+    );
+
+    const entry = readDiscoveryCache(key);
+    expect(entry?.models).toHaveLength(1);
+    expect(entry.models[0].id).toBe("claude-opus-4-6");
+    expect(entry.models[0].type).toBeUndefined();
   });
 });
 
