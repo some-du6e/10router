@@ -602,7 +602,7 @@ export default function ProviderDetailPage() {
 
     let cancelled = false;
     const requestGen = ++catalogRequestGenRef.current;
-    fetch(`/api/providers/${connection.id}/models?cached=1`, { cache: "no-store" })
+    fetch(`/api/providers/${connection.id}/models?cached=1&scope=provider`, { cache: "no-store" })
       .then(async (res) => ({ ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) }))
       .then(({ ok, status, data }) => {
         if (cancelled || requestGen !== catalogRequestGenRef.current) return;
@@ -639,7 +639,7 @@ export default function ProviderDetailPage() {
     setModelsTestError("");
     const requestGen = ++catalogRequestGenRef.current;
     try {
-      const res = await fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" });
+      const res = await fetch(`/api/providers/${connection.id}/models?scope=provider`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (requestGen !== catalogRequestGenRef.current) return;
       if (res.status === 400) {

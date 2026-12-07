@@ -34,6 +34,7 @@ import {
 } from "@/sse/services/tokenRefresh";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
+import { resolveConnectionPlan } from "@/shared/utils/planCapability.js";
 import {
   applyModelFilter,
   parseAntigravityModels,
@@ -233,7 +234,17 @@ async function fetchAnthropicLive(
         }
   );
 
-  let response = await fetchImpl(url, { method: "GET", headers: buildHeaders(token), signal });
+  const requestUrl = (() => {
+    try {
+      const parsed = new URL(url);
+      if (!parsed.searchParams.has("limit")) parsed.searchParams.set("limit", "1000");
+      return parsed.toString();
+    } catch {
+      return url;
+    }
+  })();
+
+  let response = await fetchImpl(requestUrl, { method: "GET", headers: buildHeaders(token), signal });
   if (oauth && (response.status === 401 || response.status === 403) && connection.refreshToken) {
     try {
       const refreshed = await refreshClaudeOAuthToken(connection.refreshToken);
@@ -241,7 +252,7 @@ async function fetchAnthropicLive(
         if (connection.id) await saveRefreshedCredentials(connection.id, refreshed);
         connection.accessToken = refreshed.accessToken;
         if (refreshed.refreshToken) connection.refreshToken = refreshed.refreshToken;
-        response = await fetchImpl(url, { method: "GET", headers: buildHeaders(refreshed.accessToken), signal });
+        response = await fetchImpl(requestUrl, { method: "GET", headers: buildHeaders(refreshed.accessToken), signal });
       }
     } catch {
       // keep original 401/403 response
@@ -933,6 +944,111 @@ export async function discoverProviderModels(
       warning: msg,
     };
   }
+}
+
+/**
+ * Group a provider's active connections by plan tier so multi-account discovery
+ * queries one representative per distinct plan (e.g. ChatGPT Free + Plus) and
+ * falls back within a bucket if its first connection fails, without hammering
+ * the upstream for every key on the same tier.
+ */
+export function groupConnectionsByPlan<T extends ConnectionLike>(conns: T[]): T[][] {
+  const buckets = new Map<string, T[]>();
+  for (const conn of conns) {
+    const plan = resolveConnectionPlan(conn) || "__default__";
+    const list = buckets.get(plan);
+    if (list) list.push(conn);
+    else buckets.set(plan, [conn]);
+  }
+  return [...buckets.values()];
+}
+
+/**
+ * Discover models across all active connections of a provider, querying one
+ * representative per distinct plan tier and unioning their catalogs.
+ */
+export async function discoverProviderModelsAcrossConnections(
+  providerId: string,
+  connections: ConnectionLike[],
+  options: DiscoverOptions = {},
+): Promise<DiscoverResult> {
+  const activeConns = (connections || []).filter(Boolean);
+  const cfg = getProviderDiscoveryConfig(providerId);
+  if (!cfg || cfg.style === "public" || cfg.style === "static" || cfg.style === "models-dev" || activeConns.length <= 1) {
+    return discoverProviderModels(providerId, activeConns[0] || null, options);
+  }
+
+  const buckets = groupConnectionsByPlan(activeConns);
+  const timeoutMs = options.timeoutMs ?? LIVE_CATALOG_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
+
+  const bucketOutcomes = await Promise.all(
+    buckets.map(async (bucket): Promise<DiscoverResult | null> => {
+      let lastResult: DiscoverResult | null = null;
+      for (const candidate of bucket) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) break;
+        try {
+          const res = await discoverProviderModels(providerId, candidate, {
+            ...options,
+            timeoutMs: remainingMs,
+          });
+          lastResult = res;
+          if (res.source !== "static" && res.models.length > 0) {
+            return res;
+          }
+        } catch (err) {
+          lastResult = {
+            models: [],
+            source: "static",
+            fetchedAt: null,
+            error: (err as Error)?.message || String(err),
+          };
+        }
+      }
+      return lastResult;
+    }),
+  );
+
+  const succeeded = bucketOutcomes.filter(
+    (r): r is DiscoverResult => Boolean(r && r.source !== "static" && r.models.length > 0),
+  );
+  if (succeeded.length === 0) {
+    return bucketOutcomes.find((r): r is DiscoverResult => Boolean(r)) || discoverProviderModels(providerId, activeConns[0], options);
+  }
+
+  const seenIds = new Set<string>();
+  const mergedModels: DiscoveredModel[] = [];
+  for (const res of succeeded) {
+    for (const model of res.models) {
+      if (!model?.id || seenIds.has(model.id)) continue;
+      seenIds.add(model.id);
+      mergedModels.push(model);
+    }
+  }
+
+  const source: DiscoverySource = succeeded.some((r) => r.source === "live")
+    ? "live"
+    : succeeded.some((r) => r.source === "cache")
+      ? "cache"
+      : "models-dev";
+  const fetchedAts = succeeded
+    .map((r) => r.fetchedAt)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+  const stale = succeeded.some((r) => Boolean(r.stale));
+  const fetchedAt = fetchedAts.length > 0
+    ? (stale ? Math.min(...fetchedAts) : Math.max(...fetchedAts))
+    : null;
+  const warning = succeeded.map((r) => r.warning).find(Boolean)
+    || bucketOutcomes.map((r) => r?.warning || r?.error).find(Boolean);
+
+  return {
+    models: mergedModels,
+    source,
+    fetchedAt,
+    ...(stale ? { stale: true } : {}),
+    ...(warning ? { warning } : {}),
+  };
 }
 
 export function getDiscoveryStatus() {

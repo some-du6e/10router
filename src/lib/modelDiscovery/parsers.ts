@@ -3,6 +3,7 @@
 
 import { FILTERS as SUGGESTED_FILTERS } from "@/app/api/providers/suggested-models/filters.js";
 import { deriveModelName } from "open-sse/providers/models/namePatterns.js";
+import { KNOWN_MODEL_KINDS } from "open-sse/providers/models/schema.js";
 
 export interface DiscoveredModel {
   id: string;
@@ -28,6 +29,19 @@ const GEMINI_NON_CHAT = /(?:^|[-_.])(embedding|embed|aqa|imagen|veo|tts|image)(?
 const XAI_NON_CHAT = /(?:^|[-_.])(image|video|imagine)(?:$|[-_.])/i;
 const MODELS_DEV_NON_CHAT = /embed|tts|asr|transcri|realtime|audio|image|moderation|rerank|search|translate|guard|-ocr|-mt-|^qwen-mt/i;
 
+// Strip upstream `type`/`kind` fields that aren't 10router model kinds
+// (e.g. Anthropic's `/v1/models` returns `type: "model"` on every entry,
+// which otherwise gets read as a non-LLM media kind and hides the model).
+export function stripUnknownModelKind(model: DiscoveredModel): DiscoveredModel {
+  if (model.type !== undefined && (typeof model.type !== "string" || !KNOWN_MODEL_KINDS.has(model.type))) {
+    delete model.type;
+  }
+  if (model.kind !== undefined && (typeof model.kind !== "string" || !KNOWN_MODEL_KINDS.has(model.kind))) {
+    delete model.kind;
+  }
+  return model;
+}
+
 function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
   const seen = new Set<string>();
   const out: DiscoveredModel[] = [];
@@ -35,7 +49,7 @@ function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
     const id = typeof m?.id === "string" ? m.id.trim() : "";
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push({ ...m, id, name: m.name || deriveModelName(id) });
+    out.push(stripUnknownModelKind({ ...m, id, name: m.name || deriveModelName(id) }));
   }
   return out;
 }

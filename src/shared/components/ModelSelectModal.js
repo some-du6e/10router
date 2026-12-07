@@ -87,7 +87,7 @@ export default function ModelSelectModal({
     let cancelled = false;
     Promise.all(discoverableConnections.map(async ({ id, provider }) => {
       try {
-        const response = await fetch(`/api/providers/${id}/models?cached=1`, { cache: "no-store" });
+        const response = await fetch(`/api/providers/${id}/models?cached=1&scope=provider`, { cache: "no-store" });
         if (!response.ok) return null;
         const data = await response.json().catch(() => ({}));
         if (!Array.isArray(data.models) || data.models.length === 0) return null;
