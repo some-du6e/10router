@@ -34,6 +34,9 @@ const DEFAULT_SETTINGS = {
   // actually hits the (per-account) upstream prompt cache. Opt-in: it trades
   // some load-balancing freedom for cache continuity.
   codexSessionAffinity: false,
+  // Restrict the Claude Code OAuth upstream (`claude` / `cc`) to genuine
+  // Claude Code clients speaking the Anthropic Messages API. On by default.
+  claudeCodeTunnelOnly: true,
   // Rate-limit hold: instead of failing when a provider limit is hit, keep the
   // client's stream open, print a status line, and retry when the limit resets.
   // Per-API-key `limitHold` overrides this; keyless requests use it directly.

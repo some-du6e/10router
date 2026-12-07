@@ -21,6 +21,7 @@ const defaultSettingsJSON = `{
   "tailscaleUrl": "",
   "stickyRoundRobinLimit": 3,
   "codexSessionAffinity": false,
+  "claudeCodeTunnelOnly": true,
   "limitHoldEnabled": false,
   "limitHoldOnPinned": false,
   "providerStrategies": {},
