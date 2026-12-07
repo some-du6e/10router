@@ -111,7 +111,7 @@ export async function POST(request) {
               ? {
                   testStatus: "active",
                   lastError: null,
-                  errorCode: null,
+                  ...(model === "__all" ? { errorCode: null } : {}),
                   lastErrorAt: null,
                   backoffLevel: 0,
                 }
