@@ -1,0 +1,137 @@
+// Multi-account providers with distinct plan tiers (e.g. a ChatGPT Free Codex
+// account ordered ahead of a Plus account) must union models across plans so
+// paid-tier models remain visible in /v1/models and auto-combos.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "models-multi-plan-"));
+const originalDataDir = process.env.DATA_DIR;
+process.env.DATA_DIR = tempDir;
+delete global._dbAdapter;
+
+const db = await import("@/lib/db/index.js");
+const { getAdapter } = await import("@/lib/db/driver.js");
+const { resetModelDiscoveryState } = await import("@/lib/modelDiscovery/service.js");
+const { buildModelsList } = await import("@/app/api/v1/models/route.js");
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+async function clearConnections() {
+  const existing = await db.getProviderConnections();
+  for (const conn of existing) {
+    await db.deleteProviderConnection(conn.id);
+  }
+}
+
+beforeEach(async () => {
+  await getAdapter();
+  await clearConnections();
+  resetModelDiscoveryState();
+  vi.restoreAllMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+afterAll(() => {
+  if (originalDataDir === undefined) delete process.env.DATA_DIR;
+  else process.env.DATA_DIR = originalDataDir;
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+describe("buildModelsList multi-plan model discovery", () => {
+  it("unions discovered Codex models across Free and Plus accounts without querying duplicate plans", async () => {
+    await db.createProviderConnection({
+      provider: "codex",
+      authType: "oauth",
+      name: "free-1",
+      priority: 1,
+      accessToken: "tok-free-1",
+      isActive: true,
+      providerSpecificData: { chatgptPlanType: "free" },
+    });
+    await db.createProviderConnection({
+      provider: "codex",
+      authType: "oauth",
+      name: "free-2",
+      priority: 2,
+      accessToken: "tok-free-2",
+      isActive: true,
+      providerSpecificData: { chatgptPlanType: "free" },
+    });
+    await db.createProviderConnection({
+      provider: "codex",
+      authType: "oauth",
+      name: "plus-1",
+      priority: 3,
+      accessToken: "tok-plus-1",
+      isActive: true,
+      providerSpecificData: { chatgptPlanType: "plus" },
+    });
+
+    const seenTokens = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const auth = init?.headers?.Authorization || "";
+      seenTokens.push(auth);
+      if (auth === "Bearer tok-plus-1") {
+        return jsonResponse({ models: [{ slug: "gpt-6-astra" }, { slug: "gpt-6-luna" }, { slug: "gpt-6.1-sol" }] });
+      }
+      return jsonResponse({ models: [{ slug: "gpt-6-luna" }, { slug: "gpt-5.6-terra" }] });
+    }));
+
+    const models = await buildModelsList(["llm"]);
+    const ids = models.map((m) => m.id);
+
+    expect(ids).toContain("cx/gpt-6-luna");
+    expect(ids).toContain("cx/gpt-5.6-terra");
+    expect(ids).toContain("cx/gpt-6-astra");
+    expect(ids).toContain("cx/gpt-6.1-sol");
+    // Only one free representative + one plus representative queried.
+    expect(seenTokens).toHaveLength(2);
+    expect(seenTokens).toContain("Bearer tok-free-1");
+    expect(seenTokens).toContain("Bearer tok-plus-1");
+    expect(seenTokens).not.toContain("Bearer tok-free-2");
+  });
+
+  it("falls back to the next account in the same plan bucket when the first account fails discovery", async () => {
+    await db.createProviderConnection({
+      provider: "codex",
+      authType: "oauth",
+      name: "plus-dead",
+      priority: 1,
+      accessToken: "tok-plus-dead",
+      isActive: true,
+      providerSpecificData: { chatgptPlanType: "plus" },
+    });
+    await db.createProviderConnection({
+      provider: "codex",
+      authType: "oauth",
+      name: "plus-live",
+      priority: 2,
+      accessToken: "tok-plus-live",
+      isActive: true,
+      providerSpecificData: { chatgptPlanType: "plus" },
+    });
+
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      if (init?.headers?.Authorization === "Bearer tok-plus-dead") {
+        return jsonResponse({ error: "unauthorized" }, 401);
+      }
+      return jsonResponse({ models: [{ slug: "gpt-6-astra" }, { slug: "gpt-6-luna" }] });
+    }));
+
+    const models = await buildModelsList(["llm"]);
+    const ids = models.map((m) => m.id);
+
+    expect(ids).toContain("cx/gpt-6-astra");
+    expect(ids).toContain("cx/gpt-6-luna");
+  });
+});

@@ -11,7 +11,13 @@ import { getModelUpstreamId } from "open-sse/config/providerModels.js";
 import { normalizePlan } from "@/shared/utils/plans.js";
 
 // Free ChatGPT accounts are limited to the small Codex models.
-const CODEX_FREE_PLAN_MODELS = new Set(["gpt-5.6-terra", "gpt-5.6-luna"]);
+const CODEX_FREE_PLAN_MODELS = new Set([
+  "gpt-5.6-terra",
+  "gpt-5.6-luna",
+  "gpt-6-luna",
+  "gpt-reserve",
+  "codex-auto-review",
+]);
 
 // Kept in step with the suffix parsing in open-sse/executors/codex.js: the
 // requested id carries the reasoning effort, the upstream model never does.
@@ -66,5 +72,5 @@ function upstreamModelId(model) {
 export function planCanServeModel(provider, connection, model) {
   if (provider !== "codex" || !model) return true;
   if (resolveConnectionPlan(connection) !== "free") return true;
-  return CODEX_FREE_PLAN_MODELS.has(upstreamModelId(model));
+  return CODEX_FREE_PLAN_MODELS.has(String(model)) || CODEX_FREE_PLAN_MODELS.has(upstreamModelId(model));
 }

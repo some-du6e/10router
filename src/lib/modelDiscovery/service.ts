@@ -66,7 +66,7 @@ export const DISCOVERY_TTL_MS = 15 * 60 * 1000;
 const MAX_GEMINI_PAGES = 20;
 
 const ANTIGRAVITY_MODELS_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
-const CODEX_CLIENT_VERSION = "0.144.6";
+export const CODEX_CLIENT_VERSION = "0.174.0";
 const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${CODEX_CLIENT_VERSION}`;
 const ANTHROPIC_VERSION = "2023-06-01";
 const ANTHROPIC_OAUTH_BETA = "oauth-2025-04-20";
@@ -345,17 +345,23 @@ async function runCustomResolver(
       return fetchOAuthCustomLive(
         {
           refreshFn: (conn, proxyOptions) => refreshCodexToken(conn.refreshToken, proxyOptions as unknown as null),
-          fetchFn: (token, _conn, fetchImpl, sig) =>
-            fetchImpl(CODEX_MODELS_URL, {
+          fetchFn: (token, conn, fetchImpl, sig) => {
+            const headers: Record<string, string> = {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              originator: "codex_cli_rs",
+            };
+            const accountId = conn.providerSpecificData?.chatgptAccountId;
+            if (typeof accountId === "string" && accountId.trim()) {
+              headers["ChatGPT-Account-Id"] = accountId.trim();
+            }
+            return fetchImpl(CODEX_MODELS_URL, {
               method: "GET",
-              headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-                Authorization: `Bearer ${token}`,
-                originator: "codex_cli_rs",
-              },
+              headers,
               signal: sig,
-            }),
+            });
+          },
           parseFn: parseCodexModels,
           errorLabel: "Failed to fetch Codex models",
         },
