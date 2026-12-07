@@ -8,7 +8,10 @@
 // Free probes can't see this (body validation runs first), so it's learned from
 // the first real request: drop the named flags, retry once, remember them.
 
-import { CLAUDE_BETA_BODY_FIELDS, CLAUDE_FIRST_PARTY_BETA_FIELDS, CLAUDE_TOOL_CHANGE_BETAS } from "../config/claudeMessageCompat.js";
+import {
+  CLAUDE_BETA_BODY_FIELDS, CLAUDE_BETA_THINKING_DISPLAYS, CLAUDE_FIRST_PARTY_BETA_FIELDS, CLAUDE_GA_THINKING_DISPLAY_DEFAULT,
+  CLAUDE_GA_THINKING_DISPLAYS, CLAUDE_TOOL_CHANGE_BETAS,
+} from "../config/claudeMessageCompat.js";
 import { ANTHROPIC_API_HOST } from "../providers/shared.js";
 import { inlineToolChanges } from "../translator/concerns/toolChanges.js";
 
@@ -116,6 +119,22 @@ export function inlineToolChangesWithoutBeta<T>(body: T, headers: Record<string,
       ? CLAUDE_TOOL_CHANGE_BETAS[type as keyof typeof CLAUDE_TOOL_CHANGE_BETAS]
       : TOOL_CHANGE_BETAS;
   return inlineToolChanges(body, (block: { tool?: { type?: unknown } }) => gating(block?.tool?.type).some((f) => sent.has(f)));
+}
+
+// A copy of body whose thinking.display is one the API accepts with the beta
+// flags in `headers`: a beta-only value ("updates") without its flag, or an
+// unknown value, becomes the GA default. The same body when nothing changes.
+export function gaThinkingDisplayWithoutBeta<T>(body: T, headers: Record<string, unknown> | null | undefined): T {
+  if (!body || typeof body !== "object") return body;
+  const thinking = (body as { thinking?: unknown }).thinking as Record<string, unknown> | undefined;
+  if (!thinking || typeof thinking !== "object" || !("display" in thinking)) return body;
+  const display = thinking.display;
+  if (typeof display === "string" && CLAUDE_GA_THINKING_DISPLAYS.has(display)) return body;
+  const flag = typeof display === "string" && Object.prototype.hasOwnProperty.call(CLAUDE_BETA_THINKING_DISPLAYS, display)
+    ? CLAUDE_BETA_THINKING_DISPLAYS[display as keyof typeof CLAUDE_BETA_THINKING_DISPLAYS]
+    : null;
+  if (flag && sentBetas(headers).has(flag)) return body;
+  return { ...(body as object), thinking: { ...thinking, display: CLAUDE_GA_THINKING_DISPLAY_DEFAULT } } as T;
 }
 
 // A copy of body without `fields`; the same body when none of them is present.

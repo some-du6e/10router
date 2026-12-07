@@ -11,7 +11,7 @@ import { stripUnsupportedParams } from "../translator/concerns/paramSupport.js";
 import { relaxForcedToolChoiceForThinking, relaxForcedChatToolChoiceForClaude } from "../translator/concerns/toolChoice.js";
 import { FORMATS } from "../translator/formats.js";
 import {
-  betaFlagsKey, dropFirstPartyBetas, dropFirstPartyFieldsWithoutBeta, filterBetaHeaders, isAnthropicApiUrl, parseRejectedBetas, sentBetas, stripBetaBodyFields, splitBetas,
+  betaFlagsKey, dropFirstPartyBetas, dropFirstPartyFieldsWithoutBeta, filterBetaHeaders, gaThinkingDisplayWithoutBeta, isAnthropicApiUrl, parseRejectedBetas, sentBetas, stripBetaBodyFields, splitBetas,
   BETA_HEADER_KEYS,
 } from "../utils/anthropicBeta.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
@@ -150,7 +150,7 @@ export class DefaultExecutor extends BaseExecutor {
     const format = this.targetFormat(credentials);
     if (format === FORMATS.OPENAI) return relaxForcedChatToolChoiceForClaude(out, this.provider, out?.model);
     if (format !== FORMATS.CLAUDE) return out;
-    return relaxForcedToolChoiceForThinking(dropFirstPartyFieldsWithoutBeta(out, headers), this.provider);
+    return relaxForcedToolChoiceForThinking(gaThinkingDisplayWithoutBeta(dropFirstPartyFieldsWithoutBeta(out, headers), headers), this.provider);
   }
 
   // transformRequest (with its endpoint overrides) reads the connection's
