@@ -116,7 +116,15 @@ describe("Claude OAuth cloaking & fingerprint", () => {
     expect(mapped.providerSpecificData.scopes).toEqual(["user:profile", "user:inference"]);
 
     expect(resolveClaudeRefreshScope({ providerSpecificData: { scopes: ["user:profile", "user:inference"] } })).toBe("user:profile user:inference");
-    expect(resolveClaudeRefreshScope({})).toContain("user:sessions:claude_code");
+    expect(resolveClaudeRefreshScope({ scope: "user:profile user:inference" })).toBe("user:profile user:inference");
+    // Legacy connections without stored scope omit `scope` on refresh (RFC 6749 §6).
+    expect(resolveClaudeRefreshScope({})).toBe("");
+
+    // Non-header-safe characters (e.g. CR/LF) in JSON session_id must not be forwarded as HTTP headers.
+    expect(extractClaudeHeaderIds({ metadata: { user_id: JSON.stringify({ session_id: "bad\nid" }) } })).toEqual({
+      sessionId: null,
+      promptId: null,
+    });
 
     const parsed = parseClaudeRefreshMetadata({
       scope: "user:profile user:inference",

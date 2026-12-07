@@ -35,8 +35,8 @@ export function resolveClaudeRefreshScope(credentials) {
   const stored = credentials?.providerSpecificData?.scopes;
   if (Array.isArray(stored) && stored.length > 0) return stored.join(" ");
   if (typeof credentials?.scope === "string" && credentials.scope.trim()) return credentials.scope.trim();
-  const defaults = PROVIDER_OAUTH.claude?.refreshScopes || PROVIDER_OAUTH.claude?.scopes || [];
-  return defaults.join(" ");
+  // Omit scope when none is stored (RFC 6749 §6): legacy tokens may not hold newly added scopes.
+  return "";
 }
 
 export function parseClaudeRefreshMetadata(tokens) {

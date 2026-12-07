@@ -87,7 +87,7 @@ export function extractClaudeHeaderIds(body) {
     if (userId[0] === "{") {
       try {
         const parsed = JSON.parse(userId);
-        if (typeof parsed?.session_id === "string" && parsed.session_id) sessionId = parsed.session_id;
+        if (typeof parsed?.session_id === "string" && /^[\x21-\x7e]+$/.test(parsed.session_id)) sessionId = parsed.session_id;
       } catch { /* ignore */ }
     } else {
       const m = userId.match(/_session_([a-f0-9-]+)$/i);
