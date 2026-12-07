@@ -42,6 +42,8 @@ The suite is **red on a clean checkout** (dozens of expected failures), so a raw
 
 After touching the provider registry, aliases, or OAuth URLs, also run the matching `tests/__baseline__/verify-*.mjs` snapshot check.
 
+Test real behavior by importing production code. Keep static checks to cross-table referential integrity (e.g., `provider-vendors.test.js`, `model-rules.test.js`) and `tests/__baseline__/verify-*.mjs` snapshots; skip literal mirrors of pricing, model lists, thinking levels, or UI copy, and skip `readFileSync` source-grepping outside security, manifest, or packaging guards. Put timing benchmarks and multi-minute simulations under `tests/bench/` or `*stress*.test.js` so the default unit suite stays fast and deterministic.
+
 ## Architecture gotchas
 
 ### Request flow
