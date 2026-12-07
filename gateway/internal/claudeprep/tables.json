@@ -1689,6 +1689,14 @@
         "high",
         "xhigh"
       ]
+    },
+    {
+      "pattern": "*gemini-4*",
+      "levels": [
+        "low",
+        "medium",
+        "high"
+      ]
     }
   ],
   "thinkingDefaultLevels": [

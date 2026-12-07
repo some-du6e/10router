@@ -135,13 +135,15 @@ export function parseAntigravityModels(data: unknown): DiscoveredModel[] {
   const seenDisplayNames = new Set<string>();
   const entries = Object.entries(payload.models as Record<string, Record<string, unknown>>)
     .filter(([id, info]) => !info?.isInternal && !info?.disabled && !/^tab_/i.test(id));
-  // Prefer canonical IDs (e.g. gemini-3.5-flash-lite) over legacy aliases (gemini-2.5-flash*)
-  // when Google gives multiple IDs the exact same displayName.
-  entries.sort(([idA], [idB]) => {
-    const legacyA = /^gemini-2\.5-/.test(idA) ? 1 : 0;
-    const legacyB = /^gemini-2\.5-/.test(idB) ? 1 : 0;
-    return legacyA - legacyB;
-  });
+  // Prefer canonical IDs (e.g. gemini-3.5-flash-lite, gemini-4-hydrogen-high)
+  // over legacy/tiered aliases (gemini-2.5-flash*, *-tiered-*) when Google
+  // gives multiple IDs the exact same displayName.
+  const aliasRank = (id: string): number => {
+    if (/^gemini-2\.5-/.test(id)) return 2;
+    if (/-tiered(?:$|-)/i.test(id)) return 1;
+    return 0;
+  };
+  entries.sort(([idA], [idB]) => aliasRank(idA) - aliasRank(idB));
 
   const models: DiscoveredModel[] = [];
   for (const [id, info] of entries) {

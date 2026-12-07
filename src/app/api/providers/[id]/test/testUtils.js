@@ -835,6 +835,7 @@ export async function testSingleConnection(id) {
   const updateData = {
     testStatus: result.valid ? "active" : "error",
     lastError: result.valid ? (softWarning || null) : result.error,
+    ...(result.valid && !softWarning ? { errorCode: null, backoffLevel: 0 } : {}),
     lastErrorAt: result.valid
       ? softWarning
         ? new Date().toISOString()

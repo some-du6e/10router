@@ -48,6 +48,7 @@ jobs:
           unit/antigravity-usage-headers.test.js
           unit/antigravity-quota-routing.test.js
           unit/antigravity-quota-gemini-3.8.test.js
+          unit/antigravity-unavailable-recovery.test.js
           unit/oauth-probe-refresh-persistence.test.js
           unit/connection-refresh-token-cas.test.js
       - name: Registry snapshots

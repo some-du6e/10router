@@ -108,11 +108,14 @@ describe("model discovery parsers and filters", () => {
         "disabled-1": { displayName: "Disabled", disabled: true },
         "gemini-2.5-flash": { displayName: "Gemini Flash" },
         "gemini-3.5-flash-lite": { displayName: "Gemini Flash" },
+        "gemini-4-hydrogen-tiered-high": { displayName: "Gemini 4 Hydrogen (High)" },
+        "gemini-4-hydrogen-high": { displayName: "Gemini 4 Hydrogen (High)" },
         "claude-opus-6-high": { displayName: "Claude Opus 6 (High)" },
       },
     };
     expect(parseAntigravityModels(raw).map((m) => m.id)).toEqual([
       "gemini-3.5-flash-lite",
+      "gemini-4-hydrogen-high",
       "claude-opus-6-high",
     ]);
   });
@@ -313,6 +316,7 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
 
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
       models: {
+        "gemini-3.8-flash-tiered": { displayName: "Gemini 3.8 Flash" },
         "gemini-3.8-flash-tiered(high)": { displayName: "Gemini 3.8 Flash" },
         "gemini-4.5-pro": { displayName: "Gemini 4.5 Pro" },
       },
@@ -331,6 +335,7 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
     expect(ids).toContain("gemini-3.8-flash-low");
     expect(ids).toContain("gemini-3.8-flash");
     expect(ids).toContain("gemini-4.5-pro");
+    expect(ids).not.toContain("gemini-3.8-flash-tiered");
     expect(ids).not.toContain("gemini-3.8-flash-tiered(high)");
   });
 

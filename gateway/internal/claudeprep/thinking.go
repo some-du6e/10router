@@ -489,6 +489,9 @@ func applyThinkingFormat(fmt string, body *Value, cfg *thinkingCfg, caps Caps, s
 		if !none {
 			level = toGeminiThinkingLevel(eff)
 		}
+		if level == "minimal" && len(supported) > 0 && !contains(supported, "minimal") {
+			level = supported[0]
+		}
 		geminiGenerationConfig(body).Set("thinkingConfig", obj("thinkingLevel", level, "includeThoughts", level != "minimal"))
 		floor, ok := geminiLevelOutputFloor[level]
 		if !ok {
