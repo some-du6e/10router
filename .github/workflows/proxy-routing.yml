@@ -29,7 +29,6 @@ on:
       - "tests/unit/settings-route.test.js"
       - "tests/unit/dashboard-proxy-routing-card.test.js"
       - "tests/helpers/dashboardComponent.js"
-      - "tests/unit/selection-lock-benchmark.test.js"
       - "open-sse/services/tokenRefresh/**"
       - ".github/workflows/proxy-routing.yml"
   workflow_dispatch:

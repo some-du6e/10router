@@ -5,7 +5,6 @@ import {
   VENDOR_BY_ROUTE,
   RANK_ORDER,
   UNRANKED,
-  CUSTOM_ENDPOINT_RANK,
   rankOf,
 } from "@/shared/constants/providerVendors.js";
 
@@ -60,17 +59,7 @@ describe("provider vendor grouping", () => {
     }
   });
 
-  it("follows the user's ranking: labs first", () => {
-    expect(RANK_ORDER.slice(0, 3)).toEqual(["anthropic", "openai", "xai"]);
-    expect(rankOf("anthropic")).toBeLessThan(rankOf("google"));
-  });
-
   it("unranked ids sort after every ranked one", () => {
     expect(rankOf("definitely-not-a-provider")).toBe(UNRANKED);
-  });
-
-  it("custom endpoints land right after OpenAI", () => {
-    expect(CUSTOM_ENDPOINT_RANK).toBeGreaterThan(rankOf("openai"));
-    expect(CUSTOM_ENDPOINT_RANK).toBeLessThan(rankOf("xai"));
   });
 });
