@@ -363,11 +363,6 @@ async function admittedChat(
   return respondWithEarlyHeaders({ run, sourceFormat, json, delayMs, signal: request.signal, log });
 }
 
-async function resolveModelProvider(modelStr: string): Promise<string | null> {
-  const info = (await getModelInfo(modelStr).catch(() => ({}))) as ModelInfo;
-  return info.provider || null;
-}
-
 async function keepAllowedAndTunnelAdapterModels(
   apiKey: string | null,
   augmented: string[],
@@ -379,7 +374,7 @@ async function keepAllowedAndTunnelAdapterModels(
   const baseSet = new Set(base);
   const added = allowed.filter((m) => !baseSet.has(m));
   if (added.length === 0) return allowed;
-  const { models: keptAdded, removedAny } = await filterClaudeTunnelModels(added, true, resolveModelProvider);
+  const { models: keptAdded, removedAny } = filterClaudeTunnelModels(added, true);
   if (!removedAny) return allowed;
   const keptAddedSet = new Set(keptAdded);
   return allowed.filter((m) => baseSet.has(m) || keptAddedSet.has(m));
@@ -411,7 +406,7 @@ async function handleRoutedChat({ body, modelStr, settings, clientRawRequest, re
     }
   }
   if (resolved && claudeTunnelBlocked) {
-    const filtered = await filterClaudeTunnelModels(resolved, true, resolveModelProvider);
+    const filtered = filterClaudeTunnelModels(resolved, true);
     if (filtered.removedAny && filtered.models.length === 0) {
       log.warn("CHAT", `${modelStr}: blocked by Claude Code tunnel (all targets use claude/cc)`);
       return claudeCodeTunnelRefusal(sourceFormat);
@@ -878,7 +873,7 @@ async function routeSingleModelChat(
       const nestedTunnelBlocked =
         isClaudeCodeTunnelEnabled(chatSettings) &&
         !isClaudeCodeTunnelClient({ headers: request?.headers ?? clientRawRequest?.headers, body, sourceFormat: effectiveSourceFormat });
-      const filteredNested = await filterClaudeTunnelModels(comboModels, nestedTunnelBlocked, resolveModelProvider);
+      const filteredNested = filterClaudeTunnelModels(comboModels, nestedTunnelBlocked);
       if (filteredNested.removedAny && filteredNested.models.length === 0) {
         routingFailures.push({ limited: false, unconfigured: true, error: CLAUDE_CODE_TUNNEL_ERROR });
         log.warn("CHAT", `Combo "${comboKey}": blocked by Claude Code tunnel (all targets use claude/cc)`);

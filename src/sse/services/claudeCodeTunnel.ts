@@ -1,7 +1,7 @@
 import { FORMATS } from "open-sse/translator/formats.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import { detectClientTool } from "open-sse/utils/clientDetector.js";
-import { buildErrorBody } from "open-sse/utils/error.js";
+import { parseModel } from "open-sse/services/model.js";
 
 export const CLAUDE_CODE_TUNNEL_PROVIDER = "claude";
 
@@ -79,10 +79,9 @@ export function isClaudeCodeTunnelBlocked({
  * OpenAI error envelope everywhere else.
  */
 export function claudeCodeTunnelRefusal(sourceFormat?: string | null): Response {
-  const { error } = buildErrorBody(HTTP_STATUS.FORBIDDEN, CLAUDE_CODE_TUNNEL_ERROR);
   const body = sourceFormat === FORMATS.CLAUDE
-    ? { type: "error", error: { type: "permission_error", message: error.message } }
-    : { error: { ...error, type: "permission_error", code: "claude_code_tunnel_only" } };
+    ? { type: "error", error: { type: "permission_error", message: CLAUDE_CODE_TUNNEL_ERROR } }
+    : { error: { message: CLAUDE_CODE_TUNNEL_ERROR, type: "permission_error", code: "claude_code_tunnel_only" } };
   return new Response(JSON.stringify(body), {
     status: HTTP_STATUS.FORBIDDEN,
     headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
@@ -90,27 +89,26 @@ export function claudeCodeTunnelRefusal(sourceFormat?: string | null): Response 
 }
 
 /**
- * Drop direct `claude` (`cc`) members from a combo or adapter list when the
- * caller is blocked by Claude Code tunnel mode. Nested combo names resolve to
- * no provider here and stay in the list so their own members are checked when
- * expanded.
+ * Synchronously drop direct `claude` (`cc`) members from a combo or adapter
+ * list when the caller is blocked by Claude Code tunnel mode. Uses pure prefix
+ * parsing so unvisited combo members are never looked up ahead of time; nested
+ * combos and aliases remain in the list and are enforced lazily on expansion.
  */
-export async function filterClaudeTunnelModels(
+export function filterClaudeTunnelModels(
   models: string[],
   blocked: boolean,
-  resolveProvider: (modelStr: string) => Promise<string | null | undefined>,
-): Promise<{ models: string[]; removedAny: boolean }> {
+): { models: string[]; removedAny: boolean } {
   if (!blocked || !Array.isArray(models) || models.length === 0) {
     return { models, removedAny: false };
   }
-  const providers = await Promise.all(models.map((m) => resolveProvider(m).catch(() => null)));
   const kept: string[] = [];
   let removedAny = false;
-  for (let i = 0; i < models.length; i++) {
-    if (providers[i] === CLAUDE_CODE_TUNNEL_PROVIDER) {
+  for (const modelStr of models) {
+    const parsed = parseModel(modelStr) as { provider?: string | null } | null;
+    if (parsed?.provider === CLAUDE_CODE_TUNNEL_PROVIDER) {
       removedAny = true;
     } else {
-      kept.push(models[i]);
+      kept.push(modelStr);
     }
   }
   return { models: kept, removedAny };
