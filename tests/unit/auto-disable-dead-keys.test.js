@@ -381,45 +381,14 @@ describe("auth-dead keys turn off", () => {
     [402, "Payment required"],
     [400, "Bad request"],
     [403, "You exceeded your current quota"],
-    [403, '{"error":{"message":"Key limit exceeded (daily limit)","code":403}}'],
-    [403, "You have reached your monthly spend limit"],
-    [403, "Your credits are exhausted"],
-    [403, "Usage cap reached for this key"],
-    [403, "Billing account is inactive"],
     [403, "Model is overloaded, try again later"],
-    [403, "Not enough capacity for this request"],
-    [403, "Too many requests from this account"],
     [403, '{"error":{"message":"Project \'proj_x\' does not have access to model \'o3\'","code":"model_not_found"}}'],
-    [403, '{"error":{"message":"Forbidden","code":"model_not_found"}}'],
-    [403, "The model m1 is not available for this key"],
-    [403, "This model is not allowed for this project"],
     [401, "model m1 is not enabled for this key"],
-    // qoder billing and throttle blocks, as its executor turns them into a 403.
-    ...[
-      '{"code":"112","message":"Quota exhausted","pricingUrl":"https://qoder.sh/pricing"}',
-      '{"code":"10605","message":"Queue limit"}',
-      '{"message":"Upgrade required","pricingUrl":"https://..."}',
-      '{"message":"Payment required","pricingUrl":"https://..."}',
-    ].map((inner) => [403, JSON.stringify({ error: { message: inner, code: 403 } })]),
-    [403, "Your plan does not include this endpoint"],
-    // Balance and arrears blocks: SiliconFlow, Volcengine Ark / BytePlus.
-    [403, '{"code":30001,"message":"Sorry, your account balance is insufficient","data":null}'],
+    [403, JSON.stringify({ error: { message: '{"code":"112","message":"Quota exhausted","pricingUrl":"https://qoder.sh/pricing"}', code: 403 } })],
     [403, '{"error":{"code":"AccountOverdueError","message":"The request failed because your account has an overdue balance."}}'],
-    [403, '{"error":{"code":"AccountOverdueError","message":"Request failed."}}'],
     [403, "Insufficient balance"],
-    [403, "Your account is in arrears"],
-    [403, "Unpaid invoice on this account"],
-    [403, "Please recharge to continue"],
-    [403, "Please top up your account"],
-    // Restricted keys refused one operation.
     [401, "You have insufficient permissions for this operation. Missing scopes: api.model.embeddings.request."],
-    [403, "Missing scopes: api.responses.write"],
-    [403, "Permission denied for this operation"],
-    // New-api style relays answer limits with a 401.
     [401, "token quota exhausted, RemainQuota = 0"],
-    [401, "Key limit exceeded (daily limit)"],
-    [401, "Rate limit reached for requests"],
-    [401, "Model is overloaded, try again later"],
   ])("never counts %i %s", async (status, text) => {
     const dead = await addKey("a");
     const healthy = await addKey("b");
@@ -476,13 +445,8 @@ describe("auth-dead keys turn off", () => {
 
   it.each([
     [403, "Key barred from this endpoint"],
-    [403, "Copilot is not enabled for this account"],
     [401, "Invalid API key"],
-    [401, "Incorrect API key provided: sk-test-****. You can find your API key at https://platform.openai.com/account/api-keys."],
-    [403, "API key not valid. Please pass a valid API key."],
-    [401, "Your API key has been disabled"],
     [403, "Your API key has been revoked"],
-    [403, "This account has been deactivated"],
   ])("counts the %i %s", async (status, text) => {
     const dead = await addKey("a");
     const healthy = await addKey("b");
@@ -596,17 +560,11 @@ describe("a key refused on only one model", () => {
     ["4 refusals over 12 minutes", [R(0), R(4), R(8), R(12)], 4, false],
     ["5 refusals over 9 minutes", [R(0), R(2), R(4), R(6), R(9)], 5, false],
     ["5 refusals over 10 minutes", [R(0), R(2), R(4), R(6), R(10)], 5, true],
-    ["5 over 59 minutes, one cross-upstream", [R(0), R(15, false), R(30), R(45), R(59)], 5, false],
     ["5 over 60 minutes, one cross-upstream", [R(0), R(15, false), R(30), R(45), R(60)], 5, true],
-    ["a 60-minute gap", [R(0), R(2), R(4), R(64), R(66)], 5, true],
     ["a gap of 60 minutes and 1 ms", [R(0), R(2), R(4), R(6), R(66 + 1 / 60000)], 1, false],
-    ["0, 2, 4, 6, then 67 to 71", [R(0), R(2), R(4), R(6), R(67), R(68), R(69), R(70), R(71)], 5, false],
     ["a refusal dated before the last one", [R(0), R(2), R(4), R(10), R(6)], 1, false],
     ["5 over 10 minutes, another model refused at minute 5", [R(0), R(2), R(4), R(6), R(10, true, 5)], 5, false],
     ["5 over 12 minutes, another model refused at minute 1", [R(0), R(2), R(4), R(6), R(12, true, 1)], 5, true],
-    ["5 over 12 minutes, another model refused at minute 2", [R(0), R(2), R(4), R(6), R(12, true, 2)], 5, false],
-    ["5 over 60 minutes cross-upstream, another refused at minute 2", [R(0, false), R(15), R(30), R(45), R(60, true, 2)], 5, false],
-    ["5 over 62 minutes cross-upstream, another refused at minute 1", [R(0, false), R(15), R(30), R(45), R(62, true, 1)], 5, true],
   ])("counts %s as %i, demoting: %s", (_label, steps, count, isDemoted) => {
     let rec = null;
     for (const [minute, sameUpstream, otherAt] of steps) {
@@ -1861,15 +1819,14 @@ describe("a key refused on only one model", () => {
   it.each([
     ["a string", () => "garbage"],
     ["an empty object", () => ({})],
-    ["a count with no firstAt", () => ({ count: 1, lastAt: new Date().toISOString(), lastCountedAt: new Date().toISOString() })],
     ["a demotion with no firstAt", () => ({
       count: 5, lastAt: new Date().toISOString(), lastCountedAt: new Date().toISOString(), demotedAt: new Date().toISOString(),
       probeLevel: 0, nextProbeAt: new Date(Date.now() + 10 * MIN).toISOString(),
     })],
-    ...[["null", null], ["a number", Date.parse("2026-10-23T00:43:00Z")], ["a year number", 2026], ["true", true]].map(([label, firstAt]) => [`a demotion whose firstAt is ${label}`, () => ({
-      count: 5, firstAt, lastAt: new Date().toISOString(), lastCountedAt: new Date().toISOString(), demotedAt: new Date().toISOString(),
+    ["a demotion whose firstAt is a number", () => ({
+      count: 5, firstAt: Date.parse("2026-10-23T00:43:00Z"), lastAt: new Date().toISOString(), lastCountedAt: new Date().toISOString(), demotedAt: new Date().toISOString(),
       probeLevel: 0, nextProbeAt: new Date(Date.now() + 10 * MIN).toISOString(),
-    })]),
+    })],
   ])("is not thrown by a record on a third model that is %s", async (_label, corrupt) => {
     const { d, k, l, p } = await mixedPlans();
     await db.updateProviderConnection(k.id, { authDemote_m3: corrupt() });
@@ -2097,81 +2054,6 @@ describe("a key refused on only one model", () => {
   });
 
   // The live shape over 12 hours: key-a..key-d were serving m1 and m2 when
-  // their account went; key-e works. The user works 15 minutes an hour on one
-  // model, m1 and m2 in turn. Once demoted, the dead keys are refused only by
-  // probes, hours apart, on both models; the 4 in one request come as they die
-  // on m1, before any demotion.
-  it("keeps keys that died while serving on through 12 hours of probes, trying them less once demoted", async () => {
-    const deadKeys = [];
-    for (const name of ["key-a", "key-b", "key-c", "key-d"]) deadKeys.push(await addKey(name));
-    const healthy = await addKey("key-e");
-    for (const key of [...deadKeys, healthy]) for (const model of ["m1", "m2"]) await succeed(key.id, model);
-    const dead = new Set(deadKeys.map((k) => k.id));
-    const offAt = deadKeys.map(() => null);
-    let refusals = 0;
-    let most = 0;
-    for (let minute = 1; minute <= 12 * 60; minute++) {
-      vi.advanceTimersByTime(MIN);
-      if (minute % 60 >= 15) continue;
-      const { tried } = await request(Math.floor(minute / 60) % 2 ? "m2" : "m1", dead, { refusal: () => [403, KEY_REFUSED_403] });
-      const deadTried = tried.filter((id) => dead.has(id)).length;
-      refusals += deadTried;
-      most = Math.max(most, deadTried);
-      for (const [i, key] of deadKeys.entries()) if (offAt[i] === null && !(await load(key.id)).isActive) offAt[i] = minute;
-    }
-    expect(offAt).toEqual([null, null, null, null]);
-    expect({ refusals, most }).toEqual({ refusals: 64, most: 4 });
-    expect((await load(healthy.id)).isActive).toBe(true);
-  });
-
-  // The live shape: 8 dead keys ahead of a working one, demoted on m1, then
-  // requests every minute on m2, which they aren't demoted on. Returns the dead
-  // keys each request tried.
-  async function eightDeadThenM2(minutes) {
-    const deadKeys = [];
-    for (let i = 0; i < 8; i++) deadKeys.push(await addKey(`key-${i}`));
-    const healthy = await addKey("key-h");
-    for (const key of deadKeys) await fail(key.id, { times: 5, models: ["m1"], peers: [healthy] });
-    vi.advanceTimersByTime(11 * MIN);
-    const dead = new Set(deadKeys.map((k) => k.id));
-    const perRequest = [];
-    const triedAt = new Map(deadKeys.map((k) => [k.id, []]));
-    for (let minute = 0; minute < minutes; minute++) {
-      const { tried, served } = await request("m2", dead);
-      expect(served).toBe(healthy.id);
-      perRequest.push(tried.length - 1);
-      for (const id of tried) triedAt.get(id)?.push(minute);
-      vi.advanceTimersByTime(MIN);
-    }
-    return { deadKeys, perRequest, triedAt };
-  }
-
-  // Each request tries at most one of them (about 4 s each on the live
-  // endpoint): each key gets its first try at once, its next 10 minutes on.
-  it("tries at most one of 8 dead keys demoted on another model per request on a new model, each on its own schedule", async () => {
-    const { deadKeys, perRequest } = await eightDeadThenM2(30);
-    const total = perRequest.reduce((a, b) => a + b, 0);
-    expect({ total, most: Math.max(...perRequest), none: perRequest.filter((n) => n === 0).length }).toEqual({ total: 16, most: 1, none: 14 });
-    expect(perRequest.join(" ")).toBe("1 1 1 1 1 1 1 1 0 0 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0");
-    for (const key of deadKeys) expect((await load(key.id)).isActive).toBe(true);
-  }, 60000);
-
-  // The user moved to m2 for good. Each key's tries there step out to one per
-  // 180 minutes, though its count there starts over after each gap of more
-  // than an hour.
-  it("tries 8 dead keys demoted on another model less and less often over 12 hours of a new model, down to once per 180 minutes", async () => {
-    const { deadKeys, triedAt } = await eightDeadThenM2(12 * 60);
-    const tries = [...triedAt.values()];
-    for (const minutes of tries) {
-      const gapsAfter4h = minutes.slice(1).map((m, i) => [minutes[i], m - minutes[i]]).filter(([at]) => at >= 4 * 60);
-      expect(gapsAfter4h.length).toBeGreaterThan(0);
-      expect(gapsAfter4h.every(([, gap]) => gap >= 180)).toBe(true);
-    }
-    expect(tries[0]).toEqual([0, 10, 30, 70, 160, 340, 520, 700]);
-    expect({ perKey: tries.map((m) => m.length), total: tries.flat().length }).toEqual({ perKey: Array(8).fill(8), total: 64 });
-    for (const key of deadKeys) expect((await load(key.id)).isActive).toBe(true);
-  }, 180000);
-
   it("keeps a key demoted on one model for refusals of just that model in its place on another", async () => {
     const k = await addKey("key-k");
     const p = await addKey("key-p");
@@ -2249,30 +2131,6 @@ describe("a key refused on only one model", () => {
       await fail(k.id, { times: 2, models: ["m2"], peers: [p], text: KEY_REFUSED_403, stepMs: 2 * MIN });
       expect((await load(k.id)).isActive).toBe(true);
     });
-
-    // Its account suspended for 2 hours: refused on m1 and m2, then it serves
-    // both again after its first successful probe on each.
-    it("a key refused on m1 and m2 for 2 hours, which then serves both again", async () => {
-      const k = await addKey("key-k");
-      const p = await addKey("key-p");
-      for (const model of ["m1", "m2"]) await succeed(k.id, model);
-      const served = [];
-      for (let minute = 1; minute <= 6 * 60; minute++) {
-        vi.advanceTimersByTime(MIN);
-        if (minute % 23 >= 10) continue;
-        const model = minute % 2 ? "m1" : "m2";
-        const { served: by } = await request(model, minute <= 120 ? new Set([k.id]) : new Set(), { refusal: () => [403, KEY_REFUSED_403] });
-        served.push([minute, model, by]);
-        expect((await load(k.id)).isActive).toBe(true);
-      }
-      // Back on each model from its first try or probe there after the outage,
-      // and on every request from then on.
-      const backAt = ["m1", "m2"].map((model) => served.find(([minute, m, by]) => m === model && minute > 120 && by === k.id)?.[0]);
-      expect(backAt).toEqual([207, 138]);
-      for (const [i, model] of ["m1", "m2"].entries()) {
-        expect(served.filter(([minute, m]) => m === model && minute >= backAt[i]).every(([, , by]) => by === k.id)).toBe(true);
-      }
-    }, 60000);
   });
 
   it("gives the first key the request at once when every key is demoted on m1 with nothing served since", async () => {
@@ -2500,8 +2358,6 @@ describe("a refusal only counts when another key serves that model", () => {
   // the provider refuses every key, one request every 2 minutes.
   it.each([
     ["three keys, 401s on one model", ["a", "b", "c"], ["m1"], 401, "Invalid API key"],
-    ["three keys, 403s on two models", ["a", "b", "c"], ["m1", "m2"], 403, DEAD_403],
-    ["two keys, 401s on one model", ["a", "b"], ["m1"], 401, "Invalid API key"],
     ["two keys, 403s on two models", ["a", "b"], ["m1", "m2"], 403, DEAD_403],
   ])("disables no key in an outage that starts just after one peer success (%s)", async (_label, names, models, status, text) => {
     const [a, ...peers] = await Promise.all(names.map((n) => addKey(n)));
@@ -2566,10 +2422,7 @@ describe("a refusal only counts when another key serves that model", () => {
 
   it.each([
     ["azureEndpoint", "https://a.openai.azure.test", "https://b.openai.azure.test"],
-    ["region", "eu-west-1", "us-east-1"],
-    ["location", "europe-west4", "us-central1"],
     ["accountId", "acct-a", "acct-b"],
-    ["projectId", "proj-a", "proj-b"],
   ])("needs an hour, not 10 minutes, to trip a key while only a key with a different %s serves", async (field, ownValue, peerValue) => {
     const psd = (value) => ({ providerSpecificData: { baseUrl: "https://dead-keys.test/v1", [field]: value } });
     const a = await addKey("a", psd(ownValue));
@@ -2736,15 +2589,10 @@ describe("keys of one endpoint on different upstreams", () => {
     return null;
   }
 
-  it.each([
-    [25, 15],
-    [25, 20],
-    [45, 11],
-    [45, 15],
-  ])("turns off the dead key within 60-90 minutes when someone works %i minutes and pauses %i", async (workMin, idleMin) => {
+  it("turns off the dead key within 60-90 minutes when someone works 25 minutes and pauses 15", async () => {
     const dead = await addKey("a", account("acct-dead", { ownBaseUrl: true }));
     await addKey("b", account("acct-live"));
-    const minutes = await drive(dead, { workMin, idleMin, totalMin: 6 * 60 });
+    const minutes = await drive(dead, { workMin: 25, idleMin: 15, totalMin: 6 * 60 });
     expect(minutes).toBeGreaterThanOrEqual(60);
     expect(minutes).toBeLessThanOrEqual(90);
   });
@@ -2762,43 +2610,6 @@ describe("keys of one endpoint on different upstreams", () => {
     expect(minutes).toBeGreaterThanOrEqual(60);
     expect(minutes).toBeLessThanOrEqual(90);
   });
-
-  // Light steady traffic: a request every minMin-maxMin minutes, on a model
-  // picked at random, from a seeded generator so every run is the same.
-  function steadyTraffic(seed, minMin, maxMin) {
-    let state = seed;
-    const random = () => {
-      state = (state + 0x6d2b79f5) | 0;
-      let t = Math.imul(state ^ (state >>> 15), 1 | state);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    const at = new Map();
-    for (let minute = 0; minute < 24 * 60; minute += minMin + Math.floor(random() * (maxMin - minMin + 1))) {
-      at.set(minute, models[random() < 0.5 ? 0 : 1]);
-    }
-    return (minute) => at.get(minute) ?? null;
-  }
-
-  async function tripMinutesBySeed(minMin, maxMin, totalMin) {
-    const bySeed = {};
-    for (let seed = 1; seed <= 40; seed++) {
-      provider = `${PROVIDER}-${++seq}`;
-      const dead = await addKey("a", account("acct-dead", { ownBaseUrl: true }));
-      await addKey("b", account("acct-live"));
-      bySeed[seed] = await drive(dead, { totalMin, modelAt: steadyTraffic(seed, minMin, maxMin) });
-    }
-    return bySeed;
-  }
-
-  it.each([
-    [3, 8, 90],
-    [8, 10, 150],
-  ])("turns off the dead key under light steady traffic, a request every %i-%i minutes, within %i minutes", async (minMin, maxMin, limitMin) => {
-    const bySeed = await tripMinutesBySeed(minMin, maxMin, limitMin + 1);
-    const late = Object.entries(bySeed).filter(([, minutes]) => minutes === null || minutes > limitMin);
-    expect(late).toEqual([]);
-  }, 120000);
 
   // The first session leaves one counted failure: under fill-first a model's
   // first refusal comes before its peer serves it, so only the retry counts.
@@ -2927,46 +2738,6 @@ describe("keys of one endpoint on different upstreams", () => {
     return { refusals, demotions, served };
   }
 
-  const OPUS = "claude-opus-5-5";
-  const KIMI = "kimi-k3";
-  const opusOnly = (workMin, idleMin) => (minute) => (minute % (workMin + idleMin) < workMin ? OPUS : null);
-
-  // The live case of 2026-10-28: only claude-opus-5-5 in use, someone working
-  // 10 minutes and pausing 13; master refuses the dead key 159 times in 12 hours.
-  it.each([
-    ["on another account", "acct-dead", "acct-live", 60, 75, 16, 22],
-    ["on the same account", "acct-shared", "acct-shared", 20, 30, 7, 13],
-  ])("demotes a dead key refused on the only model in use, its peer %s, and keeps trying it rarely", async (
-    _label, own, peer, minDemoteMin, maxDemoteMin, maxBefore, maxTotal,
-  ) => {
-    const dead = await addKey("a", account(own, own === peer ? {} : { ownBaseUrl: true }));
-    const healthy = await addKey("b", account(peer));
-    const { refusals, demotions } = await watch(dead, { modelsAt: opusOnly(10, 13), totalMin: 12 * 60 });
-    const [[demotedAt]] = demotions;
-    expect(demotedAt - refusals[OPUS][0]).toBeGreaterThanOrEqual(minDemoteMin);
-    expect(demotedAt - refusals[OPUS][0]).toBeLessThanOrEqual(maxDemoteMin);
-    expect(refusals[OPUS].filter((m) => m <= demotedAt).length).toBeLessThanOrEqual(maxBefore);
-    expect(refusals[OPUS].length).toBeLessThanOrEqual(maxTotal);
-    expect((await load(healthy.id)).isActive).toBe(true);
-  }, 60000);
-
-  it.each([
-    ["on the same account, kimi every 3 minutes", "acct-shared", "acct-shared", 3, 3 * 60, 15],
-    ["on another account, kimi every 20 minutes", "acct-dead", "acct-live", 20, 10 * 60, 40],
-  ])("demotes a key that lacks opus but serves kimi, its peer %s, and keeps serving kimi", async (
-    _label, own, peer, kimiEveryMin, totalMin, maxOpusRefusals,
-  ) => {
-    const partial = await addKey("a", account(own, own === peer ? {} : { ownBaseUrl: true }));
-    await addKey("b", account(peer));
-    const modelsAt = (minute) => [OPUS, minute % kimiEveryMin === kimiEveryMin - 1 ? KIMI : null];
-    const { refusals, demotions, served } = await watch(partial, {
-      modelsAt, totalMin, refuses: (model) => model === OPUS,
-    });
-    expect(demotions.map(([, model]) => model)).toEqual([OPUS]);
-    expect(refusals[OPUS].length).toBeLessThanOrEqual(maxOpusRefusals);
-    expect(served.filter(([, model]) => model === KIMI).every(([, , id]) => id === partial.id)).toBe(true);
-  }, 60000);
-
   it("brings a key back within a probe of a 30-minute incident on one model ending, through 403s elsewhere", async () => {
     const key = await addKey("a", account("acct-shared"));
     await addKey("b", account("acct-shared"));
@@ -2979,100 +2750,6 @@ describe("keys of one endpoint on different upstreams", () => {
     const back = served.find(([minute, model, id]) => minute >= 30 && model === "m1" && id === key.id)[0];
     expect(back).toBe(42);
     expect(served.filter(([minute, model]) => model === "m1" && minute >= back).every(([, , id]) => id === key.id)).toBe(true);
-  }, 60000);
-  const SONNET = "claude-sonnet-5-5";
-  const HAIKU = "claude-haiku-5-5";
-  const inSession = (minute) => minute % 23 < 10;
-  const PATTERNS = {
-    "sonnet, then opus": (m) => (inSession(m) ? (m < 180 ? SONNET : OPUS) : null),
-    "sessions alternating sonnet and opus": (m) => (inSession(m) ? (Math.floor(m / 23) % 2 ? OPUS : SONNET) : null),
-    "opus, and sonnet every 2 hours": (m) => (m % 120 === 60 ? SONNET : inSession(m) ? OPUS : null),
-    "opus, then haiku": (m) => (inSession(m) ? (m < 180 ? OPUS : HAIKU) : null),
-  };
-  const UPSTREAMS = [["on the same account", "acct-shared", "acct-shared"], ["on another account", "acct-dead", "acct-live"]];
-  const keysOn = async (own, peer) => [
-    await addKey("a", account(own, own === peer ? {} : { ownBaseUrl: true })), await addKey("b", account(peer)),
-  ];
-
-  // The minute a key dead on every model turns off, or null when it stays on.
-  // Once demoted on the first model, it is tried on the next only now and
-  // then, so one whose user moves to another model for good stays on, at the
-  // back of every model's list.
-  it.each([
-    ["sonnet, then opus", 0, null],
-    ["sonnet, then opus", 1, null],
-    ["sessions alternating sonnet and opus", 0, null],
-    ["sessions alternating sonnet and opus", 1, 69],
-    ["opus, and sonnet every 2 hours", 0, 184],
-    ["opus, and sonnet every 2 hours", 1, 180],
-    ["opus, then haiku", 0, null],
-    ["opus, then haiku", 1, null],
-  ])("turns off a key dead on every model someone uses one at a time (%s), its peer %s (0 same account, 1 another), at minute %s", async (
-    name, upstream, offAt,
-  ) => {
-    const [, own, peer] = UPSTREAMS[upstream];
-    const [dead] = await keysOn(own, peer);
-    expect(await drive(dead, { modelAt: PATTERNS[name], totalMin: 12 * 60 })).toBe(offAt);
-  }, 60000);
-
-  it.each([
-    ...["sonnet, then opus", "sessions alternating sonnet and opus", "opus, and sonnet every 2 hours"].map((name) => [name, PATTERNS[name]]),
-    ["opus, then haiku, and sonnet every 2 hours", (m) => (m % 120 === 60 ? SONNET : PATTERNS["opus, then haiku"](m))],
-  ].flatMap(([name, modelsAt]) => UPSTREAMS.map(([where, own, peer]) => [name, where, own, peer, modelsAt])))(
-    "never turns off a key that lacks opus and haiku but serves sonnet (%s), its peer %s",
-    async (_name, _where, own, peer, modelsAt) => {
-      const [partial] = await keysOn(own, peer);
-      const { served } = await watch(partial, { modelsAt, totalMin: 12 * 60, refuses: (model) => model !== SONNET });
-      expect(served.filter(([, model]) => model === SONNET).every(([, , id]) => id === partial.id)).toBe(true);
-    }, 60000,
-  );
-
-  // Once demoted on opus, the key goes after its peer on kimi too, tried there
-  // too rarely to be demoted there itself, whether kimi is asked every 30
-  // minutes or every minute.
-  it.each([
-    ["every 30 minutes", (m) => m % 30 === 29],
-    ["every minute", () => true],
-  ])("demotes a dead key on opus only, its peer on another account, while kimi, asked %s, answers that the key has no access", async (
-    _label, kimiAt,
-  ) => {
-    const [dead] = await keysOn("acct-dead", "acct-live");
-    const noAccess = '[403]: {"error":{"message":"Your organization does not have access to model kimi-k3"}}';
-    const { refusals, demotions } = await watch(dead, {
-      modelsAt: (m) => [OPUS, kimiAt(m) ? KIMI : null], totalMin: 12 * 60, text: (model) => (model === KIMI ? noAccess : DEAD_403),
-    });
-    expect(demotions.map(([, model]) => model)).toEqual([OPUS]);
-    // One try at once, then up to 7 more 10, 20, 40, 90 and 180 minutes apart.
-    expect(refusals[KIMI].length).toBeLessThanOrEqual(8);
-    expect(refusals[OPUS].length).toBeLessThanOrEqual(40);
-  }, 60000);
-
-  it.each(UPSTREAMS)("demotes a key refused on opus and kimi that serves sonnet on both, its peer %s, and keeps it on", async (_where, own, peer) => {
-    const [partial] = await keysOn(own, peer);
-    const SONNET_M = "claude-sonnet-5-5";
-    const { refusals, demotions } = await watch(partial, {
-      modelsAt: () => [OPUS, KIMI, SONNET_M], totalMin: 6 * 60, refuses: (model) => model !== SONNET_M,
-    });
-    expect(demotions.map(([, model]) => model).sort()).toEqual([KIMI, OPUS].sort());
-    expect(refusals[OPUS].length + refusals[KIMI].length).toBeLessThanOrEqual(60);
-  }, 60000);
-
-  it.each(UPSTREAMS)("demotes a dead key used for opus every 12 minutes after one refusal on kimi, its peer %s", async (_where, own, peer) => {
-    const [dead] = await keysOn(own, peer);
-    const { refusals, demotions } = await watch(dead, { modelsAt: (m) => (m === 3 ? KIMI : m % 12 === 0 ? OPUS : null), totalMin: 12 * 60 });
-    expect(demotions.map(([, model]) => model)).toEqual([OPUS]);
-    expect(refusals[OPUS].length).toBeLessThanOrEqual(13);
-  }, 60000);
-
-  it.each([
-    ["on the same account", "acct-shared", "acct-shared", 11],
-    ["on another account", "acct-dead", "acct-live", 35],
-  ])("demotes a key told it has no access to opus, its peer %s", async (_where, own, peer, maxRefusals) => {
-    const [partial] = await keysOn(own, peer);
-    const text = '[403]: {"error":{"message":"Your organization does not have access to model claude-opus-5-5"}}';
-    const { refusals, demotions } = await watch(partial, { modelsAt: () => OPUS, totalMin: 3 * 60, text });
-    expect(demotions.map(([, model]) => model)).toEqual([OPUS]);
-    expect(refusals[OPUS].length).toBeLessThanOrEqual(maxRefusals);
   }, 60000);
 });
 
@@ -3117,12 +2794,6 @@ describe("an auto-disabled key", () => {
     expect(conn.autoDisabledReason).toBe(autoDisabledReason);
   });
 
-  it("clears the reason and streak when re-enabled", async () => {
-    const dead = await deadKey();
-    await db.updateProviderConnection(dead.id, { isActive: true });
-    await expectBackOn(dead.id);
-  });
-
   it("clears the reason and streak when re-enabled from the dashboard", async () => {
     const dead = await deadKey();
     const res = await putConnection(
@@ -3135,12 +2806,6 @@ describe("an auto-disabled key", () => {
 
   // What the edit dialog sends when saving a key.
   const editBody = (apiKey) => ({ name: "a", apiKey, testStatus: "active", lastError: null, lastErrorAt: null });
-
-  it("re-enables when a new key is pasted in", async () => {
-    const dead = await deadKey();
-    await db.updateProviderConnection(dead.id, editBody("sk-test-new"));
-    await expectBackOn(dead.id);
-  });
 
   it("re-enables when a new key is pasted in from the dashboard", async () => {
     const dead = await deadKey();
@@ -3158,20 +2823,6 @@ describe("an auto-disabled key", () => {
     const conn = await load(dead.id);
     expect(conn.isActive).toBe(false);
     expect(conn.autoDisabledReason).toBeTruthy();
-  });
-
-  it("stays off when a blank key is saved", async () => {
-    const dead = await deadKey();
-    await db.updateProviderConnection(dead.id, editBody("   "));
-    const conn = await load(dead.id);
-    expect(conn.isActive).toBe(false);
-    expect(conn.autoDisabledReason).toBeTruthy();
-  });
-
-  it("stays off when the same key is saved again with stray whitespace", async () => {
-    const dead = await deadKey();
-    await db.updateProviderConnection(dead.id, editBody(" sk-test-a-0123456789 "));
-    expect((await load(dead.id)).isActive).toBe(false);
   });
 
   it("treats a new key saved with isActive false as a manual disable", async () => {

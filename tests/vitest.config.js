@@ -8,7 +8,6 @@ export default defineConfig(makeConfig({
   include: ["auth/**/*.test.js", "unit/**/*.test.js", "translator/**/*.test.js"],
   exclude: [
     "unit/antigravity-cache.test.js",
-    "unit/db-benchmark.test.js",
     "unit/db-concurrent.test.js",
     "unit/embeddings.cloud.test.js",
     "**/*.real.test.js",
