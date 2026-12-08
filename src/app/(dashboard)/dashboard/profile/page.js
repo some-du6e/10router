@@ -1701,7 +1701,7 @@ export default function ProfilePage() {
               {settings.fallbackStrategy === "round-robin"
                 ? `Currently distributing requests across all available accounts with ${settings.stickyRoundRobinLimit || 3} calls per account.`
                 : settings.fallbackStrategy === "soonest-reset"
-                  ? "Currently preferring the soonest quota reset for Claude and Codex. Other providers use priority order."
+                  ? "Currently preferring the soonest quota reset for Claude, Codex and Antigravity. Other providers use priority order."
                   : "Currently using accounts in priority order (Fill First)."}
               {settings.comboStrategy === "round-robin"
                 ? ` Combos rotate after ${settings.comboStickyRoundRobinLimit || 1} call${(settings.comboStickyRoundRobinLimit || 1) === 1 ? "" : "s"} per model.`
