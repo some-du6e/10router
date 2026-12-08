@@ -1,8 +1,16 @@
 import { getClaudeUsage } from "open-sse/services/usage/claude.js";
 import { getCodexUsage } from "open-sse/services/usage/codex.js";
+import { getAntigravityUsage } from "open-sse/services/usage/google.js";
+import { getModelUpstreamId } from "open-sse/config/providerModels.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 
-const FETCHERS = { claude: getClaudeUsage, codex: getCodexUsage };
+const FETCHERS = {
+  claude: (connection, proxy) => getClaudeUsage(connection.accessToken, proxy),
+  codex: (connection, proxy) => getCodexUsage(connection.accessToken, proxy),
+  antigravity: (connection, proxy) => getAntigravityUsage(connection.accessToken, connection.providerSpecificData, proxy),
+};
+
+export const SOONEST_RESET_PROVIDERS = Object.keys(FETCHERS);
 const REFRESH_MS = 60_000;
 const MAX_AGE_MS = 300_000;
 const TIMEOUT_MS = 15_000;
@@ -35,7 +43,7 @@ export function getRoutingQuotas(provider, connections) {
     let timer;
     const fetch = async () => {
       const proxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider);
-      return fetchUsage(connection.accessToken, proxy);
+      return fetchUsage(connection, proxy);
     };
     Promise.race([
       fetch(),
@@ -71,6 +79,11 @@ export function getResetState(provider, quotas, model, now = Date.now()) {
     session = quotas?.["session (5h)"];
     const family = model?.toLowerCase().match(/(?:^|[-/])(opus|sonnet|haiku)(?:-|$)/)?.[1];
     modelWeekly = family ? quotas?.[`weekly ${family} (7d)`] : null;
+  } else if (provider === "antigravity" && model) {
+    const id = `${model} ${getModelUpstreamId("antigravity", model) || ""}`.toLowerCase();
+    const group = id.includes("gemini") ? "gemini" : /claude|gpt/.test(id) ? "claude_gpt" : null;
+    weekly = group ? quotas?.[`${group}_weekly`] : null;
+    session = group ? quotas?.[`${group}_session`] : null;
   }
   const futureReset = (quota) => {
     const reset = quota?.resetAt ? new Date(quota.resetAt).getTime() : NaN;
