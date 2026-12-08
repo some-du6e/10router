@@ -337,15 +337,27 @@ export async function warmAutoComboCatalog(): Promise<void> {
 // Bare ids match catalog ids by their last path segment, with dots, case and a
 // leading "openai-" ignored, so "sfff/claude-opus-5.5" and
 // "or/anthropic/claude-opus-5-5" both serve "claude-opus-5-5", and
-// "ctso/openai-gpt-x" serves "gpt-x".
+// "ctso/openai-gpt-x" serves "gpt-x". See servesBareId for ":free" variants.
 function modelKey(modelId: string): string {
   return modelId.toLowerCase().replace(/\./g, "-").replace(/^openai-/, "");
 }
 
+const FREE_SUFFIX = ":free";
+const isFreeVariant = (e: CatalogEntry) => e.id.toLowerCase().endsWith(FREE_SUFFIX);
+
+// Whether a catalog entry serves a bare id. A reseller's ":free" variant
+// ("gl/zhipu/glm-5.3:free") also serves the plain id ("glm-5.3"); asking for
+// "glm-5.3:free" still gets only free variants.
+function servesBareId(e: CatalogEntry, key: string): boolean {
+  const entryKey = modelKey(e.id.slice(e.id.lastIndexOf("/") + 1));
+  return entryKey === key || (entryKey.endsWith(FREE_SUFFIX) && entryKey.slice(0, -FREE_SUFFIX.length) === key);
+}
+
 function sortByBilling(entries: CatalogEntry[], blocked: Set<string>): CatalogEntry[] {
   const rank = (e: CatalogEntry) => Math.min(...e.billings.filter((b) => !blocked.has(b)).map((b) => BILLING_ORDER.indexOf(b)));
-  // Array.prototype.sort is stable, so /v1/models order breaks ties.
-  return [...entries].sort((a, b) => rank(a) - rank(b));
+  // Within a billing set a ":free" variant goes before the metered id; then
+  // /v1/models order breaks ties (Array.prototype.sort is stable).
+  return [...entries].sort((a, b) => rank(a) - rank(b) || Number(isFreeVariant(b)) - Number(isFreeVariant(a)));
 }
 
 function stringList(value: unknown): string[] | null {
@@ -404,7 +416,7 @@ export async function getAutoComboModels(modelStr: string, settingsIn?: AutoComb
 
   const settings = await loadSettings(settingsIn);
   const key = modelKey(bare);
-  const matching = allowedEntries(entries, settings).filter((e) => modelKey(e.id.slice(e.id.lastIndexOf("/") + 1)) === key);
+  const matching = allowedEntries(entries, settings).filter((e) => servesBareId(e, key));
   return sortByBilling(matching, blockedBillingSets(settings)).map((e) => e.id);
 }
 
@@ -414,7 +426,7 @@ export function getAutoComboCatalogMatches(modelStr: string): { id: string; prov
   if (!bare || bare.includes("/")) return [];
   const key = modelKey(bare);
   return currentCatalog()
-    .filter((e) => modelKey(e.id.slice(e.id.lastIndexOf("/") + 1)) === key)
+    .filter((e) => servesBareId(e, key))
     .map((e) => ({ id: e.id, provider: e.provider }));
 }
 
