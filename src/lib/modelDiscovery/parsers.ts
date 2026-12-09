@@ -185,6 +185,8 @@ export function parseCodexModels(data: unknown): DiscoveredModel[] {
 
 // Vercel AI Gateway's coding-agent catalog, read with a Token Pass account's
 // token and team, marks the models the pass pays for with `token_pass: true`.
+// Vercel's `type: "language"` reads as a non-chat kind wherever `kind || type`
+// decides, so every kept model is tagged `llm`.
 export function parseVercelTokenPassModels(data: unknown): DiscoveredModel[] {
   const raw = (data as Record<string, unknown> | null)?.data;
   if (!Array.isArray(raw)) return [];
@@ -193,7 +195,7 @@ export function parseVercelTokenPassModels(data: unknown): DiscoveredModel[] {
       const rec = m as Record<string, unknown> | null;
       return rec?.token_pass === true && (rec.type === undefined || rec.type === "language");
     }),
-  );
+  ).map((m) => ({ ...m, kind: "llm" }));
 }
 
 export function parsePublicModels(data: unknown, parserName?: string): DiscoveredModel[] {
