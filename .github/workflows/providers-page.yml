@@ -50,7 +50,7 @@ jobs:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
       - name: Check out the base branch next to this one
-        run: git worktree add ../base "origin/${{ github.base_ref || 'master' }}"
+        run: git worktree add ../base "${{ github.event.pull_request.base.sha || 'origin/master' }}"
       - name: Install dependencies (branch and base)
         run: |
           for dir in . ../base; do
@@ -78,8 +78,9 @@ jobs:
               for (const f of r.testResults) {
                 const rel = f.name.slice(f.name.indexOf("/tests/") + 1);
                 for (const a of f.assertionResults) status.set(`${rel} :: ${a.fullName}`, a.status);
-                // A file that failed to load has no assertions; count it as one failure.
-                if (!f.assertionResults.length && f.status === "failed") status.set(`${rel} :: (file failed to load)`, "failed");
+                // A file can fail with no failed assertion (load error, or a beforeAll/afterAll
+                // hook throwing); count that as its own failure so a new one still shows up.
+                if (f.status === "failed" && !f.assertionResults.some((a) => a.status === "failed")) status.set(`${rel} :: (file failed outside a test)`, "failed");
               }
               return { status, total: r.numTotalTests, failed: r.numFailedTests };
             };
