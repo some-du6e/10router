@@ -36,6 +36,7 @@ import AddCompatibleModal from "./components/AddCompatibleModal";
 import AddEndpointModal from "./components/AddEndpointModal";
 import { STATUS_FILTER_OPTIONS, matchesStatusFilter } from "./utils";
 import { arrive, findArrivedCard, snapshotGrid } from "./arrive.js";
+import { providerHref } from "@/shared/utils/endpointHref";
 
 function getStatusDisplay(connected, error, errorCode) {
   const parts = [];
@@ -116,9 +117,13 @@ const AUTH_FILTERS = [
 
 // What CustomEndpointCard shows beyond name and URL: verified state, site
 // icon, impersonation and beta auto-fixes, all saved on the node.
+// The pill on a one-endpoint provider's card.
+const SINGLE_PILL_LABELS = { oauth: "Sign in", apikey: "API Key", free: "Free" };
+
 function endpointCardFields(node) {
   return {
     verified: node.verified,
+    prefix: node.prefix,
     icon: node.icon,
     iconUrl: node.iconUrl,
     tint: node.tint,
@@ -523,10 +528,13 @@ export default function ProvidersPage() {
     })
     .map(([key]) => buildRoute(key))
     .filter((route) => route && matchSearch(route.name) && matchesFilters(route))
+    // A provider with one endpoint gets the same card as a vendor, with one pill
+    // naming how it connects, so every card in the grid has the same layout.
     .map((route) => ({
-      kind: "single",
+      kind: "vendor",
       key: `single:${route.id}`,
-      route,
+      vendor: { id: route.id, name: route.name, icon: route.id, color: route.info.color },
+      routes: [{ ...route, label: SINGLE_PILL_LABELS[route.authGroup] || "API Key" }],
       rank: rankOf(route.id),
     }));
 
@@ -1194,7 +1202,7 @@ function ApiKeyProviderCard({
   };
 
   return (
-    <Link href={`/dashboard/providers/${providerId}`} className="group min-w-0">
+    <Link href={providerHref(providerId, provider.prefix)} className="group min-w-0">
       <Card
         padding="xs"
         className={`flex h-full flex-col justify-center hover:bg-black/[0.01] dark:hover:bg-white/[0.01] transition-colors cursor-pointer ${allDisabled ? "opacity-50" : ""} ${className}`}

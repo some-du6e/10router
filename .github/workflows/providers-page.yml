@@ -7,6 +7,12 @@ on:
       - "src/app/(dashboard)/dashboard/providers/page.js"
       - "open-sse/providers/registry/**"
       - "tests/unit/provider-vendors.test.js"
+      - "tests/unit/provider-card-layout.test.js"
+      - "tests/unit/account-failure-handler.test.js"
+      - "src/app/(dashboard)/dashboard/providers/**"
+      - "src/shared/utils/endpointHref.ts"
+      - "src/sse/handlers/chat.ts"
+      - "src/sse/services/model.js"
       - ".github/workflows/providers-page.yml"
   workflow_dispatch:
 
@@ -33,7 +39,7 @@ jobs:
           cd tests && bun install --ignore-scripts
       - name: Provider vendor tables
         working-directory: tests
-        run: ./node_modules/.bin/vitest run unit/provider-vendors.test.js
+        run: ./node_modules/.bin/vitest run unit/provider-vendors.test.js unit/provider-card-layout.test.js unit/account-failure-handler.test.js
 
   # The suite is not all-green on master (see AGENTS.md), so this runs it on
   # both the base and this branch and fails only on tests that pass on the base

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import * as Shared from "@/shared/components";
 import EndpointIcon from "@/shared/components/EndpointIcon";
+import { providerHref } from "@/shared/utils/endpointHref";
 import { MIMIC_LABELS, type Mimic } from "@/shared/utils/nodeQuirks.js";
 
 // The shared components are untyped JS; re-type the props used here.
@@ -26,6 +27,8 @@ export interface CustomEndpointInfo {
   apiType?: string;
   baseUrl?: string;
   modelRoutes?: Record<string, string>;
+  /** What clients type before the model (`prefix/model`); also the page URL. */
+  prefix?: string;
   /** false only when it was saved without a working check. */
   verified?: boolean;
   icon?: string | null;
@@ -111,7 +114,7 @@ export default function CustomEndpointCard({
 
   return (
     <Link
-      href={`/dashboard/providers/${provider.id}`}
+      href={providerHref(provider.id, provider.prefix)}
       title={hostOf(provider.baseUrl) || undefined}
       data-provider-id={provider.id}
       className="group/card min-w-0"
@@ -121,7 +124,7 @@ export default function CustomEndpointCard({
         className={`relative flex h-full min-h-[104px] min-w-0 cursor-pointer flex-col justify-center transition-colors hover:bg-black/[0.01] dark:hover:bg-white/[0.01] ${allDisabled ? "opacity-50" : ""}`}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <EndpointIcon name={provider.name} icon={provider.icon || provider.iconUrl} tint={provider.tint} size={40} impersonating={mimic} />
+          <EndpointIcon name={provider.name} icon={provider.icon || provider.iconUrl} tint={provider.tint} size={32} impersonating={mimic} />
           <div className="min-w-0 flex-1">
             <h3 className="flex min-w-0 items-center gap-1">
               <span className="truncate font-semibold">{provider.name}</span>

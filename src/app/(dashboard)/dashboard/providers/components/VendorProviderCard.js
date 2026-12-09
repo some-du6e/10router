@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, Badge } from "@/shared/components";
 import ProviderIcon from "@/shared/components/ProviderIcon";
 import { getProviderIconSrc } from "@/shared/utils/providerIcon";
+import { pillsThatFit } from "../pillFit";
 
-// How many endpoint pills fit on one line before the rest collapse behind "+N".
-// The row is nowrap so a card can never grow a second line and break the grid.
-const VISIBLE_PILLS = 3;
+// Connected endpoints first, then the rest in the vendor's own order.
+const pillOrder = (routes) => [
+  ...routes.filter((r) => r.connected > 0 || r.isReady),
+  ...routes.filter((r) => !(r.connected > 0 || r.isReady)),
+];
 
 function EndpointPill({ route }) {
   const { label, href, connected, error, errorCode, allDisabled, isReady } = route;
@@ -79,8 +82,28 @@ export default function VendorProviderCard({ vendor, routes }) {
   const pillStripRef = useRef(null);
 
   const activeCount = routes.filter((r) => r.connected > 0 || r.isReady).length;
-  const visible = expanded ? routes : routes.slice(0, VISIBLE_PILLS);
-  const hiddenCount = routes.length - visible.length;
+  const ordered = pillOrder(routes);
+  // Pills that fit whole on one line; the rest go behind "+N" instead of being
+  // clipped at the card edge. Measured from a hidden copy of every pill.
+  const measureRef = useRef(null);
+  const [fitCount, setFitCount] = useState(ordered.length);
+  const routeKey = ordered.map((r) => `${r.id}:${r.connected}:${r.label}`).join("|");
+  useLayoutEffect(() => {
+    const strip = pillStripRef.current;
+    const measure = measureRef.current;
+    if (!strip || !measure) return;
+    const update = () => {
+      const widths = [...measure.children].map((el) => el.getBoundingClientRect().width);
+      setFitCount(pillsThatFit(widths, strip.clientWidth));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [routeKey]);
+  const visible = expanded ? ordered : ordered.slice(0, fitCount);
+  const hiddenCount = ordered.length - visible.length;
 
   // Let vertical mouse-wheel scrolling pan an expanded pill strip horizontally
   // while it still has horizontal room, without hijacking normal page scroll
@@ -125,7 +148,7 @@ export default function VendorProviderCard({ vendor, routes }) {
       <Card
         padding="xs"
         onClick={goToVendor}
-        className="flex h-full min-h-[104px] min-w-0 flex-col justify-center overflow-hidden transition-colors hover:bg-black/[0.01] dark:hover:bg-white/[0.01] cursor-pointer"
+        className="relative flex h-full min-h-[104px] min-w-0 flex-col justify-center overflow-hidden transition-colors hover:bg-black/[0.01] dark:hover:bg-white/[0.01] cursor-pointer"
       >
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -157,11 +180,11 @@ export default function VendorProviderCard({ vendor, routes }) {
               <div className="flex min-w-0 items-center gap-1.5 text-xs">
                 {activeCount > 0 ? (
                   <Badge variant="success" size="sm" dot>
-                    {activeCount} of {routes.length} active
+                    {routes.length === 1 ? "Active" : `${activeCount} of ${routes.length} active`}
                   </Badge>
                 ) : (
                   <span className="text-text-muted">
-                    {routes.length} endpoints
+                    {routes.length === 1 ? "Not connected" : `${routes.length} endpoints`}
                   </span>
                 )}
               </div>
@@ -190,6 +213,14 @@ export default function VendorProviderCard({ vendor, routes }) {
               +{hiddenCount}
             </button>
           )}
+        </div>
+        {/* Zero-size, so it adds no scroll width: every pill at its natural width. */}
+        <div aria-hidden="true" className="pointer-events-none invisible absolute h-0 w-0 overflow-hidden">
+          <div ref={measureRef} className="flex w-max gap-1.5">
+            {ordered.map((route) => (
+              <EndpointPill key={route.id} route={route} />
+            ))}
+          </div>
         </div>
       </Card>
     </div>

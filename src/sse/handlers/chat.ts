@@ -145,6 +145,8 @@ interface Credentials {
 interface ModelInfo {
   provider?: string;
   model?: string;
+  /** A custom endpoint's prefix, which messages show instead of its internal id. */
+  prefix?: string;
 }
 
 interface ChatCoreResult {
@@ -985,6 +987,9 @@ async function routeSingleModelChat(
   }
 
   const { provider, model } = modelInfo as Required<ModelInfo>;
+  // What messages call this provider: a custom endpoint's prefix (what the client
+  // typed), not its internal openai-compatible-… id.
+  const shown = modelInfo.prefix || provider;
 
   // An id no upstream can be asked for is the client's error: refused before
   // any account is tried, so it can't lock one (an empty id would lock the
@@ -1128,10 +1133,10 @@ async function routeSingleModelChat(
       if (credentials?.allRateLimited) {
         const locked = allLockedError(lastStatus, lastError, credentials, accountFailures);
         const { status } = locked;
-        const summary = accountFailures.length > 0 ? summarizeAccountFailures(provider, model, accountFailures) : null;
+        const summary = accountFailures.length > 0 ? summarizeAccountFailures(shown, model, accountFailures) : null;
         const summarized = summary !== null && !(locked.swapped && locked.error);
         const errorMsg = summarized ? summary : (locked.error || "Unavailable");
-        const prefixedError = summarized ? errorMsg : `[${provider}/${model}] ${errorMsg}`;
+        const prefixedError = summarized ? errorMsg : `[${shown}/${model}] ${errorMsg}`;
         log.warn("CHAT", `${prefixedError} (${credentials.retryAfterHuman})`);
         if (summary && !summarized) log.warn("CHAT", summary);
         const retryAtMs = credentials.retryAfter ? new Date(credentials.retryAfter).getTime() : 0;
@@ -1150,14 +1155,14 @@ async function routeSingleModelChat(
       }
       if (excludeConnectionIds.size === 0) {
         const error = blockedBilling
-          ? `No allowed account for ${provider}/${model}: bare model ids skip ${[...blockedBilling].join(", ")} billing. Allow it under Profile → Auto Combos, or ask for a provider/model id.`
-          : `No active credentials for provider: ${provider}`;
+          ? `No allowed account for ${shown}/${model}: bare model ids skip ${[...blockedBilling].join(", ")} billing. Allow it under Profile → Auto Combos, or ask for a provider/model id.`
+          : `No active credentials for provider: ${shown}`;
         log.warn("AUTH", error);
         return { success: false, unconfigured: true, status: HTTP_STATUS.NOT_FOUND, error, response: errorResponse(HTTP_STATUS.NOT_FOUND, error) };
       }
       log.warn("CHAT", "No more accounts available", { provider });
       const { status } = allLockedError(lastStatus, lastError, null, accountFailures);
-      const errorMsg = summarizeAccountFailures(provider, model, accountFailures);
+      const errorMsg = summarizeAccountFailures(shown, model, accountFailures);
       log.warn("CHAT", errorMsg);
       // Every account was tried this pass and each one failed on a limit. That
       // is the same "come back later" as allRateLimited above, reached before
@@ -1313,9 +1318,9 @@ async function routeSingleModelChat(
       const seen = failureIndex.get(credentials.connectionId);
       if (seen === undefined) failureIndex.set(credentials.connectionId, accountFailures.push(failure) - 1);
       else accountFailures[seen] = failure;
-      if (hang?.hung) return modelHungResult(provider, model, hang);
+      if (hang?.hung) return modelHungResult(shown, model, hang);
       if (keysSinceHeadersTimeout >= HEADERS_TIMEOUT.maxKeysPerRequest) {
-        const errorMsg = summarizeAccountFailures(provider, model, accountFailures);
+        const errorMsg = summarizeAccountFailures(shown, model, accountFailures);
         log.warn("CHAT", `${errorMsg} (no more keys for this request)`);
         return { success: false, status: HTTP_STATUS.GATEWAY_TIMEOUT, error: errorMsg, limited: false, response: errorResponse(HTTP_STATUS.GATEWAY_TIMEOUT, errorMsg) };
       }
@@ -1374,7 +1379,7 @@ async function routeSingleModelChat(
   // A model hung upstream fails at once, but for one request at a time probing it.
   const runAccountLoop = async (): Promise<PassResult> => {
     const hang = checkModelHang(provider, model, requestId);
-    if (hang.blocked) return modelHungResult(provider, model, hang);
+    if (hang.blocked) return modelHungResult(shown, model, hang);
     try {
       return await accountPass(hang.avoidKeys);
     } finally {
