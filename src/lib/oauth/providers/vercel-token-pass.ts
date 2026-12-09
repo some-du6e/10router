@@ -48,8 +48,18 @@ async function getJson(url: string, accessToken: string, what: string): Promise<
 // login without a pass still saves and says why it fails; a lookup that fails
 // fails the sign-in rather than saving a guess.
 export async function pickTokenPassTeam(accessToken: string, config: Config = VERCEL_TOKEN_PASS_CONFIG): Promise<TeamPick> {
-  const list = await getJson(`${config.teamsUrl}?limit=100`, accessToken, "teams");
-  const teams = (Array.isArray(list.teams) ? list.teams : []) as Team[];
+  // Vercel pages teams newest first; `pagination.next` is the `until` cursor
+  // for the following page and is null on the last one.
+  const teams: Team[] = [];
+  let until: string | null = null;
+  do {
+    const cursor: string = until ? `&until=${encodeURIComponent(until)}` : "";
+    const page = await getJson(`${config.teamsUrl}?limit=100${cursor}`, accessToken, "teams");
+    const pageTeams = (Array.isArray(page.teams) ? page.teams : []) as Team[];
+    teams.push(...pageTeams);
+    const next = (page.pagination as { next?: number | string | null } | undefined)?.next;
+    until = pageTeams.length && next != null ? String(next) : null;
+  } while (until);
   if (!teams.length) throw new Error("Your Vercel account has no team to hold a Token Pass.");
   for (const team of teams) {
     const credits = await getJson(`${CREDITS_URL}?teamId=${encodeURIComponent(team.id)}`, accessToken, `credits for team ${team.slug || team.id}`);

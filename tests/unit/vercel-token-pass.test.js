@@ -3,6 +3,7 @@ import { GET, POST } from "../../src/app/api/oauth/[provider]/[action]/route.js"
 import { getExecutor } from "../../open-sse/executors/index.js";
 import { getVercelTokenPassUsage } from "../../open-sse/services/usage/vercel-token-pass.js";
 import { refreshTokenByProvider } from "../../open-sse/services/tokenRefresh.js";
+import { pickTokenPassTeam } from "../../src/lib/oauth/providers/vercel-token-pass.js";
 
 const { createConnection, proxyFetch } = vi.hoisted(() => ({ createConnection: vi.fn(), proxyFetch: vi.fn() }));
 vi.mock("@/models", () => ({ createProviderConnection: createConnection }));
@@ -98,6 +99,29 @@ it.each([
   expect(res.status).toBe(500);
   expect((await res.json()).error).toMatch(message);
   expect(createConnection).not.toHaveBeenCalled();
+});
+
+it("finds the Token Pass team on a later page of teams", async () => {
+  const fetch = vi.fn(async (url) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/v2/teams") {
+      return u.searchParams.get("until") === "1700"
+        ? Response.json({ teams: [{ id: "team_pass", slug: "mine" }], pagination: { next: null } })
+        : Response.json({ teams: [{ id: "team_nopass", slug: "other" }], pagination: { next: 1700 } });
+    }
+    if (u.pathname === "/v1/credits") return Response.json(u.searchParams.get("teamId") === "team_pass" ? pass : { balance: "0" });
+    throw new Error(`unexpected fetch ${u}`);
+  });
+  vi.stubGlobal("fetch", fetch);
+  expect(await pickTokenPassTeam("at-1")).toMatchObject({ team: { id: "team_pass" }, hasTokenPass: true });
+});
+
+it("sends the refresh through the account's proxy route when the caller has one", async () => {
+  const route = { connectionProxyUrl: "http://proxy.test:8080", strictProxy: true };
+  proxyFetch.mockImplementation(async () => Response.json({ access_token: "at-new", refresh_token: "rt-new", expires_in: 28800 }));
+  const out = await refreshTokenByProvider(PROVIDER, { refreshToken: "rt-proxied" }, undefined, route);
+  expect(proxyFetch).toHaveBeenCalledWith("https://api.vercel.com/login/oauth/token", expect.objectContaining({ method: "POST" }), route);
+  expect(out).toMatchObject({ accessToken: "at-new", refreshToken: "rt-new" });
 });
 
 it("names the saved team on every gateway request", () => {

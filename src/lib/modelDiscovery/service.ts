@@ -380,7 +380,7 @@ async function runCustomResolver(
     case "vercel-token-pass":
       return fetchOAuthCustomLive(
         {
-          refreshFn: (conn) => refreshTokenByProvider("vercel-token-pass", conn),
+          refreshFn: (conn, proxyOptions) => refreshTokenByProvider("vercel-token-pass", conn, proxyOptions as unknown as null),
           fetchFn: (token, conn, fetchImpl, sig) => {
             // The OAuth token reads the catalog only with a team named, and only
             // then does it carry the `token_pass` marks.
