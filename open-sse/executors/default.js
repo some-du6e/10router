@@ -57,6 +57,7 @@ const HEADER_HOOKS = {
   kimiHeaders: (h, c) => Object.assign(h, buildKimiHeaders(c?.providerSpecificData?.deviceId)),
   clineHeaders: (h, c) => Object.assign(h, buildClineHeaders(c.apiKey || c.accessToken)),
   kilocodeOrg: (h, c) => { if (c.providerSpecificData?.orgId) h["X-Kilocode-OrganizationID"] = c.providerSpecificData.orgId; },
+  vercelGatewayTeam: (h, c) => { if (c.providerSpecificData?.teamId) h["x-vercel-ai-gateway-team"] = c.providerSpecificData.teamId; },
 };
 
 // Config-driven OAuth refresh grants — derived from registry oauth.refresh.
@@ -365,7 +366,8 @@ export class DefaultExecutor extends BaseExecutor {
       clinepass: () => this.refreshCline(credentials.refreshToken, proxyOptions),
       kimi: () => this.refreshKimi(credentials, proxyOptions),
       "kimi-coding": () => this.refreshKimi(credentials, proxyOptions),
-      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions)
+      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions),
+      "vercel-token-pass": () => this.refreshFromGrant(credentials, proxyOptions),
     };
 
     const refresher = refreshers[this.provider];

@@ -4,6 +4,7 @@
 const ICON_ALIASES = {
   "gitlab-duo": "gitlab",
   "ollama-search": "ollama",
+  "vercel-token-pass": "vercel",
 };
 
 // Runtime only — first 404 remembers id for the whole session

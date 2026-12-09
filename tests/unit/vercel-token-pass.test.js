@@ -1,0 +1,119 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { GET, POST } from "../../src/app/api/oauth/[provider]/[action]/route.js";
+import { getExecutor } from "../../open-sse/executors/index.js";
+import { getVercelTokenPassUsage } from "../../open-sse/services/usage/vercel-token-pass.js";
+import { refreshTokenByProvider } from "../../open-sse/services/tokenRefresh.js";
+
+const { createConnection, proxyFetch } = vi.hoisted(() => ({ createConnection: vi.fn(), proxyFetch: vi.fn() }));
+vi.mock("@/models", () => ({ createProviderConnection: createConnection }));
+vi.mock("../../open-sse/utils/proxyFetch.js", async (orig) => ({ ...(await orig()), proxyAwareFetch: proxyFetch }));
+vi.mock("next/server", () => ({ NextResponse: { json: (body, init) => Response.json(body, init) } }));
+
+const PROVIDER = "vercel-token-pass";
+const context = (action) => ({ params: Promise.resolve({ provider: PROVIDER, action }) });
+const poll = () => POST(
+  new Request(`http://localhost/api/oauth/${PROVIDER}/poll`, {
+    method: "POST",
+    body: JSON.stringify({ deviceCode: "dev-code" }),
+  }),
+  context("poll"),
+);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  createConnection.mockReset();
+  proxyFetch.mockReset();
+});
+
+const pass = { balance: "0", token_pass: { remaining: "120.5", resets_at: "2026-12-15T23:52:00.000Z" }, total_used: "29.5" };
+
+it("signs in with the device flow and saves the team that holds the Token Pass", async () => {
+  const fetch = vi.fn(async (url, init = {}) => {
+    const u = String(url);
+    if (u.endsWith("/device-authorization")) {
+      return Response.json({
+        device_code: "dev-code", user_code: "ABCD-EFGH", verification_uri: "https://vercel.com/device",
+        verification_uri_complete: "https://vercel.com/oauth/device?user_code=ABCD-EFGH", expires_in: 600, interval: 5,
+      });
+    }
+    if (u.endsWith("/login/oauth/token")) {
+      const body = new URLSearchParams(init.body);
+      if (fetch.pending-- > 0) return Response.json({ error: "authorization_pending" }, { status: 400 });
+      expect(body.get("grant_type")).toBe("urn:ietf:params:oauth:grant-type:device_code");
+      return Response.json({ access_token: "at-1", refresh_token: "rt-1", id_token: "id", expires_in: 28800, token_type: "Bearer" });
+    }
+    if (u.startsWith("https://api.vercel.com/v2/teams")) {
+      return Response.json({ teams: [{ id: "team_nopass", slug: "other", name: "Other" }, { id: "team_pass", slug: "mine", name: "My team" }] });
+    }
+    if (u.startsWith("https://ai-gateway.vercel.sh/v1/credits")) {
+      return u.includes("team_pass") ? Response.json(pass) : Response.json({ balance: "0", total_used: "0" });
+    }
+    if (u.endsWith("/userinfo")) return Response.json({ sub: "user-sub" });
+    throw new Error(`unexpected fetch ${u}`);
+  });
+  fetch.pending = 1;
+  vi.stubGlobal("fetch", fetch);
+  createConnection.mockImplementation(async (data) => ({ id: "conn-1", ...data }));
+
+  const start = await (await GET(new Request(`http://localhost/api/oauth/${PROVIDER}/device-code`), context("device-code"))).json();
+  expect(start).toMatchObject({ device_code: "dev-code", user_code: "ABCD-EFGH" });
+  const startBody = new URLSearchParams(fetch.mock.calls[0][1].body);
+  expect(startBody.get("scope")).toBe("openid offline_access");
+  expect(startBody.get("client_id")).toMatch(/^cl_/);
+
+  expect(await (await poll()).json()).toMatchObject({ success: false, pending: true });
+  expect(createConnection).not.toHaveBeenCalled();
+
+  expect(await (await poll()).json()).toMatchObject({ success: true, connection: { id: "conn-1" } });
+  const saved = createConnection.mock.calls[0][0];
+  expect(saved).toMatchObject({
+    provider: PROVIDER,
+    authType: "oauth",
+    accessToken: "at-1",
+    refreshToken: "rt-1",
+    email: "mine",
+    displayName: "My team",
+    providerSpecificData: { teamId: "team_pass", teamSlug: "mine", hasTokenPass: true, userId: "user-sub" },
+  });
+  expect(saved.expiresAt).toEqual(expect.any(String));
+});
+
+it("names the saved team on every gateway request", () => {
+  const executor = getExecutor(PROVIDER);
+  const headers = executor.buildHeaders({ accessToken: "at-1", providerSpecificData: { teamId: "team_pass" } }, true);
+  expect(headers.Authorization).toBe("Bearer at-1");
+  expect(headers["x-vercel-ai-gateway-team"]).toBe("team_pass");
+  expect(executor.buildUrl("zai/glm-5.3", true)).toBe("https://ai-gateway.vercel.sh/v1/chat/completions");
+});
+
+it("refreshes with the rotating refresh token", async () => {
+  const fetch = vi.fn(async (_url, init) => {
+    const body = new URLSearchParams(init.body);
+    expect(body.get("grant_type")).toBe("refresh_token");
+    expect(body.get("refresh_token")).toBe("rt-old");
+    expect(body.get("client_id")).toMatch(/^cl_/);
+    return Response.json({ access_token: "at-new", refresh_token: "rt-new", expires_in: 28800 });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const out = await refreshTokenByProvider(PROVIDER, { refreshToken: "rt-old" });
+  expect(fetch.mock.calls[0][0]).toBe("https://api.vercel.com/login/oauth/token");
+  expect(out).toMatchObject({ accessToken: "at-new", refreshToken: "rt-new", expiresIn: 28800 });
+});
+
+it("reports the pass's remaining dollars as a quota", async () => {
+  const fetch = proxyFetch.mockImplementation(async () => Response.json(pass));
+  const usage = await getVercelTokenPassUsage("at-1", { teamId: "team_pass" });
+  expect(String(fetch.mock.calls[0][0])).toBe("https://ai-gateway.vercel.sh/v1/credits?teamId=team_pass");
+  expect(usage.plan).toBe("Vercel Token Pass");
+  expect(usage.limitReached).toBe(false);
+  expect(usage.quotas["Token Pass ($)"]).toMatchObject({
+    used: 29.5, total: 150, remainingPercentage: 80.33, resetAt: "2026-12-15T23:52:00.000Z",
+  });
+});
+
+it("says so when the team has no Token Pass", async () => {
+  proxyFetch.mockImplementation(async () => Response.json({ balance: "0", total_used: "0" }));
+  const usage = await getVercelTokenPassUsage("at-1", { teamId: "team_x" });
+  expect(usage.plan).toBe("No Token Pass");
+  expect(usage.quotas).toEqual({});
+});
