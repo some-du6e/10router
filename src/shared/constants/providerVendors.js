@@ -32,17 +32,16 @@ export const VENDORS = [
   { id: "cline", name: "Cline", icon: "cline", color: "#4B5563", routes: [["cline", "OAuth"], ["clinepass", "ClinePass"]] },
 ];
 
-// The user's own ranking (2026-10-18, from the "Rank vendors" picker in
-// mockups/provider-setup; Google moved to second 2026-12-08): labs, then gateways,
-// coding tools, inference hosts.
+// Karim's ranking (2026-12-08): Anthropic, Google, OpenAI, then the order of
+// the mypriors.com/subsidies value-per-dollar table for the vendors we carry.
 // Keys are card ids: a vendor id for a grouped card, else the registry id.
-// The second block is the "don't care" pile, by rough popularity.
+// The second block isn't on that table, by rough popularity.
 export const RANK_ORDER = [
-  "anthropic", "google", "openai", "xai", "cursor", "opencode", "github",
-  "zai", "kiro", "moonshot", "cloudflare-ai", "vercel-token-pass",
-  "minimax", "perplexity-web",
-  // "Don't care"
-  "ollama", "cline", "kilocode", "qoder", "commandcode",
+  "anthropic", "google", "openai",
+  "xai", "cursor", "moonshot", "minimax", "ollama", "zai", "opencode", "commandcode",
+  // Not on the table
+  "github", "kiro", "cloudflare-ai", "vercel-token-pass", "perplexity-web",
+  "cline", "kilocode", "qoder",
 ];
 
 const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));
