@@ -100,7 +100,7 @@ export async function refreshVertexToken(saJson, log, proxyOptions = null) {
         grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
         assertion: jwt,
       }),
-    });
+    }, proxyOptions);
 
     if (!res.ok) {
       const err = await res.text();

@@ -1,7 +1,8 @@
 // Every token refresh leaves the way the account's requests do: through its
 // proxy or relay, Direct when chosen, and not at all when its pool is blocked.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refreshTokenByProvider } from "../../open-sse/services/tokenRefresh.js";
+import { generateKeyPairSync } from "node:crypto";
+import { refreshTokenByProvider, refreshVertexToken } from "../../open-sse/services/tokenRefresh.js";
 import { refreshRoute } from "../../open-sse/services/oauthCredentialManager.js";
 
 const { viaProxy } = vi.hoisted(() => ({ viaProxy: vi.fn() }));
@@ -27,6 +28,22 @@ describe("token refresh routing", () => {
       expect(viaProxy.mock.calls[0][2]).toBe(route);
       expect(direct).not.toHaveBeenCalled();
     });
+
+  it("mints a Vertex service-account token through the account's proxy", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const sa = {
+      type: "service_account", project_id: "p", client_email: "minter@p.iam.gserviceaccount.com",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
+    };
+    const direct = vi.fn(tokens);
+    vi.stubGlobal("fetch", direct);
+    viaProxy.mockImplementation(async () => tokens());
+    const out = await refreshVertexToken(sa, null, route);
+    expect(out?.accessToken).toBe("at-new");
+    expect(viaProxy).toHaveBeenCalledTimes(1);
+    expect(viaProxy.mock.calls[0][2]).toBe(route);
+    expect(direct).not.toHaveBeenCalled();
+  });
 
   it("keeps global fetch, and so the system proxy, for an account with no route of its own", async () => {
     const direct = vi.fn(tokens);
