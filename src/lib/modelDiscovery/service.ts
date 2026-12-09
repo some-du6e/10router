@@ -44,6 +44,7 @@ import {
   parseOpenAIStyleModels,
   parsePublicModels,
   parseVercelTokenPassModels,
+  withModelKind,
   type DiscoveredModel,
 } from "./parsers.js";
 import {
@@ -758,7 +759,7 @@ function runLiveDeduped(
     providerId,
     (signal) => fetchLiveModels(providerId, cfg, connection, signal, forceRefresh),
     timeoutMs,
-  );
+  ).then((outcome) => ({ ...outcome, models: outcome.models.map(withModelKind) }));
 
   const entry = {
     generation,

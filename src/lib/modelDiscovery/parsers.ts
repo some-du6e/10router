@@ -28,6 +28,18 @@ const GEMINI_NON_CHAT = /(?:^|[-_.])(embedding|embed|aqa|imagen|veo|tts|image)(?
 const XAI_NON_CHAT = /(?:^|[-_.])(image|video|imagine)(?:$|[-_.])/i;
 const MODELS_DEV_NON_CHAT = /embed|tts|asr|transcri|realtime|audio|image|moderation|rerank|search|translate|guard|-ocr|-mt-|^qwen-mt/i;
 
+// The kinds 10router files models under. An upstream's own `type` ("model" from
+// Anthropic, "language" from Vercel) means something else, and read through
+// `kind || type` it would hide chat models from the dashboard and pickers.
+const MODEL_KINDS = new Set(["llm", "image", "tts", "stt", "embedding", "imageToText", "video", "systemone"]);
+
+export function withModelKind(model: DiscoveredModel): DiscoveredModel {
+  const declared = model.kind || model.type;
+  if (declared && MODEL_KINDS.has(declared)) return model.kind ? model : { ...model, kind: declared };
+  const { type: _upstreamType, ...rest } = model;
+  return { ...rest, kind: "llm" };
+}
+
 function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
   const seen = new Set<string>();
   const out: DiscoveredModel[] = [];
