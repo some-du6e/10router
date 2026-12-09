@@ -353,6 +353,32 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
     expect(res.models.map((m) => m.id)).toEqual(["anthropic/claude-opus-4", "small/free-model:free"]);
   });
 
+  it("lists only the models a Vercel Token Pass covers, read with the account's team", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({
+      data: [
+        { id: "zai/glm-5.3", name: "GLM 5.3", type: "language", token_pass: true },
+        { id: "zai/glm-5.3-flashx", name: "GLM 5.3 FlashX", type: "language" },
+        { id: "openai/gpt-6", name: "GPT-6", type: "language" },
+        { id: "some/embedding", type: "embedding", token_pass: true },
+      ],
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await discoverProviderModels("vercel-token-pass", {
+      id: "vtp-1",
+      provider: "vercel-token-pass",
+      authType: "oauth",
+      accessToken: "at",
+      providerSpecificData: { teamId: "team_1" },
+    });
+    expect(res.source).toBe("live");
+    expect(res.models.map((m) => m.id)).toEqual(["zai/glm-5.3"]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://ai-gateway.vercel.sh/coding-agent/v1/models?teamId=team_1");
+    expect(init.headers.Authorization).toBe("Bearer at");
+    expect(init.headers["x-vercel-ai-gateway-team"]).toBe("team_1");
+  });
+
   it("preserves HTTP error status for Codex cold-cache 403 while serving cache with warning when warm", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: "forbidden" }, 403)));
     const cold = await discoverProviderModels("codex", {

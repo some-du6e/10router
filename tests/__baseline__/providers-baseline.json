@@ -634,5 +634,25 @@
       "url": "https://cloud.zed.dev/client/users/me"
     },
     "modelsUrl": "https://cloud.zed.dev/models"
+  },
+  "vercel-token-pass": {
+    "baseUrl": "https://ai-gateway.vercel.sh/v1/chat/completions",
+    "format": "openai",
+    "headers": {
+      "User-Agent": "fx/0.0.19"
+    },
+    "auth": {
+      "combined": true,
+      "header": "Authorization",
+      "scheme": "bearer",
+      "hooks": [
+        "vercelGatewayTeam"
+      ]
+    },
+    "usage": {
+      "url": "https://ai-gateway.vercel.sh/v1/credits"
+    },
+    "clientId": "cl_zzh5hiOZbwJ9bfqEcYqPIJv3TaPaEYL0",
+    "tokenUrl": "https://api.vercel.com/login/oauth/token"
   }
 }

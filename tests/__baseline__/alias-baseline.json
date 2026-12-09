@@ -95,6 +95,7 @@
     "opencode-go": "opencode-go",
     "perplexity-web": "perplexity-web",
     "qoder": "qd",
+    "vercel-token-pass": "vtp",
     "vertex": "vertex",
     "vertex-partner": "vertex-partner",
     "xai": "xai",
@@ -153,6 +154,7 @@
     "vertex",
     "vertex-partner",
     "voyage-ai",
+    "vtp",
     "xai",
     "zd"
   ]

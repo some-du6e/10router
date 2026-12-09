@@ -22,6 +22,7 @@ import kimchi from "./kimchi.js";
 import trae from "./trae.js";
 import windsurf from "./windsurf.js";
 import zed from "./zed.js";
+import vercelTokenPass from "./vercel-token-pass.js";
 
 // Provider configurations
 const PROVIDERS = {
@@ -43,6 +44,7 @@ const PROVIDERS = {
   trae,
   windsurf,
   zed,
+  "vercel-token-pass": vercelTokenPass,
 };
 
 export { PROVIDERS };

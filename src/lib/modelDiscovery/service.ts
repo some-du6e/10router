@@ -29,6 +29,7 @@ import {
   refreshGoogleToken,
   refreshCodexToken,
   refreshClaudeOAuthToken,
+  refreshTokenByProvider,
   saveRefreshedCredentials,
   updateProviderCredentials,
 } from "@/sse/services/tokenRefresh";
@@ -42,6 +43,7 @@ import {
   parseOllamaModels,
   parseOpenAIStyleModels,
   parsePublicModels,
+  parseVercelTokenPassModels,
   type DiscoveredModel,
 } from "./parsers.js";
 import {
@@ -68,6 +70,7 @@ const MAX_GEMINI_PAGES = 20;
 const ANTIGRAVITY_MODELS_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
 export const CODEX_CLIENT_VERSION = "0.174.0";
 const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${CODEX_CLIENT_VERSION}`;
+const VERCEL_TOKEN_PASS_MODELS_URL = "https://ai-gateway.vercel.sh/coding-agent/v1/models";
 const ANTHROPIC_VERSION = "2023-06-01";
 const ANTHROPIC_OAUTH_BETA = "oauth-2025-04-20";
 
@@ -369,6 +372,31 @@ async function runCustomResolver(
           },
           parseFn: parseCodexModels,
           errorLabel: "Failed to fetch Codex models",
+        },
+        connection,
+        signal,
+      );
+
+    case "vercel-token-pass":
+      return fetchOAuthCustomLive(
+        {
+          refreshFn: (conn, proxyOptions) => refreshTokenByProvider("vercel-token-pass", conn, proxyOptions as unknown as null),
+          fetchFn: (token, conn, fetchImpl, sig) => {
+            // The OAuth token reads the catalog only with a team named, and only
+            // then does it carry the `token_pass` marks.
+            const teamId = String(conn.providerSpecificData?.teamId || "");
+            return fetchImpl(`${VERCEL_TOKEN_PASS_MODELS_URL}?teamId=${encodeURIComponent(teamId)}`, {
+              method: "GET",
+              headers: {
+                Accept: "application/json",
+                Authorization: `Bearer ${token}`,
+                "x-vercel-ai-gateway-team": teamId,
+              },
+              signal: sig,
+            });
+          },
+          parseFn: parseVercelTokenPassModels,
+          errorLabel: "Failed to fetch Vercel Token Pass models",
         },
         connection,
         signal,
