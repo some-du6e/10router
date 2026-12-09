@@ -28,6 +28,17 @@ const GEMINI_NON_CHAT = /(?:^|[-_.])(embedding|embed|aqa|imagen|veo|tts|image)(?
 const XAI_NON_CHAT = /(?:^|[-_.])(image|video|imagine)(?:$|[-_.])/i;
 const MODELS_DEV_NON_CHAT = /embed|tts|asr|transcri|realtime|audio|image|moderation|rerank|search|translate|guard|-ocr|-mt-|^qwen-mt/i;
 
+// Model kinds the app routes on. Upstream listings put their own words in
+// `type` (Anthropic "model", Vercel "language"), which the dashboard would read
+// as a non-chat kind and hide.
+const MODEL_KINDS = new Set(["llm", "image", "tts", "embedding", "stt", "imageToText", "video", "systemone"]);
+
+export function stripForeignModelType<T extends DiscoveredModel>(model: T): T {
+  if (model.type === undefined || MODEL_KINDS.has(model.type)) return model;
+  const { type: _upstreamType, ...rest } = model;
+  return rest as T;
+}
+
 function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
   const seen = new Set<string>();
   const out: DiscoveredModel[] = [];
@@ -35,7 +46,7 @@ function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
     const id = typeof m?.id === "string" ? m.id.trim() : "";
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    out.push({ ...m, id, name: m.name || deriveModelName(id) });
+    out.push(stripForeignModelType({ ...m, id, name: m.name || deriveModelName(id) }));
   }
   return out;
 }

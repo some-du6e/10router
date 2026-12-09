@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getDataDir } from "@/lib/dataDir.js";
-import type { DiscoveredModel } from "./parsers.js";
+import { stripForeignModelType, type DiscoveredModel } from "./parsers.js";
 
 export type DiscoverySource = "live" | "cache" | "models-dev" | "static";
 
@@ -49,7 +49,7 @@ function sanitizeDiscoveredModel(raw: unknown): DiscoveredModel | null {
   const id = rec.id.trim();
   if (!id) return null;
   const name = typeof rec.name === "string" && rec.name.trim() ? rec.name.trim() : id;
-  const model: DiscoveredModel = { ...rec, id, name };
+  const model: DiscoveredModel = stripForeignModelType({ ...rec, id, name });
   if (rec.contextLength !== undefined && !(typeof rec.contextLength === "number" && Number.isFinite(rec.contextLength) && rec.contextLength > 0)) {
     delete model.contextLength;
   }
