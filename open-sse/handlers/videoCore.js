@@ -1,7 +1,7 @@
 import { createErrorResult } from "../utils/error.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
 import { refreshTokenByProvider } from "../services/tokenRefresh.js";
-import { applyRefreshedCredentials } from "../services/oauthCredentialManager.js";
+import { applyRefreshedCredentials, refreshRoute } from "../services/oauthCredentialManager.js";
 import { PROVIDER_MEDIA } from "../providers/index.js";
 import { sanitizeSecrets } from "../utils/redact.js";
 import { modelPathSegment } from "../utils/modelPath.js";
@@ -131,7 +131,7 @@ export async function handleVideoProxyCore({
   ) {
     let refreshed = null;
     try {
-      refreshed = await refreshTokenByProvider(provider, credentials, log);
+      refreshed = await refreshTokenByProvider(provider, credentials, log, refreshRoute(credentials));
     } catch (error) {
       log?.warn?.("TOKEN", `${provider} | video refresh error: ${sanitizeSecrets(error.message, credentials)}`);
     }

@@ -4,8 +4,21 @@ import { proxyAwareFetch } from "../../utils/proxyFetch.js";
 import { dedupRefresh } from "./dedup.js";
 import { buildExternalIdpRefreshParams } from "../../../src/lib/oauth/kiroExternalIdp.js";
 
+// A token refresh leaves the way the account's requests do. With a route (its
+// proxy or relay, Direct on purpose, or a block) the POST goes through
+// proxyAwareFetch, so strictProxy and a blocked pool hold; without one it takes
+// global fetch, which applies the system proxy, as before.
+function hasRoute(p) {
+  return !!(p && (p.blockedReason || p.vercelRelayUrl || p.direct === true
+    || (p.connectionProxyEnabled === true && p.connectionProxyUrl)));
+}
+
+export function refreshFetch(url, init, proxyOptions = null) {
+  return hasRoute(proxyOptions) ? proxyAwareFetch(url, init, proxyOptions) : fetch(url, init);
+}
+
 let _xaiServiceSingleton = null;
-export async function refreshXaiToken(refreshToken, log) {
+export async function refreshXaiToken(refreshToken, log, proxyOptions = null) {
   if (!refreshToken) return null;
   return dedupRefresh("xai", refreshToken, async () => {
     try {
@@ -13,7 +26,7 @@ export async function refreshXaiToken(refreshToken, log) {
         const mod = await import("../../../src/lib/oauth/services/xai.js");
         _xaiServiceSingleton = new mod.XaiService();
       }
-      const tokens = await _xaiServiceSingleton.refreshAccessToken(refreshToken);
+      const tokens = await _xaiServiceSingleton.refreshAccessToken(refreshToken, (url, init) => refreshFetch(url, init, proxyOptions));
       return {
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token || refreshToken,
@@ -100,10 +113,8 @@ export async function refreshAccessToken(provider, refreshToken, credentials, lo
       Accept: "application/json",
       ...(profile.extraHeaders ? (profile.extraHeaders(credentials, config) || {}) : {}),
     };
-    // A caller holding the account's proxy route (model discovery's 401 retry)
-    // passes it so the refresh leaves the same way; others keep global fetch.
     const init = { method: "POST", headers, body };
-    const response = proxyOptions ? await proxyAwareFetch(url, init, proxyOptions) : await fetch(url, init);
+    const response = await refreshFetch(url, init, proxyOptions);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -139,16 +150,16 @@ export async function refreshAccessToken(provider, refreshToken, credentials, lo
 
 // CLIProxyAPI DeviceFlowClient.RefreshToken: form body (no client_secret) + X-Msh-* headers
 // Delegate to refreshAccessToken("kimi", ...) — profile carries the X-Msh headers.
-export async function refreshKimiToken(refreshToken, credentials, log) {
-  return refreshAccessToken("kimi", refreshToken, credentials, log);
+export async function refreshKimiToken(refreshToken, credentials, log, proxyOptions = null) {
+  return refreshAccessToken("kimi", refreshToken, credentials, log, proxyOptions);
 }
 
-export async function refreshClineToken(refreshToken, log) {
+export async function refreshClineToken(refreshToken, log, proxyOptions = null) {
   if (!refreshToken) return null;
 
   return dedupRefresh("cline", refreshToken, async () => {
     try {
-      const response = await fetch(PROVIDERS.cline?.refreshUrl, {
+      const response = await refreshFetch(PROVIDERS.cline?.refreshUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -159,7 +170,7 @@ export async function refreshClineToken(refreshToken, log) {
           grantType: "refresh_token",
           clientType: "extension",
         }),
-      });
+      }, proxyOptions);
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -191,8 +202,8 @@ export async function refreshClineToken(refreshToken, log) {
 }
 
 // Claude OAuth: JSON body, client_id only. Delegate to refreshAccessToken("claude", ...).
-export async function refreshClaudeOAuthToken(refreshToken, log) {
-  return refreshAccessToken("claude", refreshToken, {}, log);
+export async function refreshClaudeOAuthToken(refreshToken, log, proxyOptions = null) {
+  return refreshAccessToken("claude", refreshToken, {}, log, proxyOptions);
 }
 
 export async function refreshGoogleToken(refreshToken, clientId, clientSecret, log, proxyOptions = null) {
@@ -212,9 +223,7 @@ export async function refreshGoogleToken(refreshToken, clientId, clientSecret, l
         client_secret: clientSecret,
       }),
     };
-    const response = proxyOptions
-      ? await proxyAwareFetch(OAUTH_ENDPOINTS.google.token, init, proxyOptions)
-      : await fetch(OAUTH_ENDPOINTS.google.token, init);
+    const response = await refreshFetch(OAUTH_ENDPOINTS.google.token, init, proxyOptions);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -269,9 +278,7 @@ export async function refreshCodexToken(refreshToken, log, proxyOptions = null) 
           refresh_token: refreshToken,
         }),
       };
-      const response = proxyOptions
-        ? await proxyAwareFetch(OAUTH_ENDPOINTS.openai.token, init, proxyOptions)
-        : await fetch(OAUTH_ENDPOINTS.openai.token, init);
+      const response = await refreshFetch(OAUTH_ENDPOINTS.openai.token, init, proxyOptions);
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -458,15 +465,15 @@ export async function refreshKiroToken(refreshToken, providerSpecificData, log, 
 }
 
 // GitHub: optional client_secret. Delegate to refreshAccessToken("github", ...).
-export async function refreshGitHubToken(refreshToken, log) {
-  return refreshAccessToken("github", refreshToken, {}, log);
+export async function refreshGitHubToken(refreshToken, log, proxyOptions = null) {
+  return refreshAccessToken("github", refreshToken, {}, log, proxyOptions);
 }
 
-export async function refreshCopilotToken(githubAccessToken, log) {
+export async function refreshCopilotToken(githubAccessToken, log, proxyOptions = null) {
   if (!githubAccessToken) return null;
   return dedupRefresh("copilot", githubAccessToken, async () => {
   try {
-    const response = await fetch(PROVIDER_OAUTH["github"]?.copilotTokenUrl, {
+    const response = await refreshFetch(PROVIDER_OAUTH["github"]?.copilotTokenUrl, {
       headers: {
         "Authorization": `token ${githubAccessToken}`,
         "User-Agent": GITHUB_COPILOT.USER_AGENT,
@@ -475,7 +482,7 @@ export async function refreshCopilotToken(githubAccessToken, log) {
         "Accept": "application/json",
         "x-github-api-version": GITHUB_COPILOT.API_VERSION
       }
-    });
+    }, proxyOptions);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -508,7 +515,7 @@ export async function refreshCopilotToken(githubAccessToken, log) {
 
 // Trae refresh — POST ExchangeToken with JSON body {ClientID, RefreshToken, ClientSecret, UserID}.
 // Response: {Result: {AccessToken, RefreshToken, TokenType, ExpiresAt}}.
-export async function refreshTraeToken(refreshToken, credentials, log) {
+export async function refreshTraeToken(refreshToken, credentials, log, proxyOptions = null) {
   if (!refreshToken) return null;
   const oauth = PROVIDER_OAUTH.trae || {};
   const url = oauth.exchangeTokenUrl || oauth.tokenUrl;
@@ -519,7 +526,7 @@ export async function refreshTraeToken(refreshToken, credentials, log) {
 
   return dedupRefresh("trae", refreshToken, async () => {
     try {
-      const response = await fetch(url, {
+      const response = await refreshFetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -532,7 +539,7 @@ export async function refreshTraeToken(refreshToken, credentials, log) {
           ClientSecret: oauth.clientSecret || "-",
           UserID: "",
         }),
-      });
+      }, proxyOptions);
 
       if (!response.ok) {
         const errorText = await response.text();

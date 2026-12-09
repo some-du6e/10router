@@ -230,6 +230,7 @@ function cacheKey(credentials) {
  * @param {boolean} [options.forceRefresh] Bypass the per-credential cache.
  * @param {AbortSignal} [options.signal] Optional abort signal for catalog fetches.
  * @param {object}  [options.log] Logger.
+ * @param {object}  [options.proxyOptions] The account's proxy route, for a token refresh after a 401.
  * @param {function} [options.onCredentialsRefreshed] Persist refreshed token
  *   back to your credential store. Called with `{ accessToken, refreshToken,
  *   expiresIn }` whenever a 401 triggers a token refresh.
@@ -259,7 +260,8 @@ export async function resolveKiroModels(credentials, options = {}) {
       const refreshed = await refreshKiroToken(
         credentials.refreshToken,
         credentials.providerSpecificData,
-        options.log
+        options.log,
+        options.proxyOptions || null
       );
       if (refreshed?.accessToken) {
         const next = applyRefreshedCredentials({ ...credentials }, refreshed);

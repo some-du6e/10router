@@ -151,11 +151,29 @@ export async function withCredentialRefreshLock(provider, credentials, refreshFn
   return pending;
 }
 
-export async function refreshProviderCredentials(provider, credentials, log) {
+/**
+ * The proxy route a request's credentials carry (auth.js spreads the resolved
+ * route into providerSpecificData), as proxyAwareFetch options, so a refresh
+ * after a 401 leaves the way the request did.
+ */
+export function refreshRoute(credentials) {
+  const psd = credentials?.providerSpecificData || {};
+  return {
+    connectionProxyEnabled: psd.connectionProxyEnabled === true,
+    connectionProxyUrl: psd.connectionProxyUrl || "",
+    connectionNoProxy: psd.connectionNoProxy || "",
+    vercelRelayUrl: psd.vercelRelayUrl || "",
+    strictProxy: psd.strictProxy === true,
+    direct: psd.direct === true,
+    blockedReason: psd.blockedReason || "",
+  };
+}
+
+export async function refreshProviderCredentials(provider, credentials, log, proxyOptions = null) {
   if (!credentials) return null;
 
   return withCredentialRefreshLock(provider, credentials, async () => {
-    const refreshed = await refreshTokenByProvider(provider, credentials, log);
+    const refreshed = await refreshTokenByProvider(provider, credentials, log, proxyOptions);
     return mergeRefreshedCredentials(provider, credentials, refreshed);
   });
 }

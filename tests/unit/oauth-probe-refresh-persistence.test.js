@@ -4,13 +4,16 @@ import { ANTIGRAVITY_CONFIG, getOAuthClientMetadata } from "../../src/lib/oauth/
 
 // `refresh` is the engine's refreshTokenByProvider (Codex, Grok CLI, xAI); the
 // other providers refresh through the stubbed fetch.
-const { get, update, refresh, merge, expired, lock, proxyConfig, proxyTest } = vi.hoisted(() => ({
+const { get, update, refresh, merge, expired, lock, proxyConfig, proxyTest, viaProxy } = vi.hoisted(() => ({
   get: vi.fn(), update: vi.fn(), refresh: vi.fn(), merge: vi.fn(), expired: vi.fn(), lock: vi.fn(),
-  proxyConfig: vi.fn(), proxyTest: vi.fn(),
+  proxyConfig: vi.fn(), proxyTest: vi.fn(), viaProxy: vi.fn((url, init) => globalThis.fetch(url, init)),
 }));
 vi.mock("@/lib/localDb", () => ({ getProviderConnectionById: get, updateProviderConnection: update }));
 vi.mock("@/lib/network/connectionProxy", () => ({ resolveConnectionProxyConfig: proxyConfig }));
 vi.mock("@/lib/network/proxyTest", () => ({ testProxyUrl: proxyTest }));
+// Requests that carry an account route go to proxyAwareFetch; this records them
+// and answers like the stubbed global fetch.
+vi.mock("open-sse/utils/proxyFetch.js", async (orig) => ({ ...(await orig()), proxyAwareFetch: viaProxy }));
 vi.mock("open-sse/services/tokenRefresh.js", () => ({ refreshTokenByProvider: refresh }));
 vi.mock("open-sse/services/oauthCredentialManager.js", () => ({
   mergeRefreshedCredentials: merge, shouldRefreshCredentials: expired, withCredentialRefreshLock: lock,
@@ -51,6 +54,7 @@ beforeEach(() => {
   lock.mockImplementation(async (_provider, _credentials, refreshFn) => refreshFn());
   merge.mockImplementation((_provider, _credentials, refreshed) => refreshed);
   proxyConfig.mockResolvedValue({});
+  viaProxy.mockImplementation((url, init) => globalThis.fetch(url, init));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -279,10 +283,35 @@ describe("connection tests share the request path's refresh lock", () => {
     expired.mockReturnValue(true);
     const fetch = stubFetch(status(200, "{}"));
     expect(await testSingleConnection("account-a")).toMatchObject({ valid: true });
-    expect(refresh).toHaveBeenCalledWith("vercel-token-pass", expect.objectContaining({ refreshToken: "old-refresh" }), expect.anything());
+    expect(refresh).toHaveBeenCalledWith("vercel-token-pass", expect.objectContaining({ refreshToken: "old-refresh" }), expect.anything(),
+      expect.objectContaining({ connectionProxyUrl: "", blockedReason: "" }));
     expectTokensSaved();
     expect(fetch.mock.calls[0][0]).toBe("https://ai-gateway.vercel.sh/v1/credits?teamId=team_pass");
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer new-access");
+  });
+
+  it("refreshes through the account's proxy, the route its probe takes", async () => {
+    const route = { connectionProxyEnabled: true, connectionProxyUrl: "http://proxy.test:8080", strictProxy: true };
+    proxyConfig.mockResolvedValue(route);
+    proxyTest.mockResolvedValue({ ok: true });
+    expired.mockReturnValue(true);
+    stubFetch(status(400));
+    await testSingleConnection("account-a");
+    expect(refresh).toHaveBeenCalledWith("codex", expect.objectContaining({ refreshToken: "old-refresh" }), expect.anything(),
+      expect.objectContaining(route));
+  });
+
+  it.each(["claude", "cline"])("sends %s's inline refresh through the account's proxy", async (provider) => {
+    get.mockResolvedValue({ ...connection, provider });
+    const route = { connectionProxyEnabled: true, connectionProxyUrl: "http://proxy.test:8080", strictProxy: true };
+    proxyConfig.mockResolvedValue(route);
+    proxyTest.mockResolvedValue({ ok: true });
+    expired.mockReturnValue(true);
+    stubFetch(tokenReply, status(200, "{}"));
+    await testSingleConnection("account-a");
+    const tokenCall = viaProxy.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(tokenCall?.[2]).toMatchObject(route);
+    expectTokensSaved();
   });
 
   it("re-reads the row inside the lock, so a rotation saved under it is adopted, not spent again", async () => {

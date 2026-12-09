@@ -79,11 +79,8 @@ async function loadActiveConnections() {
 }
 
 async function refreshOne(connection) {
-  // The DB row doesn't carry the resolved proxy; a blocked account skips the refresh,
-  // which would otherwise leave from this machine's IP.
-  const { resolveConnectionProxyConfig } = await import("../../lib/network/connectionProxy.js");
-  const { blockedReason } = await resolveConnectionProxyConfig(connection.providerSpecificData, connection.provider);
-  if (blockedReason) return connection;
+  // checkAndRefreshToken resolves the stored row's proxy route, sends the
+  // refresh through it, and skips an account whose pool is off or gone.
   const { checkAndRefreshToken } = await import("./tokenRefresh.js");
   return checkAndRefreshToken(connection.provider, connection, { force: true });
 }
