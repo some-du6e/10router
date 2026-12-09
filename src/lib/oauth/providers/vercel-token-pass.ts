@@ -1,34 +1,67 @@
 import { VERCEL_TOKEN_PASS_CONFIG } from "../constants/oauth.js";
 
+type Config = typeof VERCEL_TOKEN_PASS_CONFIG;
+
+interface Team {
+  id: string;
+  slug?: string;
+  name?: string;
+}
+
+interface Tokens {
+  access_token: string;
+  refresh_token?: string;
+  id_token?: string;
+  expires_in?: number;
+}
+
+interface TeamPick {
+  team: Team | null;
+  hasTokenPass: boolean;
+}
+
+interface Extra extends TeamPick {
+  userInfo: { sub?: string };
+}
+
 const FORM = { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" };
 const CREDITS_URL = "https://ai-gateway.vercel.sh/v1/credits";
+export const LOOKUP_TIMEOUT_MS = 10_000;
 
-async function getJson(url, accessToken) {
+async function getJson(url: string, accessToken: string, what: string): Promise<Record<string, unknown>> {
+  let res: Response;
   try {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" } });
-    return res.ok ? await res.json() : null;
-  } catch {
-    return null;
+    res = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new Error(`Couldn't read your Vercel ${what}: ${(err as Error).message}`);
   }
+  if (!res.ok) throw new Error(`Couldn't read your Vercel ${what} (HTTP ${res.status}). Try signing in again.`);
+  return (await res.json()) as Record<string, unknown>;
 }
 
 // The pass belongs to one Vercel team, and the gateway needs that team named
-// on every call. Pick the first team whose credits show a Token Pass, else the
-// first team, so a login without a pass still saves and says why it fails.
-export async function pickTokenPassTeam(accessToken, config = VERCEL_TOKEN_PASS_CONFIG) {
-  const list = await getJson(`${config.teamsUrl}?limit=100`, accessToken);
-  const teams = Array.isArray(list?.teams) ? list.teams : [];
+// on every call. Pick the first team whose credits show a Token Pass. Only when
+// every team answered without one does it fall back to the first team, so a
+// login without a pass still saves and says why it fails; a lookup that fails
+// fails the sign-in rather than saving a guess.
+export async function pickTokenPassTeam(accessToken: string, config: Config = VERCEL_TOKEN_PASS_CONFIG): Promise<TeamPick> {
+  const list = await getJson(`${config.teamsUrl}?limit=100`, accessToken, "teams");
+  const teams = (Array.isArray(list.teams) ? list.teams : []) as Team[];
+  if (!teams.length) throw new Error("Your Vercel account has no team to hold a Token Pass.");
   for (const team of teams) {
-    const credits = await getJson(`${CREDITS_URL}?teamId=${encodeURIComponent(team.id)}`, accessToken);
-    if (credits?.token_pass) return { team, hasTokenPass: true };
+    const credits = await getJson(`${CREDITS_URL}?teamId=${encodeURIComponent(team.id)}`, accessToken, `credits for team ${team.slug || team.id}`);
+    if (credits.token_pass) return { team, hasTokenPass: true };
   }
-  return { team: teams[0] || null, hasTokenPass: false };
+  return { team: teams[0], hasTokenPass: false };
 }
 
 const vercelTokenPass = {
   config: VERCEL_TOKEN_PASS_CONFIG,
   flowType: "device_code",
-  requestDeviceCode: async (config) => {
+  requestDeviceCode: async (config: Config) => {
     const response = await fetch(config.deviceCodeUrl, {
       method: "POST",
       headers: FORM,
@@ -47,7 +80,7 @@ const vercelTokenPass = {
       interval: data.interval || 5,
     };
   },
-  pollToken: async (config, deviceCode) => {
+  pollToken: async (config: Config, deviceCode: string) => {
     const response = await fetch(config.tokenUrl, {
       method: "POST",
       headers: FORM,
@@ -65,15 +98,16 @@ const vercelTokenPass = {
     }
     return { ok: response.ok || data.error === "authorization_pending" || data.error === "slow_down", data };
   },
-  postExchange: async (tokens) => {
+  postExchange: async (tokens: Tokens): Promise<Extra> => {
     const config = VERCEL_TOKEN_PASS_CONFIG;
     const [teamPick, userInfo] = await Promise.all([
       pickTokenPassTeam(tokens.access_token, config),
-      getJson(config.userInfoUrl, tokens.access_token),
+      // userinfo only adds the account's `sub`; the sign-in works without it.
+      getJson(config.userInfoUrl, tokens.access_token, "user info").catch(() => ({})),
     ]);
-    return { ...teamPick, userInfo: userInfo || {} };
+    return { ...teamPick, userInfo: userInfo as { sub?: string } };
   },
-  mapTokens: (tokens, extra) => {
+  mapTokens: (tokens: Tokens, extra: Extra | null) => {
     const team = extra?.team || null;
     const sub = extra?.userInfo?.sub || null;
     return {

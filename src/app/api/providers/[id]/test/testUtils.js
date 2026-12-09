@@ -245,11 +245,11 @@ async function probeCloudCodeAssistAccess(connection, accessToken, effectiveProx
   };
 }
 
-const ENGINE_REFRESH_PROVIDERS = new Set(["codex", "grok-cli", "xai"]);
+const ENGINE_REFRESH_PROVIDERS = new Set(["codex", "grok-cli", "xai", "vercel-token-pass"]);
 
 /**
  * One refresh with `connection`'s refresh token, for a caller already holding
- * withCredentialRefreshLock. Codex, Grok CLI and xAI use the engine's refresh;
+ * withCredentialRefreshLock. Codex, Grok CLI, xAI and Vercel Token Pass use the engine's refresh;
  * refreshProviderCredentials would take the lock again and wait on itself, so
  * its body runs here.
  */

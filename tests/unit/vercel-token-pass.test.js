@@ -78,6 +78,28 @@ it("signs in with the device flow and saves the team that holds the Token Pass",
   expect(saved.expiresAt).toEqual(expect.any(String));
 });
 
+it.each([
+  ["the team list fails", (u) => u.startsWith("https://api.vercel.com/v2/teams") ? new Response("down", { status: 503 }) : null, /teams \(HTTP 503\)/],
+  ["a team's credits lookup fails", (u) => u.includes("team_pass") ? new Response("down", { status: 503 }) : null, /credits for team mine \(HTTP 503\)/],
+])("fails the sign-in instead of saving a guessed team when %s", async (_case, broken, message) => {
+  vi.stubGlobal("fetch", vi.fn(async (url) => {
+    const u = String(url);
+    const reply = broken(u);
+    if (reply) return reply;
+    if (u.endsWith("/login/oauth/token")) return Response.json({ access_token: "at-1", refresh_token: "rt-1", expires_in: 28800 });
+    if (u.startsWith("https://api.vercel.com/v2/teams")) {
+      return Response.json({ teams: [{ id: "team_nopass", slug: "other" }, { id: "team_pass", slug: "mine" }] });
+    }
+    if (u.startsWith("https://ai-gateway.vercel.sh/v1/credits")) return Response.json({ balance: "0", total_used: "0" });
+    if (u.endsWith("/userinfo")) return Response.json({ sub: "user-sub" });
+    throw new Error(`unexpected fetch ${u}`);
+  }));
+  const res = await poll();
+  expect(res.status).toBe(500);
+  expect((await res.json()).error).toMatch(message);
+  expect(createConnection).not.toHaveBeenCalled();
+});
+
 it("names the saved team on every gateway request", () => {
   const executor = getExecutor(PROVIDER);
   const headers = executor.buildHeaders({ accessToken: "at-1", providerSpecificData: { teamId: "team_pass" } }, true);

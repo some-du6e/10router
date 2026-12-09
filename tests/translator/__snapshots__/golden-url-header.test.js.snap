@@ -44,7 +44,6 @@ exports[`GOLDEN buildHeaders (default executor providers) > assemblyai → heade
 }
 `;
 
-
 exports[`GOLDEN buildHeaders (default executor providers) > claude → headers (apiKey / oauth) 1`] = `
 {
   "apiKey": {
@@ -515,6 +514,27 @@ exports[`GOLDEN buildHeaders (default executor providers) > openai → headers (
 }
 `;
 
+exports[`GOLDEN buildHeaders (default executor providers) > vercel-token-pass → headers (apiKey / oauth) 1`] = `
+{
+  "apiKey": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "fx/0.0.19",
+  },
+  "nonStream": {
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "fx/0.0.19",
+  },
+  "oauth": {
+    "Accept": "text/event-stream",
+    "Authorization": "Bearer <TOK>",
+    "Content-Type": "application/json",
+    "User-Agent": "fx/0.0.19",
+  },
+}
+`;
 
 exports[`GOLDEN buildHeaders (default executor providers) > xai → headers (apiKey / oauth) 1`] = `
 {
@@ -570,7 +590,6 @@ exports[`GOLDEN buildUrl (default executor providers) > assemblyai → url (stre
   "stream": "https://api.assemblyai.com/v1/audio/transcriptions",
 }
 `;
-
 
 exports[`GOLDEN buildUrl (default executor providers) > claude → url (stream + non-stream) 1`] = `
 {
@@ -691,6 +710,12 @@ exports[`GOLDEN buildUrl (default executor providers) > openai → url (stream +
 }
 `;
 
+exports[`GOLDEN buildUrl (default executor providers) > vercel-token-pass → url (stream + non-stream) 1`] = `
+{
+  "nonStream": "https://ai-gateway.vercel.sh/v1/chat/completions",
+  "stream": "https://ai-gateway.vercel.sh/v1/chat/completions",
+}
+`;
 
 exports[`GOLDEN buildUrl (default executor providers) > xai → url (stream + non-stream) 1`] = `
 {
