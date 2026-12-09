@@ -149,6 +149,11 @@ export async function checkAndRefreshToken(provider, credentials, options = {}) 
   // The account's proxy is off or gone, so its request will be refused; a
   // refresh now would reach the provider from this machine's IP.
   if (credentials?.providerSpecificData?.blockedReason) return credentials;
+  // The refresh leaves the way the account's requests do. Request credentials
+  // carry their resolved route already; a stored row (background refresh) is
+  // resolved here, and a pool that's off or gone stops it before anything runs.
+  const route = toProxyOptions(await resolveConnectionProxyConfig(credentials?.providerSpecificData || {}, provider));
+  if (route.blockedReason) return credentials;
   let creds = { ...credentials };
   if (!creds.connectionId && creds.id) {
     creds.connectionId = creds.id;
@@ -176,12 +181,6 @@ export async function checkAndRefreshToken(provider, credentials, options = {}) 
   }
 
   const force = options?.force === true;
-  // The refresh leaves the way the account's requests do. Request credentials
-  // carry their resolved route already; a stored row (background refresh) is
-  // resolved here, and a pool that's off or gone stops the refresh.
-  const route = toProxyOptions(await resolveConnectionProxyConfig(creds.providerSpecificData || {}, provider));
-  if (route.blockedReason) return credentials;
-
   // ── 1. Regular access-token expiry ────────────────────────────────────────
   if (force || _shouldRefreshCredentials(provider, creds)) {
     const expiresAt = creds.expiresAt ? new Date(creds.expiresAt).getTime() : null;
