@@ -76,6 +76,39 @@ describe("model discovery parsers and filters", () => {
     expect(filtered.map((m) => m.id)).toEqual(["gpt-6.5-sol", "gpt-5.5", "o4-mini"]);
   });
 
+  it("drops upstream type labels that aren't model kinds, so chat models aren't hidden as non-LLM", () => {
+    const parsed = parseOpenAIStyleModels({
+      data: [
+        { id: "claude-opus-5-5", type: "model", display_name: "Claude Opus 5.5" },
+        { id: "gpt-6", type: "language" },
+        { id: "flux-2", type: "image" },
+      ],
+    });
+    expect(parsed.map((m) => [m.id, m.type])).toEqual([
+      ["claude-opus-5-5", undefined],
+      ["gpt-6", undefined],
+      ["flux-2", "image"],
+    ]);
+  });
+
+  it("drops a foreign type label from a discovery cache written before the parser did", async () => {
+    fs.writeFileSync(getDiscoveryCacheFile(), JSON.stringify({
+      v: 1,
+      entries: {
+        "claude:conn-1": {
+          provider: "claude",
+          connectionId: "conn-1",
+          source: "live",
+          fetchedAt: Date.now(),
+          models: [{ id: "claude-opus-5-5", name: "Claude Opus 5.5", type: "model" }],
+        },
+      },
+    }));
+    resetModelDiscoveryState();
+    const { readDiscoveryCache } = await import("@/lib/modelDiscovery/cache.js");
+    expect(readDiscoveryCache("claude:conn-1").models[0].type).toBeUndefined();
+  });
+
   it("parses Gemini /v1beta/models, strips models/ prefix, and filters non-chat entries", () => {
     const raw = {
       models: [
