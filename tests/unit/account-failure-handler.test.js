@@ -188,6 +188,27 @@ describe("chat account failure responses", () => {
     });
   });
 
+  it("names a custom endpoint by its prefix, not its internal id", async () => {
+    mocks.getModelInfo.mockResolvedValue({ provider: "openai-compatible-chat-k3j2h", model: "demo", prefix: "llms" });
+    mocks.getProviderCredentials
+      .mockResolvedValueOnce(account("only", "Only account"))
+      .mockResolvedValueOnce(null);
+    mocks.handleChatCore.mockResolvedValueOnce({ success: false, status: 503, error: "Upstream unavailable" });
+
+    const body = await (await handleChat(request())).json();
+
+    expect(body.error.message).toBe("All 1 accounts unavailable for [llms/demo]. Only account (HTTP 503): Upstream unavailable");
+  });
+
+  it("names a custom endpoint by its prefix when it has no key", async () => {
+    mocks.getModelInfo.mockResolvedValue({ provider: "openai-compatible-chat-k3j2h", model: "demo", prefix: "llms" });
+    mocks.getProviderCredentials.mockResolvedValueOnce(null);
+
+    const body = await (await handleChat(request())).json();
+
+    expect(body.error.message).toBe("No active credentials for provider: llms");
+  });
+
   it("automatically stops Codex after trying every limited account", async () => {
     mocks.getProviderCredentials
       .mockResolvedValueOnce(account("primary", "Primary"))

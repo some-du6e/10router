@@ -225,6 +225,9 @@ type Info struct {
 	Model    string
 	// IsCombo: the id names a combo (provider null in Node).
 	IsCombo bool
+	// Prefix is the custom node's prefix when the id named one, which
+	// messages show instead of the node's id.
+	Prefix string
 }
 
 // nodeTypes are the node types getModelInfo looks a prefix up in, in its order.
@@ -248,7 +251,7 @@ func (c *Config) ModelInfo(modelStr string) (Info, error) {
 			for _, typ := range nodeTypes {
 				for _, n := range c.Nodes {
 					if n.Type == typ && n.HasPrefix && n.Prefix == p.ProviderAlias {
-						return Info{Provider: n.ID, Model: p.Model}, nil
+						return Info{Provider: n.ID, Model: p.Model, Prefix: n.Prefix}, nil
 					}
 				}
 			}

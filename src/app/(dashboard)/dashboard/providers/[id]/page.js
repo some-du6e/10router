@@ -16,6 +16,7 @@ import { translate } from "@/i18n/runtime";
 import { fetchSuggestedModels } from "@/shared/utils/providerModelsFetcher";
 import { getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
 import { reauthOutcome } from "@/shared/utils/reauthOutcome";
+import { providerHref } from "@/shared/utils/endpointHref";
 import api from "@/shared/utils/api";
 import ModelRow from "./ModelRow";
 import PassthroughModelsSection from "./PassthroughModelsSection";
@@ -102,7 +103,11 @@ function formatDiscoveryBadge(meta) {
 export default function ProviderDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const providerId = params.id;
+  // A custom endpoint's page lives at its prefix (/dashboard/providers/llms); its
+  // internal id (openai-compatible-chat-…) still works and is swapped for the prefix.
+  const routeKey = decodeURIComponent(String(params.id ?? ""));
+  const [endpointId, setEndpointId] = useState(null);
+  const providerId = endpointId || routeKey;
   const { getCaps, getProviderModels, getCatalogMeta } = useModelCaps();
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -383,8 +388,18 @@ export default function ProviderDetailPage() {
       .catch(() => {});
   }, [providerId]);
 
+  // Keep the address bar on the endpoint's current prefix (after a load by id or
+  // a prefix rename) without remounting the page.
+  const showPrefixInUrl = (node) => {
+    if (typeof window === "undefined" || !node?.id) return;
+    setEndpointId(node.id);
+    const path = providerHref(node.id, node.prefix);
+    if (window.location.pathname !== path) window.history.replaceState(null, "", path + window.location.search);
+  };
+
   const fetchConnections = useCallback(async () => {
     const tunnelGen = clientTunnelGenRef.current;
+    let reloading = false;
     try {
       const [connectionsRes, nodesRes, proxyPoolsRes, settingsRes, lifespans] = await Promise.all([
         fetch("/api/providers", { cache: "no-store" }),
@@ -427,7 +442,18 @@ export default function ProviderDetailPage() {
       const apCfg = autoPingSettingsKey ? settingsData[autoPingSettingsKey] || {} : {};
       setAutoPing({ enabled: apCfg.enabled === true, connections: apCfg.connections || {} });
       if (nodesRes.ok) {
-        let node = (nodesData.nodes || []).find((entry) => entry.id === providerId) || null;
+        const nodes = nodesData.nodes || [];
+        let node = nodes.find((entry) => entry.id === providerId) || null;
+        if (!node && !AI_PROVIDERS[providerId]) {
+          const byPrefix = nodes.find((entry) => entry.prefix && entry.prefix === providerId);
+          if (byPrefix) {
+            // Re-runs this load under the endpoint's real id.
+            setProviderNode(byPrefix);
+            setEndpointId(byPrefix.id);
+            reloading = true;
+            return;
+          }
+        }
 
         // Newly created compatible nodes can be briefly unavailable on one worker.
         // Retry a few times before showing "Provider not found".
@@ -443,13 +469,14 @@ export default function ProviderDetailPage() {
         }
 
         setProviderNode(node);
+        if (node) showPrefixInUrl(node);
       }
     } catch (error) {
       console.log("Error fetching connections:", error);
       setSettingsLoaded(false);
       setSettingsLoadError(error?.message || "Failed to load settings");
     } finally {
-      setLoading(false);
+      if (!reloading) setLoading(false);
     }
   }, [providerId, isCompatible]);
 
@@ -463,6 +490,7 @@ export default function ProviderDetailPage() {
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setProviderNode(data.node);
+        if (data.node) showPrefixInUrl(data.node);
         await fetchConnections();
         return true;
       }

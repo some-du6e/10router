@@ -798,7 +798,7 @@
      "headers": {
       "content-type": "application/json"
      },
-     "body": "{\"error\":{\"message\":\"All 1 accounts unavailable for [openai-compatible-chat-cold/m1]. c1 (HTTP 400): improperly formed request (reset after 2m)\"}}"
+     "body": "{\"error\":{\"message\":\"All 1 accounts unavailable for [cold/m1]. c1 (HTTP 400): improperly formed request (reset after 2m)\"}}"
     },
     "rows": [
      {
@@ -825,7 +825,7 @@
      "headers": {
       "content-type": "application/json"
      },
-     "body": "{\"error\":{\"message\":\"[openai-compatible-chat-hot/m1] [500]: {\\\"error\\\":{\\\"message\\\":\\\"Internal error\\\"}} (reset after 30s)\"}}"
+     "body": "{\"error\":{\"message\":\"[hot/m1] [500]: {\\\"error\\\":{\\\"message\\\":\\\"Internal error\\\"}} (reset after 30s)\"}}"
     },
     "rows": [
      {
@@ -1057,7 +1057,7 @@
       "content-type": "application/json",
       "retry-after": "90"
      },
-     "body": "{\"error\":{\"message\":\"[openai-compatible-chat-hot/m1] [429]: Rate limit exceeded (reset after 1m 30s)\"}}"
+     "body": "{\"error\":{\"message\":\"[hot/m1] [429]: Rate limit exceeded (reset after 1m 30s)\"}}"
     },
     "rows": [
      {
@@ -1084,7 +1084,7 @@
      "headers": {
       "content-type": "application/json"
      },
-     "body": "{\"error\":{\"message\":\"No active credentials for provider: openai-compatible-chat-cold\"}}"
+     "body": "{\"error\":{\"message\":\"No active credentials for provider: cold\"}}"
     },
     "rows": [
      {
@@ -1464,7 +1464,7 @@
       "content-type": "application/json",
       "access-control-allow-origin": "*"
      },
-     "body": "{\"error\":{\"message\":\"All 2 accounts unavailable for [openai-compatible-chat-hot/m1]. k1 (HTTP 504): [504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout) | k2 (HTTP 504): [504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"type\":\"server_error\",\"code\":\"gateway_timeout\"}}"
+     "body": "{\"error\":{\"message\":\"All 2 accounts unavailable for [hot/m1]. k1 (HTTP 504): [504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout) | k2 (HTTP 504): [504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"type\":\"server_error\",\"code\":\"gateway_timeout\"}}"
     },
     "rows": [
      {
@@ -1524,7 +1524,7 @@
       "content-type": "application/json",
       "retry-after": "120"
      },
-     "body": "{\"error\":{\"message\":\"[openai-compatible-chat-hot/m1] is not responding upstream: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout) (next check in 120s)\"}}"
+     "body": "{\"error\":{\"message\":\"[hot/m1] is not responding upstream: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout) (next check in 120s)\"}}"
     },
     "rows": [
      {
@@ -1559,7 +1559,7 @@
       "content-type": "application/json",
       "retry-after": "115"
      },
-     "body": "{\"error\":{\"message\":\"[openai-compatible-chat-hot/m1] is not responding upstream: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout) (next check in 115s)\"}}"
+     "body": "{\"error\":{\"message\":\"[hot/m1] is not responding upstream: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout) (next check in 115s)\"}}"
     },
     "rows": [
      {
@@ -2225,7 +2225,7 @@
      "headers": {
       "content-type": "application/json"
      },
-     "body": "{\"error\":{\"message\":\"No active credentials for provider: openai-compatible-chat-cold\"}}"
+     "body": "{\"error\":{\"message\":\"No active credentials for provider: cold\"}}"
     },
     "rows": [
      {
@@ -2247,7 +2247,7 @@
       "content-type": "application/json",
       "access-control-allow-origin": "*"
      },
-     "body": "{\"error\":{\"message\":\"No active credentials for provider: openai-compatible-chat-cold\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}"
+     "body": "{\"error\":{\"message\":\"No active credentials for provider: cold\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}"
     },
     "rows": [
      {
@@ -2694,7 +2694,7 @@
       "content-type": "application/json",
       "access-control-allow-origin": "*"
      },
-     "body": "{\"error\":{\"message\":\"All 2 accounts unavailable for [openai-compatible-chat-hot/m1]. k1 (HTTP 400): Unknown parameter: frobnicate | k2 (HTTP 400): Unknown parameter: wibble\",\"type\":\"invalid_request_error\",\"code\":\"bad_request\"}}"
+     "body": "{\"error\":{\"message\":\"All 2 accounts unavailable for [hot/m1]. k1 (HTTP 400): Unknown parameter: frobnicate | k2 (HTTP 400): Unknown parameter: wibble\",\"type\":\"invalid_request_error\",\"code\":\"bad_request\"}}"
     },
     "rows": [
      {
