@@ -183,6 +183,19 @@ export function parseCodexModels(data: unknown): DiscoveredModel[] {
   return dedupeById(appendCodexReviewModels(parseOpenAIStyleModels(data)));
 }
 
+// Vercel AI Gateway's coding-agent catalog, read with a Token Pass account's
+// token and team, marks the models the pass pays for with `token_pass: true`.
+export function parseVercelTokenPassModels(data: unknown): DiscoveredModel[] {
+  const raw = (data as Record<string, unknown> | null)?.data;
+  if (!Array.isArray(raw)) return [];
+  return parseOpenAIStyleModels(
+    raw.filter((m) => {
+      const rec = m as Record<string, unknown> | null;
+      return rec?.token_pass === true && (rec.type === undefined || rec.type === "language");
+    }),
+  );
+}
+
 export function parsePublicModels(data: unknown, parserName?: string): DiscoveredModel[] {
   const raw = Array.isArray(data)
     ? data

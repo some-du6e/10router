@@ -34,20 +34,12 @@ export default {
     },
     usage: { url: "https://ai-gateway.vercel.sh/v1/credits" },
   },
-  // Models the pass covers (served by the gateway's `token-pass` provider).
-  // Other gateway models need AI Gateway credit and fail with 402 on a pass.
+  // Offline fallback only: live discovery reads the account's catalog and keeps
+  // the models it marks `token_pass`.
   models: [
     { id: "zai/glm-5.3", name: "GLM 5.3" },
-    { id: "zai/glm-5.3-fast", name: "GLM 5.3 Fast" },
-    { id: "zai/glm-5.3-flash", name: "GLM 5.3 Flash" },
     { id: "moonshotai/kimi-k3", name: "Kimi K3" },
-    { id: "moonshotai/kimi-k3-fast", name: "Kimi K3 Fast" },
-    { id: "moonshotai/kimi-k3.1-pro", name: "Kimi K3.1 Pro" },
     { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" },
-    { id: "deepseek/deepseek-v4.1-flash-fast", name: "DeepSeek V4.1 Flash Fast" },
-    { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017" },
-    { id: "deepseek/deepseek-v4.1-flash-1017-fast", name: "DeepSeek V4.1 Flash 1017 Fast" },
-    { id: "amazon/ergo-1.0", name: "Ergo 1.0" },
   ],
   oauth: {
     clientId: "cl_zzh5hiOZbwJ9bfqEcYqPIJv3TaPaEYL0",
@@ -63,8 +55,5 @@ export default {
   features: {
     usage: true,
   },
-  discovery: {
-    style: "static",
-    reason: "The gateway lists all of its models, most of which a Token Pass doesn't cover; the covered set is fixed here.",
-  },
+  discovery: { style: "custom", resolver: "vercel-token-pass" },
 };

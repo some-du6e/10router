@@ -61,6 +61,7 @@ Test real behavior by importing production code. Keep static checks to cross-tab
 
 ### Provider registry (`open-sse/providers/registry/`)
 One file per provider, starting from `open-sse/providers/REGISTRY_TEMPLATE.js`, with models in `open-sse/config/providerModels.js`. `index.js` is generated: rerun `scripts/generate-registry-index.mjs` after adding a file. Write an executor only for an upstream that is not OpenAI-compatible.
+- Discover a provider's models live from its upstream: give the entry a `discovery` (`src/lib/modelDiscovery/`) that reads the provider's own listing, filtered to what the account can use, so new and retired models need no code change. A static `models` list is only the offline fallback. Reach for `{ style: "static", reason }` only when you've confirmed the upstream exposes no listing, and say which endpoints you checked in the reason.
 
 ### Provider OAuth & client contracts
 When implementing, updating, or debugging OAuth or upstream client behavior for provider X, always decompile or inspect the official X client binary or package installed on the host (e.g., `agy` for Antigravity, `codex`, `claude`, `kiro`, `qoder`, `grok`) before editing. Verify the live authorize/token/userinfo/API endpoints, client ID and secret, scopes, PKCE/query parameters, `User-Agent`, and required headers directly from the binary or bundle, and update its conformance baseline (such as `tests/__baseline__/agy-conformance.json`) when the contract changes.
