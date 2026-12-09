@@ -19,6 +19,8 @@ type Target struct {
 	ID string
 	// Provider and Model: the leaf as getModelInfo resolves it.
 	Provider, Model string
+	// Shown is what messages call the provider: a custom node's prefix, else Provider.
+	Shown string
 	// Combo is the combo's lookup name ("" for a leaf).
 	Combo   string
 	Members []*Target
@@ -185,11 +187,16 @@ func (p planner) resolve(id string, path []string) (*Target, error) {
 	if !strings.HasPrefix(info.Provider, "openai-compatible-") {
 		return nil, declined("provider %s is not an openai-compatible node", info.Provider)
 	}
-	return &Target{ID: id, Provider: info.Provider, Model: info.Model}, nil
+	shown := info.Provider
+	if info.Prefix != "" {
+		shown = info.Prefix
+	}
+	return &Target{ID: id, Provider: info.Provider, Model: info.Model, Shown: shown}, nil
 }
 
-// Leaf runs one provider model's account loop (accounts.RunModel).
-type Leaf func(ctx context.Context, provider, model string) (accounts.Outcome, error)
+// Leaf runs one provider model's account loop (accounts.RunModel); shown is
+// what its messages call the provider.
+type Leaf func(ctx context.Context, provider, model, shown string) (accounts.Outcome, error)
 
 // Env is what Run calls out to.
 type Env struct {
@@ -265,7 +272,7 @@ func run(ctx context.Context, t *Target, env Env) (Result, error) {
 	if t.Combo != "" {
 		return runCombo(ctx, t, env)
 	}
-	out, err := env.Leaf(ctx, t.Provider, t.Model)
+	out, err := env.Leaf(ctx, t.Provider, t.Model, t.Shown)
 	if err != nil {
 		return Result{}, err
 	}

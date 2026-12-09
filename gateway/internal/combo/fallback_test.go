@@ -181,7 +181,7 @@ func TestFallbackMatchesNode(t *testing.T) {
 						return nil
 					}
 				}
-				leaf := func(ctx context.Context, provider, model string) (accounts.Outcome, error) {
+				leaf := func(ctx context.Context, provider, model, shown string) (accounts.Outcome, error) {
 					attempt := func(ctx context.Context, c *db.Connection, onBudget func(float64)) (accounts.AttemptResult, error) {
 						for {
 							e := take("tries " + c.ID)
@@ -212,7 +212,7 @@ func TestFallbackMatchesNode(t *testing.T) {
 						}
 					}
 					return a.RunModel(ctx, accounts.LoopInput{
-						Provider: provider, Model: model, Body: body, Headers: ccHeaders, Settings: snap.Settings,
+						Provider: provider, Model: model, Shown: shown, Body: body, Headers: ccHeaders, Settings: snap.Settings,
 						ByteSent: func() bool { return false },
 						Sleep:    sleeper("warm"),
 						Transport: func(c *db.Connection) (string, error) {
@@ -502,7 +502,7 @@ func TestPreflightCatchesStrategiesAndPrepare(t *testing.T) {
 			}
 			a := accounts.New(d)
 			_, err = Run(ctx, plan, Env{
-				Leaf: func(context.Context, string, string) (accounts.Outcome, error) {
+				Leaf: func(context.Context, string, string, string) (accounts.Outcome, error) {
 					t.Fatal("a member ran before the preflight declined")
 					return accounts.Outcome{}, nil
 				},
@@ -525,7 +525,7 @@ func TestRunNeedsAPreflightAndReturnsSleepErrors(t *testing.T) {
 	overloaded := accounts.Outcome{Status: 503, Reply: accounts.Reply{Status: 503, Message: "[503]: The model is overloaded"}}
 	sleepErr := errors.New("sleep failed")
 	_, err := Run(context.Background(), plan, Env{
-		Leaf:      func(context.Context, string, string) (accounts.Outcome, error) { return overloaded, nil },
+		Leaf:      func(context.Context, string, string, string) (accounts.Outcome, error) { return overloaded, nil },
 		Preflight: func(context.Context, string, string) error { return nil },
 		Sleep:     func(context.Context, float64) error { return sleepErr },
 	})
@@ -543,7 +543,7 @@ func TestPreflightDeclinesBeforeAnySend(t *testing.T) {
 	}}
 	var checked []string
 	_, err := Run(context.Background(), plan, Env{
-		Leaf: func(context.Context, string, string) (accounts.Outcome, error) {
+		Leaf: func(context.Context, string, string, string) (accounts.Outcome, error) {
 			t.Fatal("a member ran before the preflight finished")
 			return accounts.Outcome{}, nil
 		},

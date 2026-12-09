@@ -82,9 +82,19 @@ type Outcome struct {
 	ClientGone bool
 }
 
+func (in LoopInput) shown() string {
+	if in.Shown != "" {
+		return in.Shown
+	}
+	return in.Provider
+}
+
 // LoopInput is what one model's account loop reads.
 type LoopInput struct {
 	Provider, Model string
+	// Shown is what messages call the provider (chat.ts's shown): a custom
+	// node's prefix. Empty means Provider.
+	Shown string
 	// Body is the client's body as routing reads it (cache affinity, the
 	// prompt size estimate, the cache TTL).
 	Body *claudeprep.Value
@@ -147,7 +157,7 @@ func (a *Accounts) hungOutcome(in LoopInput, h HangStatus) Outcome {
 	if reason == "" {
 		reason = tbl.HeadersTimeout.Text
 	}
-	message := fmt.Sprintf("[%s/%s] is not responding upstream: %s", in.Provider, in.Model, reason)
+	message := fmt.Sprintf("[%s/%s] is not responding upstream: %s", in.shown(), in.Model, reason)
 	next := "a check is running"
 	if !h.Checking {
 		next = fmt.Sprintf("next check in %ds", int(math.Max(1, math.Ceil((h.RetryAtMs-a.nowMs())/1000))))
@@ -289,7 +299,7 @@ func (a *Accounts) accountPass(ctx context.Context, in LoopInput, requestID stri
 			return a.hungOutcome(in, hangSt).withErrors(accountErrors), nil
 		}
 		if keysSinceTimeout >= tbl.HeadersTimeout.MaxKeysPerRequest {
-			msg := summarize(in.Provider, in.Model, failures)
+			msg := summarize(in.shown(), in.Model, failures)
 			return Outcome{Status: 504, Error: msg, AccountErrors: accountErrors, Reply: Reply{Status: 504, Message: msg}}, nil
 		}
 		psd := c.ProviderSpecificData()
@@ -342,14 +352,14 @@ func (a *Accounts) noAccount(in LoopInput, locked *AllLocked, exclude map[string
 		st, errMsg, swapped, hasErr := allLockedError(lastStatus, lastError, hasLast, locked, failures)
 		summary, hasSummary := "", len(failures) > 0
 		if hasSummary {
-			summary = summarize(in.Provider, in.Model, failures)
+			summary = summarize(in.shown(), in.Model, failures)
 		}
 		summarized := hasSummary && !(swapped && hasErr)
 		msg := "Unavailable"
 		if hasErr {
 			msg = errMsg
 		}
-		prefixed := fmt.Sprintf("[%s/%s] %s", in.Provider, in.Model, msg)
+		prefixed := fmt.Sprintf("[%s/%s] %s", in.shown(), in.Model, msg)
 		if summarized {
 			msg, prefixed = summary, summary
 		}
@@ -364,11 +374,11 @@ func (a *Accounts) noAccount(in LoopInput, locked *AllLocked, exclude map[string
 		}
 	}
 	if len(exclude) == 0 {
-		msg := "No active credentials for provider: " + in.Provider
+		msg := "No active credentials for provider: " + in.shown()
 		return Outcome{Status: 404, Error: msg, AccountErrors: accountErrors, Reply: Reply{Status: 404, Message: msg}}
 	}
 	st, _, _, _ := allLockedError(lastStatus, lastError, hasLast, nil, failures)
-	msg := summarize(in.Provider, in.Model, failures)
+	msg := summarize(in.shown(), in.Model, failures)
 	allLimited := len(failures) > 0
 	for _, f := range failures {
 		allLimited = allLimited && IsLimitError(f.status, f.err)
