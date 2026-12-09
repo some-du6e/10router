@@ -470,9 +470,13 @@ export default function ProvidersPage() {
     return groups;
   };
 
+  // This page lists LLM endpoints only. Keyless TTS and search endpoints
+  // (Edge TTS, Local Device, SearXNG…) are managed under Media Providers.
+  const isLlmEndpoint = (info) => (info.serviceKinds ?? ["llm"]).includes("llm");
+
   const buildRoute = (key, label) => {
     const info = allProviderEntries[key];
-    if (!info || info.hidden) return null;
+    if (!info || info.hidden || !isLlmEndpoint(info)) return null;
     const stats = getProviderStats(key, dualAuthTypes(info, key));
     return {
       id: key,
@@ -515,8 +519,7 @@ export default function ProvidersPage() {
 
   const singleCards = Object.entries(allProviderEntries)
     .filter(([key, info]) => {
-      if (info.hidden || VENDOR_BY_ROUTE[key]) return false;
-      return (info.serviceKinds ?? ["llm"]).includes("llm") || !!info.noAuth;
+      return !info.hidden && !VENDOR_BY_ROUTE[key] && isLlmEndpoint(info);
     })
     .map(([key]) => buildRoute(key))
     .filter((route) => route && matchSearch(route.name) && matchesFilters(route))

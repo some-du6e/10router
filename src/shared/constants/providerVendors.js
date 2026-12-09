@@ -12,6 +12,8 @@
 // MAINTENANCE: both tables are hand-maintained. A new registry entry that
 // belongs to an existing vendor must be added to its `routes` or it renders as
 // its own card, and a card missing from RANK_ORDER sorts after the ranked ones.
+// Only LLM endpoints belong here: TTS, search and other media endpoints live on
+// the Media Providers pages.
 // `tests/unit/provider-vendors.test.js` fails on ids that no longer exist.
 
 // One entry per vendor. `routes` is [registryId, shortLabel] in display order;
@@ -20,29 +22,27 @@
 export const VENDORS = [
   { id: "openai", name: "OpenAI", icon: "openai", color: "#000000", routes: [["codex", "Codex"], ["openai", "API"], ["azure", "Azure"]] },
   { id: "anthropic", name: "Anthropic", icon: "anthropic", color: "#D97757", routes: [["claude", "Claude Code"], ["anthropic", "API"]] },
-  { id: "google", name: "Google", icon: "gemini", color: "#4285F4", routes: [["antigravity", "Antigravity"], ["gemini", "API"], ["vertex", "Vertex"], ["vertex-partner", "Partner"], ["google-tts", "TTS"], ["google-pse", "Search"]] },
+  { id: "google", name: "Google", icon: "gemini", color: "#4285F4", routes: [["antigravity", "Antigravity"], ["gemini", "API"], ["vertex", "Vertex"], ["vertex-partner", "Partner"]] },
   { id: "xai", name: "xAI", icon: "xai", color: "#000000", routes: [["grok-cli", "Grok CLI"], ["xai", "API"], ["grok-web", "Web"]] },
   { id: "zai", name: "Z.ai / GLM", icon: "glm", color: "#3B82F6", routes: [["glm", "Coding Plan"], ["glm-cn", "API (CN)"]] },
   { id: "moonshot", name: "Moonshot", icon: "kimi", color: "#000000", routes: [["kimi", "Kimi"], ["kimchi", "Kimchi"]] },
   { id: "minimax", name: "MiniMax", icon: "minimax", color: "#F23F5D", routes: [["minimax", "Coding"], ["minimax-cn", "API (CN)"]] },
-  { id: "amazon", name: "Amazon", icon: "kiro", color: "#FF9900", routes: [["kiro", "Kiro"], ["aws-polly", "Polly"]] },
-  { id: "microsoft", name: "Microsoft", icon: "github", color: "#000000", routes: [["github", "Copilot"], ["edge-tts", "Edge TTS"]] },
   { id: "ollama", name: "Ollama", icon: "ollama", color: "#000000", routes: [["ollama", "Cloud"], ["ollama-local", "Local"]] },
   { id: "opencode", name: "OpenCode", icon: "opencode", color: "#000000", routes: [["opencode", "Free"], ["opencode-go", "Go"]] },
   { id: "cline", name: "Cline", icon: "cline", color: "#4B5563", routes: [["cline", "OAuth"], ["clinepass", "ClinePass"]] },
 ];
 
 // The user's own ranking (2026-10-18, from the "Rank vendors" picker in
-// mockups/provider-setup): labs, then gateways, coding tools, inference hosts.
+// mockups/provider-setup; Google moved up 2026-12-08): labs, then gateways,
+// coding tools, inference hosts.
 // Keys are card ids: a vendor id for a grouped card, else the registry id.
 // The second block is the "don't care" pile, by rough popularity.
 export const RANK_ORDER = [
-  "anthropic", "openai", "xai", "cursor", "opencode", "microsoft",
-  "zai", "amazon", "moonshot", "cloudflare-ai",
-  "google", "minimax", "perplexity-web",
+  "anthropic", "openai", "google", "xai", "cursor", "opencode", "github",
+  "zai", "kiro", "moonshot", "cloudflare-ai", "vercel-token-pass",
+  "minimax", "perplexity-web",
   // "Don't care"
-  "ollama", "cline", "kilocode", "qoder",
-  "commandcode", "local-device", "searxng",
+  "ollama", "cline", "kilocode", "qoder", "commandcode",
 ];
 
 const RANK = new Map(RANK_ORDER.map((id, i) => [id, i]));

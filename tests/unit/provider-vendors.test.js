@@ -59,6 +59,17 @@ describe("provider vendor grouping", () => {
     }
   });
 
+  it("vendor cards and the ranking hold LLM endpoints only", () => {
+    const byId = new Map(REGISTRY.map((r) => [r.id, r]));
+    const isLlm = (id) => (byId.get(id)?.serviceKinds ?? ["llm"]).includes("llm");
+    const vendorIds = new Set(VENDORS.map((v) => v.id));
+    const media = [
+      ...VENDORS.flatMap((v) => v.routes.map(([id]) => id)),
+      ...RANK_ORDER.filter((id) => !vendorIds.has(id)),
+    ].filter((id) => !isLlm(id));
+    expect(media).toEqual([]);
+  });
+
   it("unranked ids sort after every ranked one", () => {
     expect(rankOf("definitely-not-a-provider")).toBe(UNRANKED);
   });
