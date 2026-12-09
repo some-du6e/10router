@@ -87,6 +87,7 @@ function expandCatalog(raw) {
  * @param {boolean} [options.forceRefresh] Bypass the per-credential cache.
  * @param {AbortSignal} [options.signal] Optional abort signal for catalog fetches.
  * @param {object}  [options.log] Logger.
+ * @param {object}  [options.proxyOptions] The account's proxy route, for a token refresh after a 401.
  * @param {function} [options.onCredentialsRefreshed] Persist a refreshed
  *   Copilot token back to your store. Called with `{ copilotToken,
  *   copilotTokenExpiresAt }` whenever a 401 triggers a refresh.
@@ -116,7 +117,7 @@ export async function resolveCopilotModels(credentials, options = {}) {
     // access token and retry once.
     if (err && (err.status === 401 || err.status === 403) && credentials.accessToken) {
       options.log?.info?.("COPILOT_MODELS", `Got ${err.status}; refreshing Copilot token`);
-      const refreshed = await refreshCopilotToken(credentials.accessToken);
+      const refreshed = await refreshCopilotToken(credentials.accessToken, options.log, options.proxyOptions || null);
       if (refreshed?.token) {
         if (typeof options.onCredentialsRefreshed === "function") {
           try {

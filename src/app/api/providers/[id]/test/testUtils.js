@@ -253,12 +253,13 @@ const ENGINE_REFRESH_PROVIDERS = new Set(["codex", "grok-cli", "xai", "vercel-to
  * refreshProviderCredentials would take the lock again and wait on itself, so
  * its body runs here.
  */
-async function refreshUnlocked(connection) {
+async function refreshUnlocked(connection, effectiveProxy = null) {
   const provider = connection.provider;
   if (!connection.refreshToken) return null;
-  if (!ENGINE_REFRESH_PROVIDERS.has(provider)) return requestTokenRefresh(connection);
+  if (!ENGINE_REFRESH_PROVIDERS.has(provider)) return requestTokenRefresh(connection, effectiveProxy);
   try {
-    return mergeRefreshedCredentials(provider, connection, await refreshTokenByProvider(provider, connection, console));
+    const route = effectiveProxy ? toProxyOptions(effectiveProxy) : null;
+    return mergeRefreshedCredentials(provider, connection, await refreshTokenByProvider(provider, connection, console, route));
   } catch (err) {
     console.log(`Error refreshing ${provider} token:`, err.message);
     return null;
@@ -272,9 +273,11 @@ function storedTokens(row) {
   return Object.fromEntries(fields.filter((f) => row[f] != null).map((f) => [f, row[f]]));
 }
 
-async function requestTokenRefresh(connection) {
+async function requestTokenRefresh(connection, effectiveProxy = null) {
   const provider = connection.provider;
   const refreshToken = connection.refreshToken;
+  // The token request leaves the way the probe does: through the account's route.
+  const fetch = (url, options) => fetchWithConnectionProxy(url, options, effectiveProxy);
 
   try {
     if (provider === "antigravity") {
@@ -410,7 +413,7 @@ async function testOAuthConnection(connection, effectiveProxy = null) {
         adoptedRow = latest;
         return storedTokens(latest);
       }
-      return refreshUnlocked(current);
+      return refreshUnlocked(current, effectiveProxy);
     });
     if (gone) {
       superseded = true;

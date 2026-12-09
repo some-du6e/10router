@@ -117,7 +117,7 @@ it("finds the Token Pass team on a later page of teams", async () => {
 });
 
 it("sends the refresh through the account's proxy route when the caller has one", async () => {
-  const route = { connectionProxyUrl: "http://proxy.test:8080", strictProxy: true };
+  const route = { connectionProxyEnabled: true, connectionProxyUrl: "http://proxy.test:8080", strictProxy: true };
   proxyFetch.mockImplementation(async () => Response.json({ access_token: "at-new", refresh_token: "rt-new", expires_in: 28800 }));
   const out = await refreshTokenByProvider(PROVIDER, { refreshToken: "rt-proxied" }, undefined, route);
   expect(proxyFetch).toHaveBeenCalledWith("https://api.vercel.com/login/oauth/token", expect.objectContaining({ method: "POST" }), route);

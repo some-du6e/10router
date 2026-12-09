@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), refresh: vi.fn(), shouldRefresh: vi.fn(), executorRefresh: vi.fn(), needsRefresh: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), refresh: vi.fn(), shouldRefresh: vi.fn(), executorRefresh: vi.fn(), needsRefresh: vi.fn(), settings: vi.fn(), pool: vi.fn() }));
 vi.mock("../../src/lib/localDb.js", () => ({ getProviderConnectionById: mocks.get, updateProviderConnection: mocks.update }));
 vi.mock("../../open-sse/services/oauthCredentialManager.js", () => ({ refreshProviderCredentials: mocks.refresh, shouldRefreshCredentials: mocks.shouldRefresh }));
 vi.mock("../../open-sse/executors/index.js", () => ({ getExecutor: () => ({ refreshCredentials: mocks.executorRefresh, needsRefresh: mocks.needsRefresh }) }));
 vi.mock("../../open-sse/index.js", () => ({}));
+vi.mock("../../src/lib/db/index.js", async (orig) => ({ ...(await orig()), getSettings: mocks.settings, getProxyPoolById: mocks.pool }));
 
 import { checkAndRefreshToken } from "../../src/sse/services/tokenRefresh.js";
 import { GET, refreshAndUpdateCredentials } from "../../src/app/api/usage/[connectionId]/route.js";
@@ -17,6 +18,8 @@ beforeEach(() => {
   mocks.get.mockResolvedValue(latest);
   mocks.update.mockResolvedValue(latest);
   mocks.needsRefresh.mockReturnValue(true);
+  mocks.settings.mockResolvedValue({});
+  mocks.pool.mockResolvedValue(null);
 });
 
 describe("Codex stale refresh snapshots", () => {
@@ -53,9 +56,23 @@ describe("Codex stale refresh snapshots", () => {
   it("refreshes using the persisted token even when forced", async () => {
     mocks.refresh.mockResolvedValue({ accessToken: "next-access", refreshToken: "next-refresh", expiresIn: 3600 });
     const result = await checkAndRefreshToken("codex", stale, { force: true });
-    expect(mocks.refresh).toHaveBeenCalledWith("codex", expect.objectContaining({ refreshToken: "new-refresh" }), expect.any(Object));
+    expect(mocks.refresh).toHaveBeenCalledWith("codex", expect.objectContaining({ refreshToken: "new-refresh" }), expect.any(Object), expect.objectContaining({ blockedReason: "" }));
     expect(result.refreshToken).toBe("next-refresh");
     expect(mocks.update).toHaveBeenCalledWith("account", expect.objectContaining({ refreshToken: "next-refresh" }), { patchProviderSpecificData: true, stampLastRefreshAt: true, tokenRefresh: true });
+  });
+
+  it("refreshes a stored row through its account's proxy pool", async () => {
+    mocks.pool.mockResolvedValue({ id: "pool-1", isActive: true, proxyUrl: "http://proxy.test:8080", strictProxy: true });
+    mocks.refresh.mockResolvedValue({ accessToken: "next-access", refreshToken: "next-refresh", expiresIn: 3600 });
+    await checkAndRefreshToken("codex", { ...stale, providerSpecificData: { proxyPoolId: "pool-1" } }, { force: true });
+    expect(mocks.refresh).toHaveBeenCalledWith("codex", expect.anything(), expect.anything(),
+      expect.objectContaining({ connectionProxyEnabled: true, connectionProxyUrl: "http://proxy.test:8080", strictProxy: true }));
+  });
+
+  it("doesn't refresh an account whose proxy pool is gone", async () => {
+    const creds = { ...stale, providerSpecificData: { proxyPoolId: "pool-gone" } };
+    expect(await checkAndRefreshToken("codex", creds, { force: true })).toBe(creds);
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it("does not replace a request snapshot with older DB tokens", async () => {

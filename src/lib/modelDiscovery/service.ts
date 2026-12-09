@@ -215,7 +215,7 @@ async function fetchAnthropicLive(
   connection: ConnectionLike,
   signal: AbortSignal,
 ): Promise<LiveFetchOutcome> {
-  const { blockedReason, fetchImpl } = await resolveConnectionRoute(connection);
+  const { blockedReason, fetchImpl, proxyOptions } = await resolveConnectionRoute(connection);
   if (blockedReason) return { models: [], error: `Request blocked: ${blockedReason}`, status: 502 };
 
   const oauth = isClaudeOAuthConnection(connection);
@@ -240,7 +240,7 @@ async function fetchAnthropicLive(
   let response = await fetchImpl(url, { method: "GET", headers: buildHeaders(token), signal });
   if (oauth && (response.status === 401 || response.status === 403) && connection.refreshToken) {
     try {
-      const refreshed = await refreshClaudeOAuthToken(connection.refreshToken);
+      const refreshed = await refreshClaudeOAuthToken(connection.refreshToken, proxyOptions as unknown as null);
       if (refreshed?.accessToken) {
         if (connection.id) await saveRefreshedCredentials(connection.id, refreshed);
         connection.accessToken = refreshed.accessToken;
@@ -437,6 +437,9 @@ async function runCustomResolver(
       );
 
     case "github": {
+      // The token refresh after a 401 goes through the account's proxy route.
+      const route = await resolveConnectionRoute(connection);
+      if (route.blockedReason) return { models: [], error: `Request blocked: ${route.blockedReason}`, status: 502 };
       const result = await resolveCopilotModels(
         {
           accessToken: connection.accessToken,
@@ -447,6 +450,7 @@ async function runCustomResolver(
           log: console,
           forceRefresh,
           signal,
+          proxyOptions: route.proxyOptions ?? undefined,
           onCredentialsRefreshed: async (refreshed: Record<string, unknown>) => {
             if (!connection.id) return;
             await updateProviderCredentials(connection.id, {
@@ -460,6 +464,9 @@ async function runCustomResolver(
     }
 
     case "kiro": {
+      // The token refresh after a 401 goes through the account's proxy route.
+      const route = await resolveConnectionRoute(connection);
+      if (route.blockedReason) return { models: [], error: `Request blocked: ${route.blockedReason}`, status: 502 };
       const result = await resolveKiroModels(
         {
           accessToken: connection.accessToken,
@@ -470,6 +477,7 @@ async function runCustomResolver(
           log: console,
           forceRefresh,
           signal,
+          proxyOptions: route.proxyOptions ?? undefined,
           onCredentialsRefreshed: async (refreshed: Record<string, unknown>) => {
             if (refreshed?.accessToken && connection.id) {
               await updateProviderCredentials(connection.id, refreshed);
