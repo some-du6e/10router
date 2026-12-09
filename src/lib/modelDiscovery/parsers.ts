@@ -28,6 +28,18 @@ const GEMINI_NON_CHAT = /(?:^|[-_.])(embedding|embed|aqa|imagen|veo|tts|image)(?
 const XAI_NON_CHAT = /(?:^|[-_.])(image|video|imagine)(?:$|[-_.])/i;
 const MODELS_DEV_NON_CHAT = /embed|tts|asr|transcri|realtime|audio|image|moderation|rerank|search|translate|guard|-ocr|-mt-|^qwen-mt/i;
 
+// The kinds 10router files models under. An upstream's own `type` ("model" from
+// Anthropic, "language" from Vercel) means something else, and read through
+// `kind || type` it would hide chat models from the dashboard and pickers.
+const MODEL_KINDS = new Set(["llm", "image", "tts", "stt", "embedding", "imageToText", "video", "systemone"]);
+
+export function withModelKind(model: DiscoveredModel): DiscoveredModel {
+  const declared = model.kind || model.type;
+  if (declared && MODEL_KINDS.has(declared)) return model.kind ? model : { ...model, kind: declared };
+  const { type: _upstreamType, ...rest } = model;
+  return { ...rest, kind: "llm" };
+}
+
 function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
   const seen = new Set<string>();
   const out: DiscoveredModel[] = [];
@@ -185,8 +197,6 @@ export function parseCodexModels(data: unknown): DiscoveredModel[] {
 
 // Vercel AI Gateway's coding-agent catalog, read with a Token Pass account's
 // token and team, marks the models the pass pays for with `token_pass: true`.
-// Vercel's `type: "language"` reads as a non-chat kind wherever `kind || type`
-// decides, so every kept model is tagged `llm`.
 export function parseVercelTokenPassModels(data: unknown): DiscoveredModel[] {
   const raw = (data as Record<string, unknown> | null)?.data;
   if (!Array.isArray(raw)) return [];
@@ -195,7 +205,7 @@ export function parseVercelTokenPassModels(data: unknown): DiscoveredModel[] {
       const rec = m as Record<string, unknown> | null;
       return rec?.token_pass === true && (rec.type === undefined || rec.type === "language");
     }),
-  ).map((m) => ({ ...m, kind: "llm" }));
+  );
 }
 
 export function parsePublicModels(data: unknown, parserName?: string): DiscoveredModel[] {

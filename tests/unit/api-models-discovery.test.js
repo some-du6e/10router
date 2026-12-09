@@ -2,6 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dashboardComponent, elements } from "../helpers/dashboardComponent.js";
+import { getModelKind } from "@/shared/constants/models.js";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "api-models-discovery-"));
 const originalDataDir = process.env.DATA_DIR;
@@ -165,6 +167,62 @@ describe("dashboard discovered catalog integration", () => {
     expect(forcedBody.source).toBe("live");
     expect(forcedBody.models.map((m) => m.id)).toEqual(["gpt-6.6-forced"]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["claude", "cc", { type: "model" }],
+    ["vercel-token-pass", "vtp", { type: "language" }],
+  ])("lists %s's discovered chat models on its provider page whatever the upstream calls their type", async (providerId, alias, upstreamFields) => {
+    const conn = { id: `${providerId}-1`, provider: providerId, authType: "oauth", accessToken: "at", isActive: true };
+    mockState.connectionById[conn.id] = conn;
+    // The cache file as an earlier discovery wrote it: each model keeps the upstream's own fields.
+    fs.writeFileSync(path.join(tempDir, "model-discovery-cache.json"), JSON.stringify({ v: 1, entries: {
+      [cacheKeyFor(providerId, conn.id)]: {
+        provider: providerId, connectionId: conn.id, source: "live", fetchedAt: Date.now(), lastError: null,
+        models: [
+          { id: "chat-a", name: "Chat A", ...upstreamFields },
+          { id: "chat-b", name: "Chat B", ...upstreamFields },
+          { id: "picture", name: "Picture", kind: "image" },
+        ],
+      },
+    } }));
+    const catalog = await getProviderModels(
+      new Request(`http://localhost/api/providers/${conn.id}/models?cached=1`),
+      { params: Promise.resolve({ id: conn.id }) },
+    );
+    expect(catalog.status).toBe(200);
+    const catalogBody = await catalog.json();
+
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (url === `/api/providers/${conn.id}/models?cached=1`) return Response.json(catalogBody);
+      if (url === "/api/providers") return Response.json({ connections: [conn] });
+      if (url === "/api/provider-nodes") return Response.json({ nodes: [] });
+      if (String(url).startsWith("/api/proxy-pools")) return Response.json({ proxyPools: [] });
+      return Response.json({});
+    }));
+    const page = dashboardComponent("src/app/(dashboard)/dashboard/providers/[id]/page.js", {
+      "@/shared/components": Object.fromEntries(["Card", "Button", "Badge", "Input", "Modal", "CardSkeleton", "OAuthModal", "KiroOAuthWrapper",
+        "CursorAuthModal", "IFlowCookieModal", "GitLabAuthModal", "Select", "EditConnectionModal", "NoAuthProxyCard", "ConfirmModal", "Toggle",
+        "ModelSelectModal", "CapacityBadges"].map((name) => [name, name])),
+      "next/navigation": { useParams: () => ({ id: providerId }), useRouter: () => ({ push: vi.fn() }) },
+      "@/shared/constants/providers": {
+        OAUTH_PROVIDERS: { [providerId]: { id: providerId, name: providerId, color: "#000000" } },
+        APIKEY_PROVIDERS: {}, FREE_PROVIDERS: {}, FREE_TIER_PROVIDERS: {}, WEB_COOKIE_PROVIDERS: {}, AI_PROVIDERS: {},
+        getProviderAlias: () => alias, isOpenAICompatibleProvider: () => false, isAnthropicCompatibleProvider: () => false,
+      },
+      "@/shared/constants/models": { getModelsByProviderId: () => [], getModelKind },
+      "@/shared/constants/accountRouting": { providerRoutingOptions: () => [], SOONEST_RESET_HINT: "" },
+      "@/shared/utils/providerIcon": { getProviderIconSrc: () => null, markProviderIconMissing: () => {} },
+      "@/shared/utils/providerModelsFetcher": { fetchSuggestedModels: async () => [] },
+      "@/shared/utils/providerCustomModels": { getProviderCustomModelRows: () => [] },
+      "@/shared/hooks/useCopyToClipboard": { useCopyToClipboard: () => ({ copied: null, copy: () => {} }) },
+      "@/shared/hooks/useModelCaps": { useModelCaps: () => ({ getCaps: () => ({}) }) },
+      "@/i18n/runtime": { translate: (text) => text },
+      "open-sse/providers/thinkingLevels.js": { getThinkingLevels: () => null },
+      "../utils": { fetchKeyLifespans: async () => ({}), withLifespans: (list) => list, withToggledActive: (c) => c },
+    });
+    const modelRows = () => elements(page.render({}), (el) => el.type === "ModelRow").map((el) => el.props.model.id);
+    await vi.waitFor(() => expect(modelRows()).toEqual(["chat-a", "chat-b"]));
   });
 
   it("formats catalog source labels and relative freshness ages cleanly", () => {

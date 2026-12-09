@@ -16,7 +16,6 @@ const {
   applyModelFilter,
 } = await import("@/lib/modelDiscovery/parsers.js");
 const { getDiscoveryCacheFile } = await import("@/lib/modelDiscovery/cache.js");
-const { getModelKind } = await import("@/shared/constants/models.js");
 const {
   CODEX_CLIENT_VERSION,
   discoverProviderModels,
@@ -374,7 +373,6 @@ describe("unified discovery service caching, fallbacks, and auth", () => {
     });
     expect(res.source).toBe("live");
     expect(res.models.map((m) => m.id)).toEqual(["zai/glm-5.3"]);
-    expect(getModelKind(res.models[0])).toBe("llm");
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("https://ai-gateway.vercel.sh/coding-agent/v1/models?teamId=team_1");
     expect(init.headers.Authorization).toBe("Bearer at");
