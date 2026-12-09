@@ -33,12 +33,12 @@ export const VENDORS = [
 ];
 
 // The user's own ranking (2026-10-18, from the "Rank vendors" picker in
-// mockups/provider-setup; Google moved up 2026-12-08): labs, then gateways,
+// mockups/provider-setup; Google moved to second 2026-12-08): labs, then gateways,
 // coding tools, inference hosts.
 // Keys are card ids: a vendor id for a grouped card, else the registry id.
 // The second block is the "don't care" pile, by rough popularity.
 export const RANK_ORDER = [
-  "anthropic", "openai", "google", "xai", "cursor", "opencode", "github",
+  "anthropic", "google", "openai", "xai", "cursor", "opencode", "github",
   "zai", "kiro", "moonshot", "cloudflare-ai", "vercel-token-pass",
   "minimax", "perplexity-web",
   // "Don't care"
