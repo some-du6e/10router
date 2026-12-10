@@ -2,7 +2,7 @@
  * Vercel Token Pass usage — GET https://ai-gateway.vercel.sh/v1/credits?teamId=…
  * Auth: the OAuth Bearer. Answers
  *   { balance, total_used, token_pass: { remaining, resets_at } }
- * in dollars. The pass is $150 of tokens per period; `remaining` counts down
+ * in dollars. The pass is $150 of tokens per month; `remaining` counts down
  * from it, and `balance` is separate AI Gateway credit.
  */
 
@@ -44,7 +44,7 @@ export function formatTokenPassCredits(data: VercelCredits | null | undefined): 
     if (Number.isFinite(remaining)) {
       const left = Math.max(0, remaining);
       const total = Math.max(TOKEN_PASS_ALLOWANCE_USD, left);
-      quotas["Token Pass ($)"] = {
+      quotas["Credit"] = {
         used: round2(total - left),
         total,
         // Percent, not dollars: QuotaTable reads `remaining` as 0-100.
@@ -57,7 +57,7 @@ export function formatTokenPassCredits(data: VercelCredits | null | undefined): 
   }
   const balance: number = toFiniteNumber(data?.balance, NaN);
   if (Number.isFinite(balance) && balance > 0) {
-    quotas["Gateway credit ($)"] = {
+    quotas["Gateway credit"] = {
       used: 0,
       total: round2(balance),
       remainingPercentage: 100,
@@ -72,7 +72,7 @@ export function formatTokenPassCredits(data: VercelCredits | null | undefined): 
       quotas,
     };
   }
-  return { plan: "Vercel Token Pass", limitReached, quotas };
+  return { plan: "Token Pass", limitReached, quotas };
 }
 
 export async function getVercelTokenPassUsage(
