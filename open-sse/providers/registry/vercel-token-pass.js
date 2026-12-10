@@ -10,7 +10,7 @@ export default {
   alias: "vtp",
   uiAlias: "vtp",
   display: {
-    name: "Vercel Token Pass",
+    name: "Token Pass",
     icon: "change_history",
     color: "#000000",
     textIcon: "▲",

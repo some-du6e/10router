@@ -150,9 +150,9 @@ it("reports the pass's remaining dollars as a quota", async () => {
   const fetch = proxyFetch.mockImplementation(async () => Response.json(pass));
   const usage = await getVercelTokenPassUsage("at-1", { teamId: "team_pass" });
   expect(String(fetch.mock.calls[0][0])).toBe("https://ai-gateway.vercel.sh/v1/credits?teamId=team_pass");
-  expect(usage.plan).toBe("Vercel Token Pass");
+  expect(usage.plan).toBe("Token Pass");
   expect(usage.limitReached).toBe(false);
-  expect(usage.quotas["Token Pass ($)"]).toMatchObject({
+  expect(usage.quotas["Credit"]).toMatchObject({
     used: 29.5, total: 150, remainingPercentage: 80.33, resetAt: "2026-12-15T23:52:00.000Z",
   });
 });
