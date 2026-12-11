@@ -186,4 +186,15 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     const h = fetchMock.mock.calls[0][1].headers;
     expect(h["anthropic-beta"] ?? h["Anthropic-Beta"]).toBeUndefined();
   });
+
+  it("saves the flags it learned even when the retry throws", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockRejectedValueOnce(new Error("socket hang up"));
+    const onBetasRejected = vi.fn();
+    const ex = claudeExec();
+    // No transport-level retry: this test is about the error the caller sees.
+    ex.config = { ...ex.config, retry: { 502: { attempts: 0, delayMs: 0 } } };
+    await expect(ex.execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds(), onBetasRejected }))
+      .rejects.toThrow("socket hang up");
+    expect(onBetasRejected).toHaveBeenCalledWith(["fast-mode-2026-02-01"]);
+  });
 });

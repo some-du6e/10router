@@ -243,7 +243,7 @@ const WIRE = [
   // The error body breaks off: text() throws, and chatCore takes "".
   { name: "an error body cut short", script: [{ status: 500, body: "{\"error\":", cut: true }] },
   { name: "no headers in time", script: ["hang"] },
-  // The beta retry runs out of time: Node throws, so it saves no flag.
+  // The beta retry runs out of time: Node throws, and still saves what it learned.
   { name: "a rejected flag, then no headers", script: [rejected("interleaved-thinking-2025-05-14"), "hang"] },
   { name: "learned flags stay off", psd: { droppedBetas: ["interleaved-thinking-2025-05-14"] }, script: [rejected("context-management-2025-06-27"), "ok"] },
   { name: "strip beta sends none", psd: { stripBeta: true }, script: ["ok"] },

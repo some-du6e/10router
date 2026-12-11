@@ -21,6 +21,13 @@ import { resolveClaudeRefreshScope, parseClaudeRefreshMetadata } from "../servic
 // Named-flag retries before the last-resort attempt with no anthropic-beta at all.
 const MAX_BETA_RETRIES = 1;
 
+// Persist the flags an endpoint rejected. A save failure is logged, never thrown:
+// it must not replace the error that ended the request.
+async function reportDroppedBetas(args, droppedBetas) {
+  try { await args.onBetasRejected?.(droppedBetas); }
+  catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
+}
+
 // The methods transformRequest and finalizeBody call on `this`.
 const BODY_HELPERS = ["applyJsonSchemaFallback", "targetFormat", "onMessagesPath"];
 
@@ -374,13 +381,20 @@ export class DefaultExecutor extends BaseExecutor {
       args.log?.warn?.("BETA", `${this.provider} rejected anthropic-beta ${rejected.join(", ")}; retrying without${stripAll ? " any beta flags" : ""}`);
       result.response.body?.cancel?.().catch?.(() => {});
       const credentials = { ...args.credentials, providerSpecificData: { ...psd, droppedBetas, ...(stripAll ? { stripBeta: true } : {}) } };
-      result = await super.execute({ ...args, credentials });
+      try {
+        result = await super.execute({ ...args, credentials });
+      } catch (e) {
+        // The endpoint named these flags, then the retry itself died (network,
+        // cancellation). Save what we learned before the error escapes, or the
+        // next request sends them again.
+        await reportDroppedBetas(args, droppedBetas);
+        throw e;
+      }
     }
     if (!learned.length) return result;
     // The gateway named these itself, so they're worth remembering even if the
     // final attempt failed for another reason.
-    try { await args.onBetasRejected?.(droppedBetas); }
-    catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
+    await reportDroppedBetas(args, droppedBetas);
     return { ...result, droppedBetas };
   }
 

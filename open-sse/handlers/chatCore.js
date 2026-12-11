@@ -541,6 +541,16 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
       }
     }
     const result = await runAttempt({ model, body: translatedBody, stream, credentials, signal: streamController.signal, log, proxyOptions, onBetasRejected, onHeadersBudget, imageCacheKey, bodyCache });
+    // A flag the endpoint rejected is saved by the callback, but the refresh
+    // retry below reuses this credentials object. Carry the learned flags into
+    // it as well, or that retry sends the flag again and pays another 400.
+    if (result?.droppedBetas?.length) {
+      const psd = credentials.providerSpecificData || {};
+      credentials = {
+        ...credentials,
+        providerSpecificData: { ...psd, droppedBetas: [...new Set([...(psd.droppedBetas || []), ...result.droppedBetas])] },
+      };
+    }
     upstreamRespondedAt = Date.now();
     providerResponse = result.response;
     providerUrl = result.url;
