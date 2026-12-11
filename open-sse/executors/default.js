@@ -253,6 +253,17 @@ export class DefaultExecutor extends BaseExecutor {
       headers["Anthropic-Beta"] = selectAnthropicBeta(model);
     }
 
+    // The claude provider builds its own beta line here rather than through the
+    // Messages-path block below, so drop what this endpoint has rejected before
+    // (learned in execute) for it too. Without this the retry re-sends the same
+    // flags and never converges.
+    if (this.provider === "claude") {
+      const psd = credentials?.providerSpecificData || {};
+      if (psd.droppedBetas?.length || psd.stripBeta === true) {
+        filterBetaHeaders(headers, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true });
+      }
+    }
+
     // Align Claude Code session/prompt headers with metadata.user_id.session_id
     // and x-anthropic-billing-header's cc_prompt_id when talking to Anthropic via OAuth.
     const claudeToken = credentials?.accessToken || credentials?.apiKey || "";
@@ -336,7 +347,9 @@ export class DefaultExecutor extends BaseExecutor {
   // last resort send no beta header at all. Report what was learned.
   async execute(args) {
     let result = await super.execute(args);
-    if (!this.onMessagesPath(args.credentials)) return result;
+    // Messages paths, plus the claude provider: it sends an Anthropic-Beta line
+    // of its own, so api.anthropic.com can reject a flag there too.
+    if (!this.onMessagesPath(args.credentials) && this.provider !== "claude") return result;
     const psd = args.credentials?.providerSpecificData || {};
     if (psd.stripBeta === true) return result;
 

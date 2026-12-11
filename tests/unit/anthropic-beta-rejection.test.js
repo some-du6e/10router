@@ -114,3 +114,36 @@ describe("DefaultExecutor — anthropic-compatible beta rejection", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
+  const claudeExec = () => new DefaultExecutor("claude");
+  const CLAUDE_REJECT_400 = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Unexpected value(s) `fast-mode-2026-02-01` for the `anthropic-beta` header. Please consult our documentation at platform.claude.com/docs or try again without the header.\"}}";
+  const claudeCreds = (psd = {}) => ({ apiKey: "k", providerSpecificData: { ...psd } });
+
+  it("drops a flag Anthropic rejects on the claude provider and retries", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValueOnce(res(200));
+    const onBetasRejected = vi.fn();
+    const out = await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds(), onBetasRejected });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sentBeta(fetchMock.mock.calls[0])).toContain("fast-mode-2026-02-01");
+    expect(sentBeta(fetchMock.mock.calls[1])).not.toContain("fast-mode-2026-02-01");
+    expect(out.response.status).toBe(200);
+    expect(onBetasRejected).toHaveBeenCalledWith(["fast-mode-2026-02-01"]);
+  });
+
+  it("skips a flag it already learned on the first try", async () => {
+    fetchMock.mockResolvedValueOnce(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds({ droppedBetas: ["fast-mode-2026-02-01"] }) });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBeta(fetchMock.mock.calls[0])).not.toContain("fast-mode-2026-02-01");
+    expect(sentBeta(fetchMock.mock.calls[0])).toContain("interleaved-thinking-2025-05-14");
+  });
+
+  it("stripBeta sends no beta line at all", async () => {
+    fetchMock.mockResolvedValueOnce(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds({ stripBeta: true }) });
+    const h = fetchMock.mock.calls[0][1].headers;
+    expect(h["anthropic-beta"] ?? h["Anthropic-Beta"]).toBeUndefined();
+  });
+});
