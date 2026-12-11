@@ -1708,7 +1708,7 @@
   "visionNotPattern": "(^|[-_/:.])(image|img)([-_/:.]|$)|stable-image|gen[0-9]_image|imagine|t2v|i2v|flux|dall|sdxl|diffusion|embed|rerank|guard|moderation|tts|stt|whisper|voice|speech|audio",
   "visionPattern": "(^|[-_/:.])(vision|vl|vlm|multimodal|omni|visual)([-_/:.]|$)|[0-9]\\.[0-9]+v([-_/:.]|$)|(^|[-_/:.])glm-[0-9]+v([-_/:.]|$)|(^|[-_/:.])(llava|pixtral|internvl|cogvlm|minicpm-v|moondream|idefics|fuyu)",
   "mimicHeaders": {
-    "claude-code": "user-agent: claude-cli/2.1.332 (external, sdk-cli)\nx-app: cli\nanthropic-beta: claude-code-20250219,interleaved-thinking-2025-05-14",
+    "claude-code": "user-agent: claude-cli/2.1.341 (external, sdk-cli)\nx-app: cli\nanthropic-beta: claude-code-20250219,interleaved-thinking-2025-05-14",
     "codex": "user-agent: codex_cli_rs/0.136.0\noriginator: codex_cli_rs",
     "gemini-cli": "user-agent: GeminiCLI/0.34.0\nx-goog-api-client: google-genai-sdk/1.41.0 gl-node/v22.19.0"
   },
