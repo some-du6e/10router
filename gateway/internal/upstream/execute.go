@@ -105,15 +105,25 @@ func (s *Sender) Execute(ctx context.Context, in Input) (Result, error) {
 			return Result{}, err
 		}
 		if res, err = s.execute(ctx, in, retry); err != nil {
+			// The endpoint named these before the retry died (network, ctx end),
+			// as Node's retry can after naming them: save them anyway, or the
+			// next request sends the flags again and pays the same 400.
+			saveLearned(in, learned, dropped)
 			return res.Result, err
 		}
 	}
-	// A retry that ran out of time for headers throws in Node (BaseExecutor),
-	// so execute ends before onBetasRejected: nothing learned is saved.
-	if len(learned) > 0 && in.LearnedBetas != nil && !res.HeadersTimeout {
+	// A retry that ran out of time for headers ends here in Node too, and what
+	// it learned before that is still worth keeping.
+	saveLearned(in, learned, dropped)
+	return res.Result, nil
+}
+
+// saveLearned hands the flags this attempt learned to the caller that writes
+// them (Node's saveDroppedBetas), when there are any.
+func saveLearned(in Input, learned, dropped []string) {
+	if len(learned) > 0 && in.LearnedBetas != nil {
 		in.LearnedBetas(dropped)
 	}
-	return res.Result, nil
 }
 
 func sleepCtx(ctx context.Context, ms float64) error {

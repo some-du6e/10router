@@ -21,6 +21,13 @@ import { resolveClaudeRefreshScope, parseClaudeRefreshMetadata } from "../servic
 // Named-flag retries before the last-resort attempt with no anthropic-beta at all.
 const MAX_BETA_RETRIES = 1;
 
+// Persist the flags an endpoint rejected. A save failure is logged, never thrown:
+// it must not replace the error that ended the request.
+async function reportDroppedBetas(args, droppedBetas) {
+  try { await args.onBetasRejected?.(droppedBetas); }
+  catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
+}
+
 // The methods transformRequest and finalizeBody call on `this`.
 const BODY_HELPERS = ["applyJsonSchemaFallback", "targetFormat", "onMessagesPath"];
 
@@ -124,7 +131,11 @@ export class DefaultExecutor extends BaseExecutor {
         && transformed.stream_options?.include_usage !== true) {
         transformed = { ...transformed, stream_options: { ...(transformed.stream_options || {}), include_usage: true } };
       }
-      if (this.onMessagesPath(credentials)) {
+      // The claude provider's beta line is built in buildHeaders, so a flag it
+      // stops sending (learned in execute, or stripBeta) must take its body
+      // fields with it: Anthropic 400s on context_management without
+      // context-management-2025-06-27. Rebuilds on every retry.
+      if (this.onMessagesPath(credentials) || this.provider === "claude") {
         const psd = credentials?.providerSpecificData || {};
         transformed = stripBetaBodyFields({ ...transformed }, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true });
       }
@@ -253,6 +264,19 @@ export class DefaultExecutor extends BaseExecutor {
       headers["Anthropic-Beta"] = selectAnthropicBeta(model);
     }
 
+    // The claude provider builds its own beta line here rather than through the
+    // Messages-path block below, so drop what this endpoint has rejected before
+    // (learned in execute) for it too. Without this the retry re-sends the same
+    // flags and never converges. keepFirstParty: this line only ever goes to
+    // Anthropic's own host, where claude-code-20250219 is Claude Code's identity
+    // and was never rejected; only the learned flags come out.
+    if (this.provider === "claude") {
+      const psd = credentials?.providerSpecificData || {};
+      if (psd.droppedBetas?.length || psd.stripBeta === true) {
+        filterBetaHeaders(headers, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true, keepFirstParty: true });
+      }
+    }
+
     // Align Claude Code session/prompt headers with metadata.user_id.session_id
     // and x-anthropic-billing-header's cc_prompt_id when talking to Anthropic via OAuth.
     const claudeToken = credentials?.accessToken || credentials?.apiKey || "";
@@ -336,7 +360,9 @@ export class DefaultExecutor extends BaseExecutor {
   // last resort send no beta header at all. Report what was learned.
   async execute(args) {
     let result = await super.execute(args);
-    if (!this.onMessagesPath(args.credentials)) return result;
+    // Messages paths, plus the claude provider: it sends an Anthropic-Beta line
+    // of its own, so api.anthropic.com can reject a flag there too.
+    if (!this.onMessagesPath(args.credentials) && this.provider !== "claude") return result;
     const psd = args.credentials?.providerSpecificData || {};
     if (psd.stripBeta === true) return result;
 
@@ -355,13 +381,20 @@ export class DefaultExecutor extends BaseExecutor {
       args.log?.warn?.("BETA", `${this.provider} rejected anthropic-beta ${rejected.join(", ")}; retrying without${stripAll ? " any beta flags" : ""}`);
       result.response.body?.cancel?.().catch?.(() => {});
       const credentials = { ...args.credentials, providerSpecificData: { ...psd, droppedBetas, ...(stripAll ? { stripBeta: true } : {}) } };
-      result = await super.execute({ ...args, credentials });
+      try {
+        result = await super.execute({ ...args, credentials });
+      } catch (e) {
+        // The endpoint named these flags, then the retry itself died (network,
+        // cancellation). Save what we learned before the error escapes, or the
+        // next request sends them again.
+        await reportDroppedBetas(args, droppedBetas);
+        throw e;
+      }
     }
     if (!learned.length) return result;
     // The gateway named these itself, so they're worth remembering even if the
     // final attempt failed for another reason.
-    try { await args.onBetasRejected?.(droppedBetas); }
-    catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
+    await reportDroppedBetas(args, droppedBetas);
     return { ...result, droppedBetas };
   }
 
