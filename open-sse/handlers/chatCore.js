@@ -619,7 +619,9 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
           try { await onCredentialsRefreshed(newCredentials); } catch (e) { log?.warn?.("TOKEN", `onCredentialsRefreshed failed: ${e.message}`); }
         }
         try {
-          const retryResult = await runAttempt({ model, body: translatedBody, stream, credentials, signal: streamController.signal, log, proxyOptions, onHeadersBudget, imageCacheKey, bodyCache });
+          // onBetasRejected as well: a flag learned on this second attempt must
+          // be saved, or the next request sends it again.
+          const retryResult = await runAttempt({ model, body: translatedBody, stream, credentials, signal: streamController.signal, log, proxyOptions, onBetasRejected, onHeadersBudget, imageCacheKey, bodyCache });
           if (retryResult.response.ok) {
             upstreamRespondedAt = Date.now();
             providerResponse = retryResult.response;

@@ -40,11 +40,13 @@ export function isAnthropicApiUrl(url: unknown): boolean {
 
 // Rewrite the beta header(s) in place: drop ALWAYS_STRIPPED + `dropped`, or
 // everything when `stripAll`. Removes the header when nothing is left.
+// `keepFirstParty` leaves ALWAYS_STRIPPED alone: Anthropic's own host wants the
+// Claude Code marker, and a flag it never rejected must not disappear there.
 export function filterBetaHeaders(
   headers: Record<string, unknown>,
-  { dropped = [], stripAll = false }: { dropped?: readonly string[]; stripAll?: boolean } = {},
+  { dropped = [], stripAll = false, keepFirstParty = false }: { dropped?: readonly string[]; stripAll?: boolean; keepFirstParty?: boolean } = {},
 ): Record<string, unknown> {
-  const drop = new Set<string>([...ALWAYS_STRIPPED, ...dropped]);
+  const drop = new Set<string>([...(keepFirstParty ? [] : ALWAYS_STRIPPED), ...dropped]);
   for (const key of BETA_HEADER_KEYS) {
     if (!(key in headers)) continue;
     const kept = stripAll ? [] : splitBetas(headers[key]).filter((f) => !drop.has(f));

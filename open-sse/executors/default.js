@@ -124,7 +124,11 @@ export class DefaultExecutor extends BaseExecutor {
         && transformed.stream_options?.include_usage !== true) {
         transformed = { ...transformed, stream_options: { ...(transformed.stream_options || {}), include_usage: true } };
       }
-      if (this.onMessagesPath(credentials)) {
+      // The claude provider's beta line is built in buildHeaders, so a flag it
+      // stops sending (learned in execute, or stripBeta) must take its body
+      // fields with it: Anthropic 400s on context_management without
+      // context-management-2025-06-27. Rebuilds on every retry.
+      if (this.onMessagesPath(credentials) || this.provider === "claude") {
         const psd = credentials?.providerSpecificData || {};
         transformed = stripBetaBodyFields({ ...transformed }, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true });
       }
@@ -256,11 +260,13 @@ export class DefaultExecutor extends BaseExecutor {
     // The claude provider builds its own beta line here rather than through the
     // Messages-path block below, so drop what this endpoint has rejected before
     // (learned in execute) for it too. Without this the retry re-sends the same
-    // flags and never converges.
+    // flags and never converges. keepFirstParty: this line only ever goes to
+    // Anthropic's own host, where claude-code-20250219 is Claude Code's identity
+    // and was never rejected; only the learned flags come out.
     if (this.provider === "claude") {
       const psd = credentials?.providerSpecificData || {};
       if (psd.droppedBetas?.length || psd.stripBeta === true) {
-        filterBetaHeaders(headers, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true });
+        filterBetaHeaders(headers, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true, keepFirstParty: true });
       }
     }
 

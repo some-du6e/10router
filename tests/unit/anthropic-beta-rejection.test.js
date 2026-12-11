@@ -55,6 +55,14 @@ describe("filterBetaHeaders", () => {
     const h = filterBetaHeaders({ "anthropic-beta": "interleaved-thinking-2025-05-14" }, { stripAll: true });
     expect("anthropic-beta" in h).toBe(false);
   });
+  it("keepFirstParty leaves claude-code-20250219 for Anthropic's own host", () => {
+    const h = filterBetaHeaders({ "Anthropic-Beta": "claude-code-20250219,oauth-2025-04-20,fast-mode-2026-02-01" }, { dropped: ["fast-mode-2026-02-01"], keepFirstParty: true });
+    expect(h["Anthropic-Beta"]).toBe("claude-code-20250219,oauth-2025-04-20");
+  });
+  it("keepFirstParty still removes every flag when stripAll", () => {
+    const h = filterBetaHeaders({ "Anthropic-Beta": "claude-code-20250219" }, { stripAll: true, keepFirstParty: true });
+    expect("Anthropic-Beta" in h).toBe(false);
+  });
 });
 
 describe("DefaultExecutor — anthropic-compatible beta rejection", () => {
@@ -138,6 +146,38 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sentBeta(fetchMock.mock.calls[0])).not.toContain("fast-mode-2026-02-01");
     expect(sentBeta(fetchMock.mock.calls[0])).toContain("interleaved-thinking-2025-05-14");
+  });
+
+  it("keeps claude-code-20250219 after a learned drop: Anthropic never rejected it", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValueOnce(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds() });
+    expect(sentBeta(fetchMock.mock.calls[1])).toContain("claude-code-20250219");
+    expect(sentBeta(fetchMock.mock.calls[1])).toContain("oauth-2025-04-20");
+    expect(sentBeta(fetchMock.mock.calls[1])).not.toContain("fast-mode-2026-02-01");
+  });
+
+  it("drops context_management when its beta is learned as rejected", async () => {
+    fetchMock.mockResolvedValueOnce(res(200));
+    await claudeExec().execute({
+      model: "claude-opus-5-5",
+      body: { model: "claude-opus-5-5", messages: [], context_management: { edits: [] } },
+      stream: false,
+      credentials: claudeCreds({ droppedBetas: ["context-management-2025-06-27"] }),
+    });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.context_management).toBeUndefined();
+    expect(sentBeta(fetchMock.mock.calls[0])).not.toContain("context-management-2025-06-27");
+  });
+
+  it("keeps context_management while its beta is still sent", async () => {
+    fetchMock.mockResolvedValueOnce(res(200));
+    await claudeExec().execute({
+      model: "claude-opus-5-5",
+      body: { model: "claude-opus-5-5", messages: [], context_management: { edits: [] } },
+      stream: false,
+      credentials: claudeCreds(),
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).context_management).toEqual({ edits: [] });
   });
 
   it("stripBeta sends no beta line at all", async () => {
