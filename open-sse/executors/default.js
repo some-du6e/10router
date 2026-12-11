@@ -271,6 +271,14 @@ export class DefaultExecutor extends BaseExecutor {
     // Anthropic's own host, where claude-code-20250219 is Claude Code's identity
     // and was never rejected; only the learned flags come out.
     if (this.provider === "claude") {
+      // Add the client's own flags to ours: Claude Code asks for 1M context
+      // (context-1m-*) and per-turn timing (timing-*) only through this header.
+      // A flag Anthropic refuses is learned and dropped by execute's retry.
+      const clientBeta = credentials?.rawHeaders?.["anthropic-beta"];
+      if (clientBeta) {
+        const key = BETA_HEADER_KEYS.find((k) => k in headers) || "Anthropic-Beta";
+        headers[key] = [...new Set([...splitBetas(headers[key]), ...splitBetas(clientBeta)])].join(",");
+      }
       const psd = credentials?.providerSpecificData || {};
       if (psd.droppedBetas?.length || psd.stripBeta === true) {
         filterBetaHeaders(headers, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true, keepFirstParty: true });
