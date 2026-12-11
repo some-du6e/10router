@@ -7,7 +7,7 @@ vi.mock("../../open-sse/utils/proxyFetch.js", () => ({
   proxyAwareFetch: (...args) => fetchMock(...args),
 }));
 
-const { DefaultExecutor } = await import("../../open-sse/executors/default.js");
+const { DefaultExecutor, claudeRefusedBetas, clearClaudeRefusedBetas } = await import("../../open-sse/executors/default.js");
 const { filterBetaHeaders, parseRejectedBetas } = await import("../../open-sse/utils/anthropicBeta.js");
 
 const BETA_REJECT_400 = "{\"message\":\"Unexpected value(s) `oauth-2025-04-20`, `redact-thinking-2026-02-12` for the `anthropic-beta` header. Please consult our documentation at platform.claude.com/docs or try again without the header.\"}";
@@ -30,7 +30,7 @@ function exec() {
   return ex;
 }
 
-beforeEach(() => fetchMock.mockReset());
+beforeEach(() => { fetchMock.mockReset(); clearClaudeRefusedBetas(); });
 
 describe("parseRejectedBetas", () => {
   it("reads every backticked flag the gateway names", () => {
@@ -126,7 +126,7 @@ describe("DefaultExecutor — anthropic-compatible beta rejection", () => {
 describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
   const claudeExec = () => new DefaultExecutor("claude");
   const CLAUDE_REJECT_400 = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Unexpected value(s) `fast-mode-2026-02-01` for the `anthropic-beta` header. Please consult our documentation at platform.claude.com/docs or try again without the header.\"}}";
-  const claudeCreds = (psd = {}) => ({ apiKey: "k", providerSpecificData: { ...psd } });
+  const claudeCreds = (psd = {}, connectionId = "conn-a") => ({ apiKey: "k", connectionId, providerSpecificData: { ...psd } });
 
   it("drops a flag Anthropic rejects on the claude provider and retries", async () => {
     fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValueOnce(res(200));
@@ -137,7 +137,34 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     expect(sentBeta(fetchMock.mock.calls[0])).toContain("fast-mode-2026-02-01");
     expect(sentBeta(fetchMock.mock.calls[1])).not.toContain("fast-mode-2026-02-01");
     expect(out.response.status).toBe(200);
-    expect(onBetasRejected).toHaveBeenCalledWith(["fast-mode-2026-02-01"]);
+    expect(out.droppedBetas).toEqual(["fast-mode-2026-02-01"]);
+  });
+
+  // Claude Code keeps a refused flag in memory for the process and never writes
+  // it to disk; so does the claude provider, per account and model.
+  it("remembers a refused flag in memory, not on the connection", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValueOnce(res(200));
+    const onBetasRejected = vi.fn();
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds(), onBetasRejected });
+    expect(onBetasRejected).not.toHaveBeenCalled();
+    expect(claudeRefusedBetas(claudeCreds(), "claude-opus-5-5")).toEqual(["fast-mode-2026-02-01"]);
+  });
+
+  it("skips a flag this process learned on the next request for the same account and model", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValue(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds() });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds() });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(sentBeta(fetchMock.mock.calls[2])).not.toContain("fast-mode-2026-02-01");
+  });
+
+  it("still sends the flag for another model or another account", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValue(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds() });
+    await claudeExec().execute({ model: "claude-sonnet-5-5", body: {}, stream: false, credentials: claudeCreds() });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds({}, "conn-b") });
+    expect(sentBeta(fetchMock.mock.calls[2])).toContain("fast-mode-2026-02-01");
+    expect(sentBeta(fetchMock.mock.calls[3])).toContain("fast-mode-2026-02-01");
   });
 
   it("skips a flag it already learned on the first try", async () => {
@@ -187,7 +214,7 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     expect(h["anthropic-beta"] ?? h["Anthropic-Beta"]).toBeUndefined();
   });
 
-  it("saves the flags it learned even when the retry throws", async () => {
+  it("remembers the flags it learned even when the retry throws", async () => {
     fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockRejectedValueOnce(new Error("socket hang up"));
     const onBetasRejected = vi.fn();
     const ex = claudeExec();
@@ -195,6 +222,7 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     ex.config = { ...ex.config, retry: { 502: { attempts: 0, delayMs: 0 } } };
     await expect(ex.execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds(), onBetasRejected }))
       .rejects.toThrow("socket hang up");
-    expect(onBetasRejected).toHaveBeenCalledWith(["fast-mode-2026-02-01"]);
+    expect(claudeRefusedBetas(claudeCreds(), "claude-opus-5-5")).toEqual(["fast-mode-2026-02-01"]);
+    expect(onBetasRejected).not.toHaveBeenCalled();
   });
 });

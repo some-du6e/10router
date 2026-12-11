@@ -28,6 +28,31 @@ async function reportDroppedBetas(args, droppedBetas) {
   catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
 }
 
+// Flags api.anthropic.com refused on the claude provider, per account and model,
+// for the life of this process. Claude Code does the same: it never writes a
+// refused flag to disk, so a restart tries it again. Third-party endpoints
+// save theirs on the connection instead (onBetasRejected).
+const CLAUDE_REFUSED_BETAS = new Map();
+const CLAUDE_REFUSED_MAX = 1000;
+const claudeRefusedKey = (credentials, model) => `${credentials?.connectionId || ""}\0${model || ""}`;
+
+export function claudeRefusedBetas(credentials, model) {
+  return [...(CLAUDE_REFUSED_BETAS.get(claudeRefusedKey(credentials, model)) || [])];
+}
+
+function rememberClaudeRefusedBetas(credentials, model, flags) {
+  const key = claudeRefusedKey(credentials, model);
+  const set = CLAUDE_REFUSED_BETAS.get(key) || new Set();
+  for (const f of flags) set.add(f);
+  CLAUDE_REFUSED_BETAS.delete(key);
+  CLAUDE_REFUSED_BETAS.set(key, set);
+  if (CLAUDE_REFUSED_BETAS.size > CLAUDE_REFUSED_MAX) CLAUDE_REFUSED_BETAS.delete(CLAUDE_REFUSED_BETAS.keys().next().value);
+}
+
+export function clearClaudeRefusedBetas() {
+  CLAUDE_REFUSED_BETAS.clear();
+}
+
 // The methods transformRequest and finalizeBody call on `this`.
 const BODY_HELPERS = ["applyJsonSchemaFallback", "targetFormat", "onMessagesPath"];
 
@@ -367,6 +392,7 @@ export class DefaultExecutor extends BaseExecutor {
   // sometimes a few at a time. Drop the named ones and retry (bounded), then as a
   // last resort send no beta header at all. Report what was learned.
   async execute(args) {
+    if (this.provider === "claude") args = this.withClaudeRefusedBetas(args);
     let result = await super.execute(args);
     // Messages paths, plus the claude provider: it sends an Anthropic-Beta line
     // of its own, so api.anthropic.com can reject a flag there too.
@@ -395,15 +421,35 @@ export class DefaultExecutor extends BaseExecutor {
         // The endpoint named these flags, then the retry itself died (network,
         // cancellation). Save what we learned before the error escapes, or the
         // next request sends them again.
-        await reportDroppedBetas(args, droppedBetas);
+        await this.rememberRefusedBetas(args, droppedBetas, learned);
         throw e;
       }
     }
     if (!learned.length) return result;
     // The gateway named these itself, so they're worth remembering even if the
     // final attempt failed for another reason.
-    await reportDroppedBetas(args, droppedBetas);
+    await this.rememberRefusedBetas(args, droppedBetas, learned);
     return { ...result, droppedBetas };
+  }
+
+  // claude: what this process already learned for this account and model joins
+  // the connection's own droppedBetas for this request.
+  withClaudeRefusedBetas(args) {
+    const known = claudeRefusedBetas(args.credentials, args.model);
+    if (!known.length) return args;
+    const psd = args.credentials?.providerSpecificData || {};
+    const droppedBetas = [...new Set([...(psd.droppedBetas || []), ...known])];
+    return { ...args, credentials: { ...args.credentials, providerSpecificData: { ...psd, droppedBetas } } };
+  }
+
+  // claude keeps refused flags in memory, as Claude Code does; every other
+  // endpoint saves them through onBetasRejected.
+  async rememberRefusedBetas(args, droppedBetas, learned) {
+    if (this.provider === "claude") {
+      rememberClaudeRefusedBetas(args.credentials, args.model, learned);
+      return;
+    }
+    await reportDroppedBetas(args, droppedBetas);
   }
 
   // Generic OAuth refresh for the common {grant_type, refresh_token, client_id[, ...]} shape.
