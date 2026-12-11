@@ -158,6 +158,26 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     expect(sentBeta(fetchMock.mock.calls[2])).not.toContain("fast-mode-2026-02-01");
   });
 
+  const CONTEXT_1M_REJECT_400 = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Unexpected value(s) `context-1m-2025-08-07` for the `anthropic-beta` header.\"}}";
+  const withSession = (session) => ({ ...claudeCreds(), rawHeaders: { "anthropic-beta": "context-1m-2025-08-07", "x-claude-code-session-id": session } });
+
+  it("tries a refused 1M context flag again in a new Claude Code session", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CONTEXT_1M_REJECT_400)).mockResolvedValue(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: withSession("s1") });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: withSession("s1") });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: withSession("s2") });
+    expect(sentBeta(fetchMock.mock.calls[1])).not.toContain("context-1m-2025-08-07");
+    expect(sentBeta(fetchMock.mock.calls[2])).not.toContain("context-1m-2025-08-07");
+    expect(sentBeta(fetchMock.mock.calls[3])).toContain("context-1m-2025-08-07");
+  });
+
+  it("keeps other refused flags across sessions", async () => {
+    fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValue(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: withSession("s1") });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: withSession("s2") });
+    expect(sentBeta(fetchMock.mock.calls[2])).not.toContain("fast-mode-2026-02-01");
+  });
+
   it("still sends the flag for another model or another account", async () => {
     fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValue(res(200));
     await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: claudeCreds() });
