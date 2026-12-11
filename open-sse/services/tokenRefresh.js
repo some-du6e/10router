@@ -128,7 +128,7 @@ function vertexRefreshHandler(c, log) {
 
 const REFRESH_HANDLERS = {
   antigravity: (c, log) => refreshGoogleToken(c.refreshToken, PROVIDERS.antigravity.clientId, PROVIDERS.antigravity.clientSecret, log),
-  claude: (c, log) => refreshClaudeOAuthToken(c.refreshToken, log),
+  claude: (c, log) => refreshClaudeOAuthToken(c.refreshToken, c, log),
   codex: (c, log) => refreshCodexToken(c.refreshToken, log),
   github: (c, log) => refreshGitHubToken(c.refreshToken, log),
   kiro: (c, log) => refreshKiroToken(c.refreshToken, c.providerSpecificData, log),

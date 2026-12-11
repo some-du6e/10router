@@ -16,6 +16,7 @@ import {
 } from "../utils/anthropicBeta.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
 import { installEndpointOverrides } from "../handlers/chatCore/endpointOverrides.js";
+import { resolveClaudeRefreshScope, parseClaudeRefreshMetadata } from "../services/tokenRefresh/providers.js";
 
 // Named-flag retries before the last-resort attempt with no anthropic-beta at all.
 const MAX_BETA_RETRIES = 1;
@@ -252,6 +253,27 @@ export class DefaultExecutor extends BaseExecutor {
       headers["Anthropic-Beta"] = selectAnthropicBeta(model);
     }
 
+    // Align Claude Code session/prompt headers with metadata.user_id.session_id
+    // and x-anthropic-billing-header's cc_prompt_id when talking to Anthropic via OAuth.
+    const claudeToken = credentials?.accessToken || credentials?.apiKey || "";
+    if (
+      (this.provider === "claude" || (this.onMessagesPath(credentials) && this.talksToAnthropic(credentials))) &&
+      claudeToken.includes("sk-ant-oat")
+    ) {
+      const sessionId = credentials?._claudeSessionId
+        || credentials?.rawHeaders?.["x-claude-code-session-id"]
+        || credentials?.rawHeaders?.["X-Claude-Code-Session-Id"];
+      if (sessionId && !headers["X-Claude-Code-Session-Id"]) {
+        headers["X-Claude-Code-Session-Id"] = sessionId;
+      }
+      const promptId = credentials?._claudePromptId
+        || credentials?.rawHeaders?.["x-claude-code-prompt-id"]
+        || credentials?.rawHeaders?.["X-Claude-Code-Prompt-Id"];
+      if (promptId && !headers["x-claude-code-prompt-id"]) {
+        headers["x-claude-code-prompt-id"] = promptId;
+      }
+    }
+
     // Strip first-party Claude Code identity headers for non-Anthropic anthropic-compatible
     // upstreams (including an openai-compatible node routing a model to its Messages path).
     if (this.onMessagesPath(credentials)) {
@@ -347,7 +369,10 @@ export class DefaultExecutor extends BaseExecutor {
   // grant = REFRESH_GRANTS[provider]; client creds resolved from PROVIDERS or this.config.
   refreshFromGrant(credentials, proxyOptions) {
     const grant = REFRESH_GRANTS[this.provider];
-    const params = { grant_type: "refresh_token", refresh_token: credentials.refreshToken, ...grant.params(this) };
+    const extra = this.provider === "claude"
+      ? (() => { const s = resolveClaudeRefreshScope(credentials); return s ? { scope: s } : {}; })()
+      : {};
+    const params = { grant_type: "refresh_token", refresh_token: credentials.refreshToken, ...grant.params(this), ...extra };
     return grant.encoding === "json"
       ? this.refreshWithJSON(grant.url(), params, proxyOptions)
       : this.refreshWithForm(grant.url(), params, proxyOptions);
@@ -391,7 +416,13 @@ export class DefaultExecutor extends BaseExecutor {
     }, proxyOptions);
     if (!response.ok) return null;
     const tokens = await response.json();
-    return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token || body.refresh_token, expiresIn: tokens.expires_in };
+    const extra = this.provider === "claude" ? parseClaudeRefreshMetadata(tokens) : {};
+    return {
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token || body.refresh_token,
+      expiresIn: tokens.expires_in,
+      ...extra,
+    };
   }
 
   async refreshWithForm(url, params, proxyOptions = null) {
