@@ -36,8 +36,8 @@ async function reportDroppedBetas(args, droppedBetas) {
 // 1M context is the exception. Claude Code forgets a 1M refusal on /clear (a
 // new session id) and on a compaction (same session, history replaced by a
 // summary). So a 1M refusal is kept per Claude Code session, with the
-// conversation's length when it was refused; a shorter conversation in the
-// same session means it was compacted, and 1M is tried again.
+// conversation's longest length since; a shorter conversation in the same
+// session means it was compacted, and 1M is tried again.
 const CLAUDE_REFUSED_BETAS = new Map();
 const CLAUDE_REFUSED_MAX = 1000;
 const isContext1mBeta = (flag) => flag.startsWith("context-1m-");
@@ -49,6 +49,9 @@ const claudeRefusedKey = (credentials, model, session = "") =>
   `${credentials?.connectionId || ""}\0${model || ""}\0${session}`;
 const messageCount = (body) => (Array.isArray(body?.messages) ? body.messages.length : 0);
 
+// entry.messages is the longest the conversation has been since the refusal,
+// so a compaction from 100 messages down to 60 counts even if 1M was refused
+// at 41.
 function refusedAt(key, messages) {
   const entry = CLAUDE_REFUSED_BETAS.get(key);
   if (!entry) return [];
@@ -56,6 +59,7 @@ function refusedAt(key, messages) {
     CLAUDE_REFUSED_BETAS.delete(key);
     return [];
   }
+  entry.messages = messages;
   return [...entry.flags];
 }
 
