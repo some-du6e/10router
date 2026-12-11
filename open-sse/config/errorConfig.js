@@ -179,6 +179,14 @@ export const LIMIT_REFUSAL = [
   /\blimit|queue|upgrade|pricing|\bplans?\b|credit|quota|exhausted|usage cap|billing|budget|payment/,
   /\bbalance\b|\bfunds\b|overdue|arrears|unpaid|recharge|top[- ]?up/,
 ];
+// A 429 or 5xx saying the provider itself is overloaded ("Codex is at
+// capacity", Anthropic's overloaded_error), not that this account's usage ran
+// out. It is still a wait-and-retry, but never an exhausted limit: the client is
+// told to retry rather than to stop until a quota resets.
+export const CAPACITY_ERROR = /turn_rate_limit_exceeded|at capacity|server_is_overloaded|overloaded|slow_down/i;
+// An error naming the account's own usage running out is never capacity, even
+// if its message also says "overloaded".
+export const USAGE_LIMIT_ERROR = /usage_limit_reached|insufficient_quota|usage limit/i;
 export const MODEL_REFUSAL = /does not have access to (?:the )?model|model_not_found|\bmodel\b.{0,60}?\bnot (?:available|allowed|enabled|permitted|supported)\b/i;
 export const OPERATION_REFUSAL = /insufficient (?:permissions?|scopes?|privileges?)|missing (?:required )?(?:scopes?|permissions?)|permission denied for this operation|not (?:allowed|permitted|authorized) to perform this operation/;
 
@@ -200,6 +208,10 @@ export const TIMEOUT_PATTERN = /\b(timed out|etimedout|und_err_(connect|headers|
 export const NETWORK_PATTERN = /\b(enotfound|econnrefused|econnreset|econnaborted|ehostunreach|enetunreach|eai_again|epipe|und_err_socket|socket hang up|other side closed|fetch failed)\b/;
 // Only this much of an error message is classified; bodies can be megabytes.
 export const ERROR_CLASS_MAX_TEXT = 8 * 1024;
+// A key's stored lastError keeps this much of the upstream error: enough for the
+// whole message of a JSON error body, which the dashboard, the logs and an
+// all-accounts-locked answer show.
+export const LAST_ERROR_MAX_TEXT = 2000;
 
 // Upstream messages (case-insensitive) that describe the request itself, so
 // every key of a custom endpoint would refuse it the same way

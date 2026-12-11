@@ -24,13 +24,14 @@ process.env.DATA_DIR = tempDir;
 delete global._dbAdapter;
 
 // script: one result per upstream call, in order; past its end every call succeeds.
-const upstream = vi.hoisted(() => ({ calls: [], script: [] }));
+const upstream = vi.hoisted(() => ({ calls: [], script: [], bodies: [] }));
 const combos = vi.hoisted(() => new Map());
 const warnings = vi.hoisted(() => []);
 vi.mock("open-sse/handlers/chatCore.js", async (importOriginal) => ({
   ...(await importOriginal()),
   handleChatCore: async (args) => {
     upstream.calls.push(`${args.connectionId}:${args.modelInfo.model}`);
+    upstream.bodies.push(args.body);
     const next = upstream.script.shift();
     if (next) return next(args.body?.stream === true);
     await args.onRequestSuccess?.();
@@ -109,6 +110,7 @@ beforeEach(() => {
   provider = `openai-compatible-gateway-${++providerSeq}`;
   upstream.calls = [];
   upstream.script = [];
+  upstream.bodies = [];
   warnings.length = 0;
   combos.clear();
 });
@@ -886,5 +888,42 @@ describe("where the walk doesn't stop", () => {
       // The log names the threshold the exact path used: 2 upstreams, not STOP_AFTER's 1.
       expect(warnings).toContain(exactStopLine("key-3"));
     });
+  });
+});
+
+// Anthropic's web_search 400 for a site its crawler can't reach (live, 2026-12-03).
+describe("a web search naming a site the upstream can't reach", () => {
+  const UNREACHABLE = "The following domains are not accessible to our user agent: ['reddit.com']. Read more: https://support.anthropic.com/en/articles/8896518";
+  const searchChat = (allowed) => handleChat(new Request("http://localhost/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: `${provider}/${MODEL}`,
+      max_tokens: 64,
+      messages: [{ role: "user", content: "what changed?" }],
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8, allowed_domains: allowed }],
+    }),
+  }));
+  const domainsSent = () => upstream.bodies.map((b) => b?.tools?.find((t) => t?.type === "web_search_20250305")?.allowed_domains ?? null);
+
+  it("retries once on the same key without the domain, and locks nothing", async () => {
+    const keys = await addKeys(2);
+    upstream.script = [failure(400, jsonBody(UNREACHABLE, "req_placeholder_aaaa"))];
+
+    const res = await searchChat(["discuss.ai.google.dev", "reddit.com"]);
+    expect(res.status).toBe(200);
+    expect(upstream.calls).toEqual(calls([keys[0], keys[0]]));
+    expect(domainsSent()).toEqual([["discuss.ai.google.dev", "reddit.com"], ["discuss.ai.google.dev"]]);
+    expect(await lockEnd(keys[0])).toBe(0);
+  });
+
+  it("sends no allowed_domains once the only one is gone", async () => {
+    const keys = await addKeys(1);
+    upstream.script = [failure(400, jsonBody(UNREACHABLE, "req_placeholder_bbbb"))];
+
+    const res = await searchChat(["reddit.com"]);
+    expect(res.status).toBe(200);
+    expect(upstream.calls).toEqual(calls([keys[0], keys[0]]));
+    expect(domainsSent()).toEqual([["reddit.com"], null]);
   });
 });

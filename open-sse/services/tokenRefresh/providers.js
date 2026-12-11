@@ -106,7 +106,7 @@ function buildRefreshBody(profile, config, refreshToken, credentials) {
   return { format: "form", body: new URLSearchParams(payload) };
 }
 
-export async function refreshAccessToken(provider, refreshToken, credentials, log) {
+export async function refreshAccessToken(provider, refreshToken, credentials, log, proxyOptions = null) {
   const config = PROVIDERS[provider];
   const profile = REFRESH_PROFILES[provider] || {};
   const url = resolveRefreshUrl(provider, config, profile);
@@ -131,7 +131,10 @@ export async function refreshAccessToken(provider, refreshToken, credentials, lo
       Accept: "application/json",
       ...(profile.extraHeaders ? (profile.extraHeaders(credentials, config) || {}) : {}),
     };
-    const response = await fetch(url, { method: "POST", headers, body });
+    // A caller holding the account's proxy route (model discovery's 401 retry)
+    // passes it so the refresh leaves the same way; others keep global fetch.
+    const init = { method: "POST", headers, body };
+    const response = proxyOptions ? await proxyAwareFetch(url, init, proxyOptions) : await fetch(url, init);
 
     if (!response.ok) {
       const errorText = await response.text();

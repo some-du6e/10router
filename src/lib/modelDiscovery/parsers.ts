@@ -28,6 +28,18 @@ const GEMINI_NON_CHAT = /(?:^|[-_.])(embedding|embed|aqa|imagen|veo|tts|image)(?
 const XAI_NON_CHAT = /(?:^|[-_.])(image|video|imagine)(?:$|[-_.])/i;
 const MODELS_DEV_NON_CHAT = /embed|tts|asr|transcri|realtime|audio|image|moderation|rerank|search|translate|guard|-ocr|-mt-|^qwen-mt/i;
 
+// The kinds 10router files models under. An upstream's own `type` ("model" from
+// Anthropic, "language" from Vercel) means something else, and read through
+// `kind || type` it would hide chat models from the dashboard and pickers.
+const MODEL_KINDS = new Set(["llm", "image", "tts", "stt", "embedding", "imageToText", "video", "systemone"]);
+
+export function withModelKind(model: DiscoveredModel): DiscoveredModel {
+  const declared = model.kind || model.type;
+  if (declared && MODEL_KINDS.has(declared)) return model.kind ? model : { ...model, kind: declared };
+  const { type: _upstreamType, ...rest } = model;
+  return { ...rest, kind: "llm" };
+}
+
 function dedupeById(models: DiscoveredModel[]): DiscoveredModel[] {
   const seen = new Set<string>();
   const out: DiscoveredModel[] = [];
@@ -135,13 +147,15 @@ export function parseAntigravityModels(data: unknown): DiscoveredModel[] {
   const seenDisplayNames = new Set<string>();
   const entries = Object.entries(payload.models as Record<string, Record<string, unknown>>)
     .filter(([id, info]) => !info?.isInternal && !info?.disabled && !/^tab_/i.test(id));
-  // Prefer canonical IDs (e.g. gemini-3.5-flash-lite) over legacy aliases (gemini-2.5-flash*)
-  // when Google gives multiple IDs the exact same displayName.
-  entries.sort(([idA], [idB]) => {
-    const legacyA = /^gemini-2\.5-/.test(idA) ? 1 : 0;
-    const legacyB = /^gemini-2\.5-/.test(idB) ? 1 : 0;
-    return legacyA - legacyB;
-  });
+  // Prefer canonical IDs (e.g. gemini-3.5-flash-lite, gemini-4-hydrogen-high)
+  // over legacy/tiered aliases (gemini-2.5-flash*, *-tiered-*) when Google
+  // gives multiple IDs the exact same displayName.
+  const aliasRank = (id: string): number => {
+    if (/^gemini-2\.5-/.test(id)) return 2;
+    if (/-tiered(?:$|-)/i.test(id)) return 1;
+    return 0;
+  };
+  entries.sort(([idA], [idB]) => aliasRank(idA) - aliasRank(idB));
 
   const models: DiscoveredModel[] = [];
   for (const [id, info] of entries) {
@@ -179,6 +193,19 @@ export function appendCodexReviewModels(models: DiscoveredModel[]): DiscoveredMo
 
 export function parseCodexModels(data: unknown): DiscoveredModel[] {
   return dedupeById(appendCodexReviewModels(parseOpenAIStyleModels(data)));
+}
+
+// Vercel AI Gateway's coding-agent catalog, read with a Token Pass account's
+// token and team, marks the models the pass pays for with `token_pass: true`.
+export function parseVercelTokenPassModels(data: unknown): DiscoveredModel[] {
+  const raw = (data as Record<string, unknown> | null)?.data;
+  if (!Array.isArray(raw)) return [];
+  return parseOpenAIStyleModels(
+    raw.filter((m) => {
+      const rec = m as Record<string, unknown> | null;
+      return rec?.token_pass === true && (rec.type === undefined || rec.type === "language");
+    }),
+  );
 }
 
 export function parsePublicModels(data: unknown, parserName?: string): DiscoveredModel[] {

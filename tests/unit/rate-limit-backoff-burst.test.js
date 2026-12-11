@@ -222,4 +222,42 @@ describe("all accounts hit their limits", () => {
     });
     expect(await exhausted()).toBe(true);
   });
+
+  it("doesn't count a key locked because the provider is at capacity", async () => {
+    await markAccountUnavailable("key-a", 429, '[429]: {"error":{"type":"rate_limit_error","code":"turn_rate_limit_exceeded","message":"Codex is at capacity, please try again later"}}', PROVIDER, MODEL);
+    expect(store.rows.get("key-a")[`modelLimit_${MODEL}`]).toBe(true);
+    expect(await exhausted()).toBe(false);
+  });
+
+  it("counts a key locked on its own usage limit", async () => {
+    await markAccountUnavailable("key-a", 429, RATE_LIMIT, PROVIDER, MODEL);
+    expect(await exhausted()).toBe(true);
+  });
+
+  const CAPACITY = '[429]: {"error":{"type":"rate_limit_error","code":"turn_rate_limit_exceeded","message":"Codex is at capacity, please try again later"}}';
+  const OTHER = "other-model";
+
+  it("keeps a usage limit exhausted when another model then hits capacity", async () => {
+    await markAccountUnavailable("key-a", 429, RATE_LIMIT, PROVIDER, MODEL);
+    await markAccountUnavailable("key-a", 429, CAPACITY, PROVIDER, OTHER);
+    expect(await exhausted()).toBe(true);
+  });
+
+  it("keeps a capacity lock retryable when another model then hits its usage limit", async () => {
+    await markAccountUnavailable("key-a", 429, CAPACITY, PROVIDER, MODEL);
+    await markAccountUnavailable("key-a", 429, RATE_LIMIT, PROVIDER, OTHER);
+    expect(await exhausted()).toBe(false);
+  });
+
+  it("counts a usage-limit error that also says overloaded", async () => {
+    await markAccountUnavailable("key-a", 429, '{"error":{"type":"usage_limit_reached","message":"The usage limit has been reached while the server is overloaded"}}', PROVIDER, MODEL);
+    expect(await exhausted()).toBe(true);
+  });
+
+  it("clears the capacity mark once the model serves again", async () => {
+    await markAccountUnavailable("key-a", 429, CAPACITY, PROVIDER, MODEL);
+    const { clearAccountError } = await import("../../src/sse/services/auth.js");
+    await clearAccountError("key-a", { ...store.rows.get("key-a") }, MODEL);
+    expect(store.rows.get("key-a")[`modelCapacity_${MODEL}`]).toBeNull();
+  });
 });

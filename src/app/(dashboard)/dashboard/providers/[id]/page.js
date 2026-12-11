@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getProviderIconSrc, markProviderIconMissing } from "@/shared/utils/providerIcon";
-import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, GitLabAuthModal, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal } from "@/shared/components";
+import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, GitLabAuthModal, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal, Toggle } from "@/shared/components";
 import { providerRoutingOptions, SOONEST_RESET_HINT } from "@/shared/constants/accountRouting";
 import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, getProviderAlias, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
@@ -33,6 +33,23 @@ const ONE_BY_ONE_DELAY_MS = 1000;
 const AUTO_PING_SETTINGS_KEYS = {
   claude: "claudeAutoPing",
   codex: "codexAutoPing",
+};
+
+const CLIENT_TUNNEL_CONFIG = {
+  claude: {
+    settingsKey: "claudeCodeTunnelOnly",
+    title: "Claude Code Tunnel",
+    badgeOn: "Claude Code only",
+    description:
+      "Only allow Claude Code clients to route through Claude Code OAuth accounts (lossless Messages API passthrough). Other clients skip it in combos or receive HTTP 403.",
+  },
+  antigravity: {
+    settingsKey: "antigravityTunnelOnly",
+    title: "Antigravity Tunnel",
+    badgeOn: "Antigravity only",
+    description:
+      "Only allow Antigravity clients (CLI, App, IDE) to route through Antigravity OAuth accounts. Other clients skip it in combos or receive HTTP 403.",
+  },
 };
 
 function sleep(ms) {
@@ -113,6 +130,13 @@ export default function ProviderDetailPage() {
   const [providerStickyLimit, setProviderStickyLimit] = useState("");
   const [thinkingMode, setThinkingMode] = useState("auto");
   const [autoPing, setAutoPing] = useState({ enabled: false, connections: {} });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsLoadError, setSettingsLoadError] = useState("");
+  const [clientTunnelOnly, setClientTunnelOnly] = useState(true);
+  const [clientTunnelSaving, setClientTunnelSaving] = useState(false);
+  const [clientTunnelError, setClientTunnelError] = useState("");
+  const clientTunnelGenRef = useRef(0);
+  const clientTunnelConfig = CLIENT_TUNNEL_CONFIG[providerId] || null;
   const [suggestedModels, setSuggestedModels] = useState([]);
   const [liveCatalog, setLiveCatalog] = useState(null); // { providerId, models, meta, unsupported }
   const [refreshingModels, setRefreshingModels] = useState(false);
@@ -360,6 +384,7 @@ export default function ProviderDetailPage() {
   }, [providerId]);
 
   const fetchConnections = useCallback(async () => {
+    const tunnelGen = clientTunnelGenRef.current;
     try {
       const [connectionsRes, nodesRes, proxyPoolsRes, settingsRes, lifespans] = await Promise.all([
         fetch("/api/providers", { cache: "no-store" }),
@@ -372,6 +397,18 @@ export default function ProviderDetailPage() {
       const nodesData = await nodesRes.json();
       const proxyPoolsData = await proxyPoolsRes.json();
       const settingsData = settingsRes.ok ? await settingsRes.json() : {};
+      if (settingsRes.ok) {
+        setSettingsLoaded(true);
+        setSettingsLoadError("");
+        const tunnelKey = CLIENT_TUNNEL_CONFIG[providerId]?.settingsKey;
+        if (tunnelKey && tunnelGen === clientTunnelGenRef.current) {
+          setClientTunnelOnly(settingsData[tunnelKey] !== false);
+        }
+      } else {
+        setSettingsLoaded(false);
+        const errBody = await settingsRes.json().catch(() => null);
+        setSettingsLoadError(errBody?.error || `Failed to load settings (${settingsRes.status})`);
+      }
       if (connectionsRes.ok) {
         const filtered = (connectionsData.connections || []).filter(c => c.provider === providerId);
         setConnections(withLifespans(filtered, lifespans));
@@ -409,6 +446,8 @@ export default function ProviderDetailPage() {
       }
     } catch (error) {
       console.log("Error fetching connections:", error);
+      setSettingsLoaded(false);
+      setSettingsLoadError(error?.message || "Failed to load settings");
     } finally {
       setLoading(false);
     }
@@ -526,6 +565,23 @@ export default function ProviderDetailPage() {
 
   const handleAutoPingConnection = (connectionId, on) => {
     saveAutoPing({ ...autoPing, connections: { ...autoPing.connections, [connectionId]: on } });
+  };
+
+  const handleClientTunnelToggle = async (next) => {
+    if (!clientTunnelConfig || !settingsLoaded || clientTunnelSaving) return;
+    const saveGen = ++clientTunnelGenRef.current;
+    setClientTunnelSaving(true);
+    setClientTunnelError("");
+    try {
+      const saved = await api.patch("/api/settings", { [clientTunnelConfig.settingsKey]: next });
+      if (saveGen === clientTunnelGenRef.current) {
+        setClientTunnelOnly(saved?.[clientTunnelConfig.settingsKey] !== false);
+      }
+    } catch (error) {
+      setClientTunnelError(error?.message || `Failed to save ${clientTunnelConfig.title} setting`);
+    } finally {
+      setClientTunnelSaving(false);
+    }
   };
 
   useEffect(() => {
@@ -1672,6 +1728,45 @@ export default function ProviderDetailPage() {
       )}
 
 
+
+      {clientTunnelConfig && (
+        <Card>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
+                <span className="material-symbols-outlined text-[18px]">vpn_lock</span>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm font-semibold text-text-main">{clientTunnelConfig.title}</h2>
+                  <Badge variant={clientTunnelOnly ? "success" : "default"} size="sm">
+                    {clientTunnelOnly ? clientTunnelConfig.badgeOn : "All clients"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                  {clientTunnelConfig.description}
+                </p>
+                {settingsLoadError && (
+                  <p role="alert" className="text-xs text-red-500 mt-1.5">
+                    Could not load settings ({settingsLoadError}); toggle is locked until settings load.
+                  </p>
+                )}
+                {clientTunnelError && (
+                  <p role="alert" className="text-xs text-red-500 mt-1.5">{clientTunnelError}</p>
+                )}
+              </div>
+            </div>
+            <div className="shrink-0">
+              <Toggle
+                checked={clientTunnelOnly}
+                onChange={handleClientTunnelToggle}
+                disabled={!settingsLoaded || clientTunnelSaving}
+                ariaLabel={clientTunnelConfig.title}
+              />
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Connections */}
       {isFreeNoAuth ? (

@@ -142,6 +142,12 @@ export async function PATCH(request) {
       body[key] = clean;
     }
 
+    for (const key of ["claudeCodeTunnelOnly", "antigravityTunnelOnly"]) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && typeof body[key] !== "boolean") {
+        return NextResponse.json({ error: `Invalid ${key}: must be a boolean` }, { status: 400 });
+      }
+    }
+
     if (Object.prototype.hasOwnProperty.call(body, "globalProxyPoolId")) {
       const value = normalizeLayerSetting(body.globalProxyPoolId);
       if (value && value !== PROXY_DIRECT && !(await getProxyPoolById(value))) {

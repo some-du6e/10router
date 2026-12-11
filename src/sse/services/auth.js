@@ -6,18 +6,18 @@ import { AUTH_DEMOTE_PREFIX, getAuthDemoteKey } from "@/lib/db/index.js";
 import { resolveConnectionProxyConfig, pickProxyPoolId } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
 import { formatRetryAfter, checkFallbackError, getQuotaCooldown, isModelLockActive, getModelLockUntil, buildModelLockUpdate, getEarliestModelLockUntil, getModelLockKey, MODEL_LOCK_ALL, isHeadersTimeout } from "open-sse/services/accountFallback.js";
-import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, HEADERS_TIMEOUT } from "open-sse/config/errorConfig.js";
+import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, HEADERS_TIMEOUT, LAST_ERROR_MAX_TEXT } from "open-sse/config/errorConfig.js";
 import { isBackoffText } from "open-sse/utils/errorClass.js";
 import { resolveProviderId, FREE_PROVIDERS } from "@/shared/constants/providers.js";
 import { isRemovedProvider } from "./removedProviders.js";
 import { planCanServeModel } from "@/shared/utils/planCapability.js";
 import { SPREAD_NOTE } from "@/shared/utils/connectionStatus.js";
 import { endSpreadProbe } from "./spreadLeases.js";
-import { getAntigravityQuotaCache } from "./antigravityQuota.js";
+import { getAntigravityQuotaCache, getAntigravityQuotaForModel } from "./antigravityQuota.js";
 import { getRoutingQuotas, getResetState, pickSoonestReset } from "./soonestReset.js";
 import * as log from "../utils/logger.js";
 import { getNextAccountReset, PROVIDER_RESET_PREFIX, extractProviderMessage } from "./accountFailureSummary.js";
-import { isLimitError } from "open-sse/utils/limitHold.js";
+import { isLimitError, isCapacityError } from "open-sse/utils/limitHold.js";
 import { extractGoogleValidation } from "open-sse/utils/googleValidation.js";
 import { warmJitterMs, warmRetryAt } from "open-sse/services/cacheAffinity.js";
 import { CACHE_AFFINITY, HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
@@ -30,6 +30,9 @@ const selectionMutexes = (global._selectionMutexes ??= new Map());
 const MODEL_LIMIT_PREFIX = "modelLimit_";
 // Set on a model lock written for a header timeout (HEADERS_TIMEOUT).
 const NO_HEADERS_PREFIX = "modelNoHeaders_";
+// Set on a limit lock written for a provider at capacity (CAPACITY_ERROR): a short
+// wait, so the lock never counts toward allLimitsExhausted.
+const CAPACITY_PREFIX = "modelCapacity_";
 
 const GITHUB_MONTHLY_USAGE_LIMIT = "you've reached your additional usage limit for your plan";
 
@@ -565,7 +568,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     const antigravityQuotaCache = isAntigravity && model ? getAntigravityQuotaCache() : null;
     // Antigravity's live quota for this model is used up until a reset still ahead.
     const quotaBlocked = (c) => {
-      const quota = antigravityQuotaCache?.get(c.id)?.[model];
+      const quota = getAntigravityQuotaForModel(antigravityQuotaCache?.get(c.id), model);
       return !!(quota && quota.remainingPercentage <= 0 && quota.resetAt && new Date(quota.resetAt).getTime() > Date.now());
     };
 
@@ -582,7 +585,8 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       // Antigravity: skip if live quota exhausted for this model
       if (quotaBlocked(c)) {
         const account = c.id?.slice(0, 8) || "unknown";
-        log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream until ${antigravityQuotaCache.get(c.id)[model].resetAt}`);
+        const blockedQuota = getAntigravityQuotaForModel(antigravityQuotaCache?.get(c.id), model);
+        log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream until ${blockedQuota?.resetAt}`);
         return false;
       }
       return true;
@@ -645,7 +649,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       const expiries = frees.map(([, until]) => new Date(until).toISOString());
       if (isAntigravity && model && antigravityQuotaCache) {
         connections.forEach((c) => {
-          const resetAt = antigravityQuotaCache.get(c.id)?.[model]?.resetAt;
+          const resetAt = getAntigravityQuotaForModel(antigravityQuotaCache.get(c.id), model)?.resetAt;
           if (resetAt && new Date(resetAt).getTime() > Date.now()) expiries.push(resetAt);
         });
       }
@@ -694,18 +698,20 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
           || soonestOf(frees);
         const report = earliestConn ? reportOf(earliestConn) : { code: null, error: null, own: true };
         const eligibleConnections = connections.filter(c => planCanServeModel(providerId, c, model));
-        log.warn("AUTH", `${provider} | all ${connections.length} accounts locked for ${model || "all"} (${formatRetryAfter(earliest)}) | lastError=${report.error?.slice(0, 50)}`);
+        log.warn("AUTH", `${provider} | all ${eligibleConnections.length || connections.length} accounts locked for ${model || "all"} (${formatRetryAfter(earliest)}) | lastError=${report.error ? extractProviderMessage(report.error) : null}`);
         return {
           allRateLimited: true,
           allLimitsExhausted: eligibleConnections.length > 0 && eligibleConnections.every(c => {
-            const quota = antigravityQuotaCache?.get(c.id)?.[model];
+            const quota = getAntigravityQuotaForModel(antigravityQuotaCache?.get(c.id), model);
             if (quota?.circuitBreaker) return false;
             const locked = isModelLockActive(c, model);
             // Only a lock still in force counts; the account-wide one can belong to a different model.
             const activeScopes = [[getModelLockKey(model), model || "__all"], [MODEL_LOCK_ALL, "__all"]]
               .filter(([key]) => new Date(c[key] || 0).getTime() > Date.now())
               .map(([, scope]) => scope);
-            const limitedLock = locked && activeScopes.some(scope => c[`${MODEL_LIMIT_PREFIX}${scope}`] === true);
+            // A lock for a provider at capacity is a short wait, not a used-up quota.
+            const limitedLock = locked && activeScopes.some(scope => c[`${MODEL_LIMIT_PREFIX}${scope}`] === true &&
+              c[`${CAPACITY_PREFIX}${scope}`] !== true);
             return (!locked || limitedLock) && (limitedLock || resetStates.get(c.id).blockedUntil > Date.now() ||
               (quota?.remainingPercentage <= 0 && new Date(quota.resetAt).getTime() > Date.now()));
           }),
@@ -932,12 +938,13 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
       : {};
   const reason = validation
     ? validation.message
-    : (typeof errorText === "string" ? errorText.slice(0, 100) : "Provider error");
+    : (typeof errorText === "string" ? errorText.slice(0, LAST_ERROR_MAX_TEXT) : "Provider error");
   const lockUpdate = keptLock ? { [getModelLockKey(model)]: conn[getModelLockKey(model)] } : buildModelLockUpdate(githubResetAtMs ? null : model, cooldownMs);
   const providerResetAtMs = githubResetAtMs || resetsAtMs;
   const lockScope = githubResetAtMs ? "__all" : model || "__all";
   const limitKey = `${MODEL_LIMIT_PREFIX}${lockScope}`;
   const noHeadersKey = `${NO_HEADERS_PREFIX}${lockScope}`;
+  const capacityKey = `${CAPACITY_PREFIX}${lockScope}`;
 
   // Auth rejections build a streak that only a success clears; other errors
   // leave it alone. A dead key is turned off unless it is the provider's last.
@@ -963,6 +970,10 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     ...lockUpdate,
     // A straggler in the model's own lock can mark it a limit, never unmark it or drop its reset time.
     [limitKey]: limitFlag,
+    // A straggler in the model's own lock keeps the lock's kind, like its limit flag.
+    ...(isCapacityError(errorText) || conn?.[capacityKey] ? {
+      [capacityKey]: (inOwnLock && conn[limitKey] === true ? conn[capacityKey] === true : limitFlag && isCapacityError(errorText)) || null,
+    } : {}),
     ...(isHeadersTimeout(status, errorText) || conn?.[noHeadersKey] ? {
       [noHeadersKey]: (keptLock ? conn[noHeadersKey] === true : isHeadersTimeout(status, errorText) && !limitFlag) || null,
     } : {}),
@@ -1021,7 +1032,7 @@ export async function clearAccountError(connectionId, currentConnection, model =
   // whatever cleared it left its reset time or limit flag behind.
   const allLockKeys = Object.keys(conn).filter(k => k.startsWith("modelLock_")
     && (conn[k] || conn[k.replace("modelLock_", PROVIDER_RESET_PREFIX)] || conn[k.replace("modelLock_", MODEL_LIMIT_PREFIX)]
-      || conn[k.replace("modelLock_", NO_HEADERS_PREFIX)]));
+      || conn[k.replace("modelLock_", NO_HEADERS_PREFIX)] || conn[k.replace("modelLock_", CAPACITY_PREFIX)]));
 
   // The model's demotion record goes, even one written after the snapshot. A
   // record on another model stays, and authDemoteOkAt notes the key served
@@ -1064,6 +1075,7 @@ export async function clearAccountError(connectionId, currentConnection, model =
     clearObj[key.replace("modelLock_", PROVIDER_RESET_PREFIX)] = null;
     clearObj[key.replace("modelLock_", MODEL_LIMIT_PREFIX)] = null;
     clearObj[key.replace("modelLock_", NO_HEADERS_PREFIX)] = null;
+    if (conn[key.replace("modelLock_", CAPACITY_PREFIX)] != null) clearObj[key.replace("modelLock_", CAPACITY_PREFIX)] = null;
   }
 
   // Only reset error state if no active locks remain

@@ -11,7 +11,7 @@ import { stripUnsupportedParams } from "../translator/concerns/paramSupport.js";
 import { relaxForcedToolChoiceForThinking, relaxForcedChatToolChoiceForClaude } from "../translator/concerns/toolChoice.js";
 import { FORMATS } from "../translator/formats.js";
 import {
-  betaFlagsKey, dropFirstPartyBetas, dropFirstPartyFieldsWithoutBeta, filterBetaHeaders, isAnthropicApiUrl, parseRejectedBetas, sentBetas, stripBetaBodyFields, splitBetas,
+  betaFlagsKey, dropFirstPartyBetas, dropFirstPartyFieldsWithoutBeta, filterBetaHeaders, gaThinkingDisplayWithoutBeta, isAnthropicApiUrl, parseRejectedBetas, sentBetas, stripBetaBodyFields, splitBetas,
   BETA_HEADER_KEYS,
 } from "../utils/anthropicBeta.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
@@ -58,6 +58,7 @@ const HEADER_HOOKS = {
   kimiHeaders: (h, c) => Object.assign(h, buildKimiHeaders(c?.providerSpecificData?.deviceId)),
   clineHeaders: (h, c) => Object.assign(h, buildClineHeaders(c.apiKey || c.accessToken)),
   kilocodeOrg: (h, c) => { if (c.providerSpecificData?.orgId) h["X-Kilocode-OrganizationID"] = c.providerSpecificData.orgId; },
+  vercelGatewayTeam: (h, c) => { if (c.providerSpecificData?.teamId) h["x-vercel-ai-gateway-team"] = c.providerSpecificData.teamId; },
 };
 
 // Config-driven OAuth refresh grants — derived from registry oauth.refresh.
@@ -151,7 +152,7 @@ export class DefaultExecutor extends BaseExecutor {
     const format = this.targetFormat(credentials);
     if (format === FORMATS.OPENAI) return relaxForcedChatToolChoiceForClaude(out, this.provider, out?.model);
     if (format !== FORMATS.CLAUDE) return out;
-    return relaxForcedToolChoiceForThinking(dropFirstPartyFieldsWithoutBeta(out, headers), this.provider);
+    return relaxForcedToolChoiceForThinking(gaThinkingDisplayWithoutBeta(dropFirstPartyFieldsWithoutBeta(out, headers), headers), this.provider);
   }
 
   // transformRequest (with its endpoint overrides) reads the connection's
@@ -390,7 +391,8 @@ export class DefaultExecutor extends BaseExecutor {
       clinepass: () => this.refreshCline(credentials.refreshToken, proxyOptions),
       kimi: () => this.refreshKimi(credentials, proxyOptions),
       "kimi-coding": () => this.refreshKimi(credentials, proxyOptions),
-      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions)
+      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions),
+      "vercel-token-pass": () => this.refreshFromGrant(credentials, proxyOptions),
     };
 
     const refresher = refreshers[this.provider];

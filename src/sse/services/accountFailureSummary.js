@@ -1,4 +1,6 @@
 import { extractGoogleValidation, formatGoogleValidationError } from "open-sse/utils/googleValidation.js";
+import { getModelUpstreamId } from "open-sse/config/providerModels.js";
+import { stripThinkingSuffix } from "open-sse/translator/concerns/thinkingUnified.js";
 
 export function extractProviderMessage(error) {
   const text = typeof error === "string" ? error : JSON.stringify(error || "Provider error");
@@ -33,7 +35,9 @@ export const PROVIDER_RESET_PREFIX = "providerReset_";
 
 export function getNextAccountReset(connections, model, quotaCache = null, resetStates = null) {
   const resets = connections.map(connection => {
-    const quota = quotaCache?.get(connection.id)?.[model];
+    const quotas = quotaCache?.get(connection.id);
+    const upstream = model ? stripThinkingSuffix(getModelUpstreamId("antigravity", model)) : null;
+    const quota = quotas?.[model] || (upstream && upstream !== model ? quotas?.[upstream] : undefined);
     if (quota?.circuitBreaker) return null;
     const timestamps = [connection[`${PROVIDER_RESET_PREFIX}${model || "__all"}`], connection[`${PROVIDER_RESET_PREFIX}__all`],
       quota?.remainingPercentage <= 0 ? quota.resetAt : null, resetStates?.get(connection.id)?.blockedUntil];

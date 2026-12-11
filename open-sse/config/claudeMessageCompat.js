@@ -46,3 +46,8 @@ export const CLAUDE_BETA_BODY_FIELDS = {
 // thinking-display-updates-2026-08-18, which not every route forwards, so it
 // isn't carried onto a rewritten adaptive thinking block.
 export const CLAUDE_GA_THINKING_DISPLAYS = new Set(["summarized", "omitted"]);
+export const CLAUDE_GA_THINKING_DISPLAY_DEFAULT = "summarized";
+// Beta-only thinking.display values and the flag each one needs.
+export const CLAUDE_BETA_THINKING_DISPLAYS = {
+  updates: "thinking-display-updates-2026-08-18",
+};

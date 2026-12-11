@@ -6,7 +6,7 @@ vi.mock("@/lib/db/index.js", () => ({
   getNotificationChannels: vi.fn(),
 }));
 
-import { detectQuotaTransitions, getQuotaRemainingPercentage } from "../../src/lib/notifications/quotaTransitions.js";
+import { EARLY_RESET_CONFIRM_MS, detectQuotaTransitions, getQuotaRemainingPercentage, quotaLabel } from "../../src/lib/notifications/quotaTransitions.js";
 import { dispatchNotificationEvent, sendNotificationChannel } from "../../src/lib/notifications/index.js";
 import { createPinnedLookup, notificationFetch } from "../../src/lib/notifications/http.js";
 import { NOTIFICATION_EVENTS } from "../../src/lib/notifications/constants.js";
@@ -67,6 +67,59 @@ describe("quota notification transitions", () => {
 
     expect(Object.keys(available.state.quotas).sort()).toEqual(["gemini_session", "gemini_weekly"]);
     expect(out.events.map((e) => e.quotaName)).toEqual(["gemini_session"]);
+  });
+
+  it("ignores a one-poll refill before the reset time, like Antigravity's fake fresh week", () => {
+    const t0 = Date.parse("2026-12-05T15:50:00Z");
+    const realReset = "2026-12-08T14:26:51Z";
+    const pool = (pct, resetAt) => ({ quotas: { gemini_weekly: { remainingPercentage: pct, resetAt, displayName: "Gemini (Weekly)" } } });
+    const available = detectQuotaTransitions(null, pool(30, realReset), "antigravity", t0);
+    const out = detectQuotaTransitions(available.state, pool(0.08, realReset), "antigravity", t0 + 60_000);
+    const fake = detectQuotaTransitions(out.state, pool(100, "2026-12-12T15:55:00Z"), "antigravity", t0 + 120_000);
+    const back = detectQuotaTransitions(fake.state, pool(0.08, realReset), "antigravity", t0 + 180_000);
+
+    expect(out.events.map((e) => e.type)).toEqual([NOTIFICATION_EVENTS.QUOTA_EXHAUSTED]);
+    expect(fake.events).toEqual([]);
+    expect(back.events).toEqual([]);
+    expect(back.state.quotas.gemini_weekly.exhausted).toBe(true);
+  });
+
+  it("reports an early refill once it has held for the confirm window", () => {
+    const t0 = Date.parse("2026-12-05T15:50:00Z");
+    const pool = (pct) => ({ quotas: { weekly: { remainingPercentage: pct, resetAt: "2026-12-08T14:26:51Z" } } });
+    const out = detectQuotaTransitions({ quotas: { weekly: { exhausted: false } } }, pool(0), "codex", t0);
+    const first = detectQuotaTransitions(out.state, pool(100), "codex", t0 + 60_000);
+    const held = detectQuotaTransitions(first.state, pool(100), "codex", t0 + 60_000 + EARLY_RESET_CONFIRM_MS);
+
+    expect(first.events).toEqual([]);
+    expect(held.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaLabel: "Weekly" })]);
+  });
+
+  it("reports a refill at the reset time straight away", () => {
+    const resetAt = "2026-12-05T16:00:00Z";
+    const now = Date.parse(resetAt) + 30_000;
+    const prev = { quotas: { "session (5h)": { exhausted: true, remainingPercentage: 0, resetAt } } };
+    const reset = detectQuotaTransitions(prev, { quotas: { "session (5h)": { remainingPercentage: 100, resetAt: "2026-12-05T21:00:00Z" } } }, "claude", now);
+
+    expect(reset.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaLabel: "Session (5h)" })]);
+  });
+
+  it("keeps a quota's state through a poll that leaves it out", () => {
+    const t0 = Date.parse("2026-12-05T15:50:00Z");
+    const resetAt = "2026-12-08T14:26:51Z";
+    const prev = { quotas: { gemini_weekly: { exhausted: true, remainingPercentage: 0, resetAt } } };
+    const missing = detectQuotaTransitions(prev, { quotas: { "gemini-3-flash": { remainingPercentage: 50, resetAt } } }, "antigravity", t0);
+    const reset = detectQuotaTransitions(missing.state, { quotas: { gemini_weekly: { remainingPercentage: 100, resetAt: "2026-12-15T14:26:51Z" } } }, "antigravity", Date.parse(resetAt) + 1000);
+
+    expect(missing.state.quotas.gemini_weekly.exhausted).toBe(true);
+    expect(reset.events).toEqual([expect.objectContaining({ type: NOTIFICATION_EVENTS.QUOTA_RESET, quotaName: "gemini_weekly" })]);
+  });
+
+  it("labels limits the way the quota page does", () => {
+    expect(quotaLabel("gemini_weekly", { displayName: "Gemini (Weekly)" }, {}, "antigravity")).toBe("Gemini (Weekly)");
+    expect(quotaLabel("session (5h)", {}, {}, "claude")).toBe("Session (5h)");
+    expect(quotaLabel("session", {}, { plan: "plus" }, "codex")).toBe("5h");
+    expect(quotaLabel("session", {}, { plan: "free" }, "codex")).toBe("Monthly");
   });
 
   it("normalizes the quota shapes used by providers", () => {

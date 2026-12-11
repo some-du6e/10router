@@ -45,6 +45,7 @@ var tbl struct {
 	MaxRateLimitCooldownMs float64                               `json:"maxRateLimitCooldownMs"`
 	BadKeyTexts            []string                              `json:"badKeyTexts"`
 	BillingTexts           []string                              `json:"billingTexts"`
+	LastErrorMaxText       int                                   `json:"lastErrorMaxText"`
 	LimitErrorTexts        []string                              `json:"limitErrorTexts"`
 	RequestErrorStatuses   []int                                 `json:"requestErrorStatuses"`
 	HeadersTimeout         struct {
@@ -84,6 +85,8 @@ var tbl struct {
 		MaxText       int             `json:"maxText"`
 	} `json:"sameRequestError"`
 	ModelRefusal                   jsregex.Regex     `json:"modelRefusal"`
+	CapacityError                  jsregex.Regex     `json:"capacityError"`
+	UsageLimitError                jsregex.Regex     `json:"usageLimitError"`
 	OperationRefusal               jsregex.Regex     `json:"operationRefusal"`
 	UpstreamStreamHeadersTimeoutMs float64           `json:"upstreamStreamHeadersTimeoutMs"`
 	DefaultErrorMessages           map[string]string `json:"defaultErrorMessages"`
@@ -99,6 +102,7 @@ var (
 	dataURIRe, claudeSessionRe, billingHeaderRe = never, never, never
 	sameLimitRes, sameShapeRes                  []*regexp.Regexp
 	sameKeyLimitRe, keyRefusalRe                = never, never
+	capacityErrorRe, usageLimitErrorRe          = never, never
 	requestErrorStatus                          = map[int]bool{}
 	sameRequestStatus                           = map[int]bool{}
 	affinityProvider                            = map[string]bool{}
@@ -133,7 +137,7 @@ func init() {
 	h, c := tbl.HeadersTimeout, tbl.CacheAffinity
 	if len(tbl.ErrorRules) == 0 || h.Text == "" || len(h.HungWindowMs) == 0 || h.MaxKeysPerRequest <= 0 ||
 		h.HungAfterRequests <= 0 || h.HungAfterKeys <= 0 || c.MaxWarmKeys <= 0 || c.MaxEntries <= 0 ||
-		tbl.SameRequestError.StopAfter <= 0 || tbl.SameRequestError.MaxText <= 0 || tbl.Backoff.Base <= 0 ||
+		tbl.SameRequestError.StopAfter <= 0 || tbl.SameRequestError.MaxText <= 0 || tbl.LastErrorMaxText <= 0 || tbl.Backoff.Base <= 0 ||
 		tbl.Backoff.Max <= 0 || tbl.MaxRateLimitCooldownMs <= 0 || tbl.UpstreamStreamHeadersTimeoutMs <= 0 {
 		loadErr = errors.Join(loadErr, errors.New("accounts: tables.json is incomplete"))
 		return
@@ -152,6 +156,8 @@ func init() {
 	sameKeyLimitRe = compile(tbl.SameRequestError.KeyLimit)
 	// KEY_REFUSAL: MODEL_REFUSAL and OPERATION_REFUSAL joined, case-insensitive.
 	keyRefusalRe = compile(jsregex.Regex{Source: tbl.ModelRefusal.Source + "|" + tbl.OperationRefusal.Source, Flags: "i"})
+	capacityErrorRe = compile(tbl.CapacityError)
+	usageLimitErrorRe = compile(tbl.UsageLimitError)
 	for _, s := range tbl.RequestErrorStatuses {
 		requestErrorStatus[s] = true
 	}

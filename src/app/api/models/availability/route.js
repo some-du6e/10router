@@ -98,7 +98,11 @@ export async function POST(request) {
 
     await Promise.all(
       connections
-        .filter((connection) => connection[lockKey] || connection[demoteKey])
+        .filter((connection) =>
+          connection[lockKey] ||
+          connection[demoteKey] ||
+          (model === "__all" && connection.testStatus === "unavailable"),
+        )
         .map((connection) =>
           updateProviderConnection(connection.id, {
             [lockKey]: null,
@@ -107,6 +111,7 @@ export async function POST(request) {
               ? {
                   testStatus: "active",
                   lastError: null,
+                  ...(model === "__all" ? { errorCode: null } : {}),
                   lastErrorAt: null,
                   backoffLevel: 0,
                 }

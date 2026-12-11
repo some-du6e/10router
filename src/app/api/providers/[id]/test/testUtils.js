@@ -76,6 +76,16 @@ const OAUTH_TEST_CONFIG = {
     authPrefix: "Bearer ",
   },
   cline: { refreshable: true },
+  // Credits endpoint: free, and it answers 401 unless the token can use the
+  // gateway for the saved team.
+  "vercel-token-pass": {
+    buildUrl: (_token, connection) =>
+      `https://ai-gateway.vercel.sh/v1/credits?teamId=${encodeURIComponent(connection?.providerSpecificData?.teamId || "")}`,
+    method: "GET",
+    authHeader: "Authorization",
+    authPrefix: "Bearer ",
+    refreshable: true,
+  },
   gitlab: {
     // Test by hitting the GitLab user API — requires api or read_user scope
     url: "https://gitlab.com/api/v4/user",
@@ -235,11 +245,11 @@ async function probeCloudCodeAssistAccess(connection, accessToken, effectiveProx
   };
 }
 
-const ENGINE_REFRESH_PROVIDERS = new Set(["codex", "grok-cli", "xai"]);
+const ENGINE_REFRESH_PROVIDERS = new Set(["codex", "grok-cli", "xai", "vercel-token-pass"]);
 
 /**
  * One refresh with `connection`'s refresh token, for a caller already holding
- * withCredentialRefreshLock. Codex, Grok CLI and xAI use the engine's refresh;
+ * withCredentialRefreshLock. Codex, Grok CLI, xAI and Vercel Token Pass use the engine's refresh;
  * refreshProviderCredentials would take the lock again and wait on itself, so
  * its body runs here.
  */
@@ -511,7 +521,7 @@ async function probeOAuthAccess(connection, config, accessToken, effectiveProxy)
     return { ...classifyOAuthProbeResult(res, {}), status: res.status };
   }
 
-  const testUrl = config.buildUrl ? config.buildUrl(accessToken) : config.url;
+  const testUrl = config.buildUrl ? config.buildUrl(accessToken, connection) : config.url;
   const headers = config.noAuth
     ? { ...config.extraHeaders }
     : { [config.authHeader]: `${config.authPrefix}${accessToken}`, ...config.extraHeaders };
@@ -835,6 +845,7 @@ export async function testSingleConnection(id) {
   const updateData = {
     testStatus: result.valid ? "active" : "error",
     lastError: result.valid ? (softWarning || null) : result.error,
+    ...(result.valid && !softWarning ? { errorCode: null, backoffLevel: 0 } : {}),
     lastErrorAt: result.valid
       ? softWarning
         ? new Date().toISOString()

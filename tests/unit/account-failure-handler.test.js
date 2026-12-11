@@ -200,6 +200,31 @@ describe("chat account failure responses", () => {
     expect(mocks.handleChatCore).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps Codex retrying when the provider is at capacity, not out of quota", async () => {
+    const capacity = '[429]: {"error":{"type":"rate_limit_error","code":"turn_rate_limit_exceeded","message":"Codex is at capacity, please try again later"}}';
+    mocks.getProviderCredentials
+      .mockResolvedValueOnce(account("plus", "Plus"))
+      .mockResolvedValueOnce(null);
+    mocks.handleChatCore.mockResolvedValue({ success: false, status: 429, error: capacity });
+    const response = await handleChat(request("codex-tui"));
+    expect(response.status).toBe(429);
+    expect(response.headers.has("x-should-retry")).toBe(false);
+    expect(await response.text()).not.toContain("hit their limits");
+  });
+
+  it("keeps Codex retrying when every locked account is only waiting out capacity", async () => {
+    mocks.getProviderCredentials
+      .mockResolvedValueOnce(account("plus", "Plus"))
+      .mockResolvedValueOnce({
+        allRateLimited: true, allLimitsExhausted: false, lastErrorCode: 429,
+        retryAfter: "2026-08-23T12:00:04.000Z", retryAfterHuman: "reset after 4s",
+      });
+    mocks.handleChatCore.mockResolvedValue({ success: false, status: 429, error: "[429]: Codex is at capacity, please try again later" });
+    const response = await handleChat(request("codex-tui"));
+    expect(response.status).toBe(429);
+    expect(response.headers.has("x-should-retry")).toBe(false);
+  });
+
   it("does not stop Codex when an outage precedes a limited account", async () => {
     mocks.getProviderCredentials
       .mockResolvedValueOnce(account("primary", "Primary"))

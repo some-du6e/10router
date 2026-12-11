@@ -56,6 +56,7 @@ type vectorFile struct {
 		Text                string `json:"text"`
 		RequestError        bool   `json:"requestError"`
 		LimitError          bool   `json:"limitError"`
+		ExhaustedLimit      bool   `json:"exhaustedLimit"`
 		HeadersTimeout      bool   `json:"headersTimeout"`
 		NamesAccountOrLimit bool   `json:"namesAccountOrLimit"`
 		RequestFault        bool   `json:"requestFault"`
@@ -154,6 +155,9 @@ func TestRuleVectorsMatchNode(t *testing.T) {
 		}
 		if got := IsLimitError(c.Status, c.Text); got != c.LimitError {
 			t.Errorf("isLimitError(%d, %q) = %v", c.Status, c.Text, got)
+		}
+		if got := IsExhaustedLimit(c.Status, c.Text); got != c.ExhaustedLimit {
+			t.Errorf("isExhaustedLimit(%d, %q) = %v", c.Status, c.Text, got)
 		}
 		if got := IsHeadersTimeout(c.Status, c.Text); got != c.HeadersTimeout {
 			t.Errorf("isHeadersTimeout(%d, %q) = %v", c.Status, c.Text, got)
