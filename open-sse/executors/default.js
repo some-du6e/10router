@@ -32,8 +32,12 @@ async function reportDroppedBetas(args, droppedBetas) {
 // for the life of this process. Claude Code does the same: it never writes a
 // refused flag to disk, so a restart tries it again. Third-party endpoints
 // save theirs on the connection instead (onBetasRejected).
-// 1M context is the exception: Claude Code tries it again in a new session
-// (/clear, compaction, resume), so its refusal is kept per Claude Code session.
+//
+// 1M context is the exception. Claude Code forgets a 1M refusal on /clear (a
+// new session id) and on a compaction (same session, history replaced by a
+// summary). So a 1M refusal is kept per Claude Code session, with the
+// conversation's length when it was refused; a shorter conversation in the
+// same session means it was compacted, and 1M is tried again.
 const CLAUDE_REFUSED_BETAS = new Map();
 const CLAUDE_REFUSED_MAX = 1000;
 const isContext1mBeta = (flag) => flag.startsWith("context-1m-");
@@ -43,35 +47,43 @@ const claudeSessionId = (credentials) => credentials?._claudeSessionId
   || "";
 const claudeRefusedKey = (credentials, model, session = "") =>
   `${credentials?.connectionId || ""}\0${model || ""}\0${session}`;
+const messageCount = (body) => (Array.isArray(body?.messages) ? body.messages.length : 0);
 
-function refusedAt(key) {
-  return CLAUDE_REFUSED_BETAS.get(key) || [];
+function refusedAt(key, messages) {
+  const entry = CLAUDE_REFUSED_BETAS.get(key);
+  if (!entry) return [];
+  if (messages < entry.messages) {
+    CLAUDE_REFUSED_BETAS.delete(key);
+    return [];
+  }
+  return [...entry.flags];
 }
 
-export function claudeRefusedBetas(credentials, model) {
+export function claudeRefusedBetas(credentials, model, body = null) {
   const session = claudeSessionId(credentials);
   return [...new Set([
-    ...refusedAt(claudeRefusedKey(credentials, model)),
-    ...(session ? refusedAt(claudeRefusedKey(credentials, model, session)) : []),
+    ...refusedAt(claudeRefusedKey(credentials, model), 0),
+    ...(session ? refusedAt(claudeRefusedKey(credentials, model, session), messageCount(body)) : []),
   ])];
 }
 
-function addRefused(key, flags) {
+function addRefused(key, flags, messages = 0) {
   if (!flags.length) return;
-  const set = CLAUDE_REFUSED_BETAS.get(key) || new Set();
-  for (const f of flags) set.add(f);
+  const entry = CLAUDE_REFUSED_BETAS.get(key) || { flags: new Set(), messages };
+  for (const f of flags) entry.flags.add(f);
+  entry.messages = Math.max(entry.messages, messages);
   CLAUDE_REFUSED_BETAS.delete(key);
-  CLAUDE_REFUSED_BETAS.set(key, set);
+  CLAUDE_REFUSED_BETAS.set(key, entry);
   if (CLAUDE_REFUSED_BETAS.size > CLAUDE_REFUSED_MAX) CLAUDE_REFUSED_BETAS.delete(CLAUDE_REFUSED_BETAS.keys().next().value);
 }
 
-function rememberClaudeRefusedBetas(credentials, model, flags) {
+function rememberClaudeRefusedBetas(credentials, model, flags, body = null) {
   const session = claudeSessionId(credentials);
   // Without a session id there is no session to scope 1M to; fall back to the
   // account and model, like every other flag.
   const perSession = session ? flags.filter(isContext1mBeta) : [];
   addRefused(claudeRefusedKey(credentials, model), flags.filter((f) => !perSession.includes(f)));
-  addRefused(claudeRefusedKey(credentials, model, session), perSession);
+  addRefused(claudeRefusedKey(credentials, model, session), perSession, messageCount(body));
 }
 
 export function clearClaudeRefusedBetas() {
@@ -460,7 +472,7 @@ export class DefaultExecutor extends BaseExecutor {
   // claude: what this process already learned for this account and model joins
   // the connection's own droppedBetas for this request.
   withClaudeRefusedBetas(args) {
-    const known = claudeRefusedBetas(args.credentials, args.model);
+    const known = claudeRefusedBetas(args.credentials, args.model, args.body);
     if (!known.length) return args;
     const psd = args.credentials?.providerSpecificData || {};
     const droppedBetas = [...new Set([...(psd.droppedBetas || []), ...known])];
@@ -471,7 +483,7 @@ export class DefaultExecutor extends BaseExecutor {
   // endpoint saves them through onBetasRejected.
   async rememberRefusedBetas(args, droppedBetas, learned) {
     if (this.provider === "claude") {
-      rememberClaudeRefusedBetas(args.credentials, args.model, learned);
+      rememberClaudeRefusedBetas(args.credentials, args.model, learned, args.body);
       return;
     }
     await reportDroppedBetas(args, droppedBetas);

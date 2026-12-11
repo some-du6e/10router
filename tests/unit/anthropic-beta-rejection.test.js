@@ -171,6 +171,16 @@ describe("DefaultExecutor — claude provider (api.anthropic.com)", () => {
     expect(sentBeta(fetchMock.mock.calls[3])).toContain("context-1m-2025-08-07");
   });
 
+  it("tries 1M context again after a compaction in the same session", async () => {
+    const convo = (n) => ({ messages: Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "x" })) });
+    fetchMock.mockResolvedValueOnce(res(400, CONTEXT_1M_REJECT_400)).mockResolvedValue(res(200));
+    await claudeExec().execute({ model: "claude-opus-5-5", body: convo(41), stream: false, credentials: withSession("s1") });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: convo(43), stream: false, credentials: withSession("s1") });
+    await claudeExec().execute({ model: "claude-opus-5-5", body: convo(1), stream: false, credentials: withSession("s1") });
+    expect(sentBeta(fetchMock.mock.calls[2])).not.toContain("context-1m-2025-08-07");
+    expect(sentBeta(fetchMock.mock.calls[3])).toContain("context-1m-2025-08-07");
+  });
+
   it("keeps other refused flags across sessions", async () => {
     fetchMock.mockResolvedValueOnce(res(400, CLAUDE_REJECT_400)).mockResolvedValue(res(200));
     await claudeExec().execute({ model: "claude-opus-5-5", body: {}, stream: false, credentials: withSession("s1") });
