@@ -1,6 +1,6 @@
 // Claude Code sends thinking: { type: "adaptive", display: "updates" }, which
-// Anthropic only accepts with the thinking-display-updates beta. The claude
-// provider sends its own fixed beta list, so live requests 400ed with
+// Anthropic only accepts with the thinking-display-updates beta. Without that
+// flag in the outgoing header, requests 400 with
 // "thinking.adaptive.display: Input should be 'summarized', 'omitted'".
 import { describe, it, expect } from "vitest";
 
@@ -39,11 +39,25 @@ describe("gaThinkingDisplayWithoutBeta", () => {
 });
 
 describe("claude provider (Claude Code OAuth upstream)", () => {
-  it("never sends display: updates, since its beta list lacks the flag", () => {
+  const send = (credentials) => {
     const ex = new DefaultExecutor("claude");
-    const credentials = { accessToken: "t", rawHeaders: { "anthropic-beta": UPDATES_BETA } };
     const headers = ex.buildHeaders(credentials, true, undefined, "claude-opus-5-5");
-    const out = ex.finalizeBody(body("updates"), headers, credentials);
-    expect(out.thinking.display).toBe("summarized");
+    return ex.finalizeBody(body("updates"), headers, credentials).thinking.display;
+  };
+
+  it("keeps display: updates when Claude Code sends its beta, which is forwarded", () => {
+    expect(send({ accessToken: "t", rawHeaders: { "anthropic-beta": UPDATES_BETA } })).toBe("updates");
+  });
+
+  it("rewrites updates when the client sent no beta for it", () => {
+    expect(send({ accessToken: "t", rawHeaders: {} })).toBe("summarized");
+  });
+
+  it("rewrites updates once Anthropic has refused its beta", () => {
+    expect(send({
+      accessToken: "t",
+      rawHeaders: { "anthropic-beta": UPDATES_BETA },
+      providerSpecificData: { droppedBetas: [UPDATES_BETA] },
+    })).toBe("summarized");
   });
 });

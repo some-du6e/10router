@@ -297,3 +297,38 @@ describe("DefaultExecutor.buildHeaders() — learned beta flags on an official h
     expect(flags).not.toContain("claude-code-20250219");
   });
 });
+
+describe("DefaultExecutor.buildHeaders() — client beta flags on the claude provider", () => {
+  it("adds the client's flags (1M context, per-turn timing) to the model's list", async () => {
+    vi.resetModules();
+    const { DefaultExecutor } = await import("open-sse/executors/default.js");
+    const headers = new DefaultExecutor("claude").buildHeaders({
+      apiKey: "sk-test",
+      rawHeaders: { "anthropic-beta": "context-1m-2025-08-07, timing-2026-09-09,oauth-2025-04-20" },
+    }, true, undefined, "claude-opus-5-5");
+    const flags = headers["Anthropic-Beta"].split(",");
+    expect(flags).toContain("context-1m-2025-08-07");
+    expect(flags).toContain("timing-2026-09-09");
+    expect(flags).toContain("claude-code-20250219");
+    expect(flags.filter((f) => f === "oauth-2025-04-20")).toHaveLength(1);
+  });
+
+  it("sends no timing flag when the client didn't ask for one", async () => {
+    vi.resetModules();
+    const { DefaultExecutor } = await import("open-sse/executors/default.js");
+    const headers = new DefaultExecutor("claude").buildHeaders({ apiKey: "sk-test", rawHeaders: {} }, true, undefined, "claude-opus-5-5");
+    expect(headers["Anthropic-Beta"]).not.toContain("timing-2026-09-09");
+  });
+
+  it("drops a learned client flag instead of re-sending it", async () => {
+    vi.resetModules();
+    const { DefaultExecutor } = await import("open-sse/executors/default.js");
+    const headers = new DefaultExecutor("claude").buildHeaders({
+      apiKey: "sk-test",
+      rawHeaders: { "anthropic-beta": "timing-2026-09-09" },
+      providerSpecificData: { droppedBetas: ["timing-2026-09-09"] },
+    }, true, undefined, "claude-opus-5-5");
+    expect(headers["Anthropic-Beta"]).not.toContain("timing-2026-09-09");
+    expect(headers["Anthropic-Beta"]).toContain("claude-code-20250219");
+  });
+});
