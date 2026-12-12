@@ -22,6 +22,7 @@ export const CLAUDE_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/gif
 // Text that stands in for media a target can't carry.
 export const MEDIA_OMITTED_TEXT = {
   IMAGE: "[image omitted]",
+  AUDIO: "[audio omitted]",
   FILE: "[file omitted]",
   OTHER: "[content omitted]",
   // An old image (tool-result or user) dropped to keep a long session under the image limits
@@ -30,6 +31,13 @@ export const MEDIA_OMITTED_TEXT = {
 
 // Note left in a tool result whose nth image was moved to the user turn after it.
 export const imageAttachedBelowText = (n) => `[image ${n} attached below]`;
+export const audioAttachedBelowText = (number) => `[audio ${number} attached below]`;
+export const CHAT_AUDIO_FORMAT_BY_MIME = {
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+};
 
 // Text for an image a target gets only as its URL.
 export const imageUrlText = (url) => `[Image: ${url}]`;

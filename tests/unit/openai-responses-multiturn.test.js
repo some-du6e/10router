@@ -9,6 +9,71 @@ import {
 } from "../../open-sse/translator/request/openai-responses.js";
 import { GrokCliExecutor, _resetGrokCliTurnStore } from "../../open-sse/executors/grok-cli.js";
 import { translateRequest } from "../../open-sse/translator/index.js";
+import { FORMATS } from "../../open-sse/translator/formats.js";
+import { stripUnsupportedModalities } from "../../open-sse/translator/concerns/modality.js";
+
+describe("Responses audio on Chat targets", () => {
+  const audio = { type: "input_audio", audio_url: "data:audio/wav;base64,UklGRg==" };
+  const bodyWithOutputs = (outputs) => ({
+    input: [
+      { role: "user", content: [{ type: "input_text", text: "Listen." }] },
+      ...outputs.map((output, index) => ({ type: "function_call", call_id: `call_${index}`, name: "play_clip", arguments: "{}" })),
+      ...outputs.map((output, index) => ({ type: "function_call_output", call_id: `call_${index}`, output })),
+    ],
+  });
+  const toChat = (body) => translateRequest(FORMATS.OPENAI_RESPONSES, FORMATS.OPENAI, "gpt-6.3-astra", body, true, {}, null);
+
+  it("moves audio-only tool results after all parallel tool messages in Chat audio format", () => {
+    const body = bodyWithOutputs([[audio], [audio]]);
+    const original = structuredClone(body);
+    const result = toChat(body);
+    expect(result.messages.map((message) => message.role)).toEqual(["user", "assistant", "tool", "tool", "user"]);
+    expect(result.messages.filter((message) => message.role === "tool").map((message) => message.content))
+      .toEqual(["[audio 1 attached below]", "[audio 2 attached below]"]);
+    expect(result.messages.at(-1).content).toEqual([
+      { type: "input_audio", input_audio: { data: "UklGRg==", format: "wav" } },
+      { type: "input_audio", input_audio: { data: "UklGRg==", format: "wav" } },
+    ]);
+    expect(body).toEqual(original);
+  });
+
+  it("keeps text and images when moving audio out of a mixed tool result", () => {
+    const image = { type: "input_image", image_url: "data:image/png;base64,aW1hZ2U=" };
+    const result = toChat(bodyWithOutputs([[{ type: "input_text", text: "Result" }, image, audio]]));
+    expect(result.messages.find((message) => message.role === "tool").content)
+      .toBe("Result\n[image 1 attached below]\n[audio 1 attached below]");
+    expect(result.messages[0].content).toBe("Listen.");
+    expect(result.messages.filter((message) => message.role === "user").flatMap((message) => Array.isArray(message.content) ? message.content : []).map((part) => part.type))
+      .toEqual(["image_url", "input_audio"]);
+  });
+
+  it.each([
+    { type: "input_audio", file_id: "file-audio" },
+    { type: "input_audio", audio_url: "https://example.com/clip.wav" },
+  ])("uses a placeholder for audio a Chat target cannot read: %j", (unsupported) => {
+    const result = toChat(bodyWithOutputs([[unsupported]]));
+    expect(result.messages.find((message) => message.role === "tool").content).toBe("[audio omitted]");
+    expect(result.messages.at(-1).role).toBe("tool");
+  });
+
+  it("keeps unsupported model audio out of both user and tool content", () => {
+    const body = bodyWithOutputs([[audio]]);
+    body.input.unshift({ role: "user", content: [audio] });
+    stripUnsupportedModalities(body, FORMATS.OPENAI_RESPONSES, { audioInput: false });
+    const result = toChat(body);
+    expect(JSON.stringify(result)).not.toContain("input_audio");
+    expect(result.messages.find((message) => message.role === "tool").content).toContain("audio omitted");
+  });
+
+  it.each([
+    [audio, { type: "input_audio", input_audio: { data: "UklGRg==", format: "wav" } }],
+    [{ type: "input_audio", audio_url: "data:audio/mpeg;base64,bXAz" }, { type: "input_audio", input_audio: { data: "bXAz", format: "mp3" } }],
+    [{ type: "input_audio", input_audio: { data: "ZmxhYw==", format: "flac" } }, { type: "input_audio", input_audio: { data: "ZmxhYw==", format: "flac" } }],
+  ])("normalizes native audio in user messages and preserves existing Chat audio: %j", (input, expected) => {
+    const result = toChat({ input: [{ role: "user", content: [input] }] });
+    expect(result.messages[0].content).toEqual([expected]);
+  });
+});
 
 describe("openai ↔ responses multi-turn reasoning", () => {
   it.each([

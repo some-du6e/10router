@@ -103,6 +103,7 @@ function stripClaude(body, caps) {
 // A tool output may also carry Chat-shaped image_url parts, which the converter keeps.
 function capForResponsesPart(block) {
   const t = block?.type;
+  if (t === OPENAI_BLOCK.INPUT_AUDIO || t === OPENAI_BLOCK.AUDIO_URL) return "audioInput";
   if (t === RESPONSES_ITEM.INPUT_IMAGE || t === OPENAI_BLOCK.IMAGE_URL) return "vision";
   if (t === RESPONSES_ITEM.INPUT_FILE) return "pdf";
   return null;
