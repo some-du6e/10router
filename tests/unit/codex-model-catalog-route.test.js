@@ -46,6 +46,20 @@ afterAll(() => {
 });
 
 describe("Codex catalog route", () => {
+  it("advertises declared audio for unknown models only to clients that can decode it", async () => {
+    routed.models = [{ id: "acme/future-model", owned_by: "acme", capabilities: { vision: true, audioInput: true } }];
+    for (const query of ["", "?client_version=0.0.0", "?client_version=0.146.0", `?client_version=${CODEX_CATALOG_VERSION}`]) {
+      const body = await catalog(query);
+      expect(body.models.find((model) => model.slug === "acme/future-model").input_modalities).toEqual(["text", "image", "audio"]);
+      expect(body.data.find((model) => model.id === "acme/future-model").metadata.input_modalities).toEqual(["text", "image", "audio"]);
+    }
+    for (const version of ["0.137.0", "0.138.0", "0.144.0", "0.145.0"]) {
+      const body = await catalog(`?client_version=${version}`);
+      expect(body.models.find((model) => model.slug === "acme/future-model").input_modalities).toEqual(["text", "image"]);
+      expect(body.data.find((model) => model.id === "acme/future-model").metadata.input_modalities).toEqual(["text", "image"]);
+    }
+  });
+
   it("never repeats a slug or sends a blank one, which Codex refuses the whole list for", async () => {
     routed.models = [
       { id: "acme/model-a", owned_by: "acme" },

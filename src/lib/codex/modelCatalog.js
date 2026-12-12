@@ -35,6 +35,7 @@ const REASONING_LEVELS = [
 // other non-empty string decodes as a custom effort.
 const STRICT_EFFORTS_BEFORE = [0, 138, 0];
 const STRICT_EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh"]);
+const AUDIO_MODALITIES_FROM = [0, 146, 0];
 
 // Codex up to 0.146, and the 0.147.0 alphas, require a `base_instructions`
 // string and fall back to it when `[features] personality = false` clears the
@@ -92,9 +93,10 @@ function capabilitiesFor(modelId) {
   return getCapabilitiesForModel(ALIAS_TO_PROVIDER_ID[alias] || alias, bareId);
 }
 
-function inputModalities(caps) {
+function inputModalities(caps, supportsAudio) {
   const modalities = ["text"];
   if (caps?.vision) modalities.push("image");
+  if (caps?.audioInput && supportsAudio) modalities.push("audio");
   return modalities;
 }
 
@@ -118,7 +120,7 @@ const older = (a, b) => {
  * 0.0.0 or unreadable version means the newest Codex. Two versions with the
  * same shape get the same entries.
  * @param {string|null} [clientVersion] the `client_version` Codex sent
- * @returns {{ strictEfforts: boolean, fullBaseInstructions: boolean, slugs: string[] }}
+ * @returns {{ strictEfforts: boolean, fullBaseInstructions: boolean, supportsAudio: boolean, slugs: string[] }}
  */
 export function codexShapeFor(clientVersion) {
   const client = parseVersion(clientVersion);
@@ -132,18 +134,22 @@ export function codexShapeFor(clientVersion) {
   return {
     strictEfforts: Boolean(client) && older(client, STRICT_EFFORTS_BEFORE),
     fullBaseInstructions: Boolean(client) && older(client, FULL_BASE_INSTRUCTIONS_BEFORE),
+    supportsAudio: !client || !older(client, AUDIO_MODALITIES_FROM),
     slugs,
   };
 }
 
 /**
  * Codex's bundled entries, shaped for one client (see codexShapeFor).
- * @param {{ strictEfforts: boolean, fullBaseInstructions: boolean, slugs: string[] }} shape
+ * @param {{ strictEfforts: boolean, fullBaseInstructions: boolean, supportsAudio: boolean, slugs: string[] }} shape
  */
-export function codexModelsForShape({ strictEfforts, fullBaseInstructions, slugs }) {
+export function codexModelsForShape({ strictEfforts, fullBaseInstructions, supportsAudio, slugs }) {
   const usable = NATIVE_MODELS.filter(({ entry }) => slugs.includes(entry.slug));
   return usable.map(({ entry: model }) => {
     let entry = model;
+    if (!supportsAudio && entry.input_modalities?.includes("audio")) {
+      entry = { ...entry, input_modalities: entry.input_modalities.filter((modality) => modality !== "audio") };
+    }
     if (fullBaseInstructions && !entry.base_instructions) {
       entry = { ...entry, base_instructions: entry.model_messages?.instructions_template ?? "" };
     }
@@ -187,8 +193,8 @@ export function findCodexModel(id, candidates) {
 }
 
 // A routed model Codex has no metadata of its own for.
-export function toCodexEntry(model) {
-  const caps = model.capabilities?.contextWindow ? model.capabilities : capabilitiesFor(model.id);
+export function toCodexEntry(model, { supportsAudio = true } = {}) {
+  const caps = { ...capabilitiesFor(model.id), ...model.capabilities };
   const reasoning = caps?.reasoning === true;
   const tools = caps?.tools !== false;
   return {
@@ -214,7 +220,7 @@ export function toCodexEntry(model) {
     supports_parallel_tool_calls: tools,
     context_window: caps?.contextWindow || 200000,
     max_output_tokens: caps?.maxOutput || undefined,
-    input_modalities: inputModalities(caps),
+    input_modalities: inputModalities(caps, supportsAudio),
     available_in_plans: [],
     prefer_websockets: false,
     visibility: "list",
@@ -242,11 +248,12 @@ export function uniqueBySlug(entries) {
  * keeps the prompt, tools and limits Codex ships for `gpt-5.5`.
  * @param {object[]} models routed models ({ id, owned_by, capabilities? })
  * @param {object[]} [codexModels] Codex catalog entries, from codexModelsFor()
+ * @param {{ supportsAudio?: boolean }} [shape] Client modality support, from codexShapeFor()
  */
-export function buildCodexCatalog(models, codexModels = []) {
+export function buildCodexCatalog(models, codexModels = [], shape = {}) {
   return models.map((model) => {
     const native = findCodexModel(model.id, codexModels);
-    if (!native) return toCodexEntry(model);
+    if (!native) return toCodexEntry(model, shape);
     // `upgrade` names a bare Codex model; offered on `kr/gpt-5.6-sol` it would
     // move the session to another provider.
     return { ...native, slug: model.id, display_name: model.id, visibility: "list", upgrade: null };

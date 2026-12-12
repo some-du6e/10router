@@ -188,7 +188,7 @@ describe("Codex's own models", () => {
     expect(entry.input_modalities).toContain("audio");
     expect(entry.model_messages).toEqual(bundled("gpt-6.3-astra").model_messages);
     expect(getCapabilitiesForModel("infe", "octavi_t/gpt-6.3-astra").audioInput).toBe(true);
-    const [olderEntry] = buildCodexCatalog(models, codexModelsFor("0.137.0"));
+    const [olderEntry] = buildCodexCatalog(models, codexModelsFor("0.137.0"), codexShapeFor("0.137.0"));
     expect(decodeErrors(olderEntry, "0.137.0")).toEqual([]);
     expect(olderEntry.input_modalities).not.toContain("audio");
   });
