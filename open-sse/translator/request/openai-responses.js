@@ -484,6 +484,7 @@ export function openaiToOpenAIResponsesRequest(model, body, stream, credentials)
             if (c.type === OPENAI_BLOCK.TEXT) return { type: contentType, text: c.text };
             if (c.type === OPENAI_BLOCK.IMAGE_URL) return chatImageToResponses(c, contentType);
             if (c.type === RESPONSES_ITEM.INPUT_IMAGE) return c;
+            if (c.type === OPENAI_BLOCK.INPUT_AUDIO) return c;
             // Serialize any unknown type (tool_use, tool_result, thinking, etc.) as text
             const text = c.text || c.content || JSON.stringify(c);
             return { type: contentType, text: typeof text === "string" ? text : JSON.stringify(text) };
@@ -520,13 +521,14 @@ export function openaiToOpenAIResponsesRequest(model, body, stream, credentials)
     // array Responses takes as a tool output. Text gets the same scrub as on
     // every other target, so a screenshot's data: URL doesn't go out as text.
     if (msg.role === ROLE.TOOL) {
-      const hasImages = Array.isArray(msg.content) && msg.content.some(c => c?.type === OPENAI_BLOCK.IMAGE_URL);
+      const hasMedia = Array.isArray(msg.content) && msg.content.some(c => c?.type === OPENAI_BLOCK.IMAGE_URL || c?.type === OPENAI_BLOCK.INPUT_AUDIO);
       const output = typeof msg.content === "string"
         ? scrubInlineBase64(msg.content)
-        : hasImages
+        : hasMedia
           ? msg.content
             .map(c => (c?.type === OPENAI_BLOCK.IMAGE_URL
               ? chatImageToResponses(c)
+              : c?.type === OPENAI_BLOCK.INPUT_AUDIO ? c
               : { type: RESPONSES_ITEM.INPUT_TEXT, text: toolContentText([c]) }))
             .filter(c => c.type !== RESPONSES_ITEM.INPUT_TEXT || c.text)
           : Array.isArray(msg.content)

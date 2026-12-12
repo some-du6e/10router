@@ -1,6 +1,7 @@
 // OpenAI helper functions for translator
 import { ROLE, OPENAI_BLOCK, CLAUDE_BLOCK, VALID_OPENAI_CONTENT_TYPES, VALID_OPENAI_MESSAGE_TYPES } from "../schema/index.js";
-import { moveToolImagesToUserTurn } from "../concerns/toolContent.js";
+import { audioPartForChat, moveToolAudioToUserTurn, moveToolImagesToUserTurn } from "../concerns/toolContent.js";
+import { MEDIA_OMITTED_TEXT } from "../../config/mediaConfig.js";
 
 // Re-export valid-type lists (moved to schema/blocks.js) to keep existing importers working.
 export { VALID_OPENAI_CONTENT_TYPES, VALID_OPENAI_MESSAGE_TYPES };
@@ -12,8 +13,8 @@ export function filterToOpenAIFormat(body, opts = {}) {
   if (!body.messages || !Array.isArray(body.messages)) return body;
   const keepCache = !!opts.preserveCacheControl;
 
-  // Images in tool results go to a user turn after them; tool messages stay text.
-  body.messages = moveToolImagesToUserTurn(body.messages);
+  // Media in tool results goes to user turns after them; tool messages stay text.
+  body.messages = moveToolImagesToUserTurn(moveToolAudioToUserTurn(body.messages));
 
   function stripBlock(block) {
     const { signature, cache_control, ...rest } = block;
@@ -38,6 +39,10 @@ export function filterToOpenAIFormat(body, opts = {}) {
       const filteredContent = [];
 
       for (const block of msg.content) {
+        if (block.type === OPENAI_BLOCK.INPUT_AUDIO) {
+          filteredContent.push(audioPartForChat(block) || { type: OPENAI_BLOCK.TEXT, text: MEDIA_OMITTED_TEXT.AUDIO });
+          continue;
+        }
         // Skip thinking blocks
         if (block.type === CLAUDE_BLOCK.THINKING || block.type === CLAUDE_BLOCK.REDACTED_THINKING) continue;
 

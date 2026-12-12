@@ -120,6 +120,8 @@ const replaceIn = (path, pattern, replacement) => {
 };
 const edits = [
   replaceIn("src/lib/codex/modelCatalog.js", /CODEX_CATALOG_VERSION = "[^"]+"/, `CODEX_CATALOG_VERSION = "${version}"`),
+  replaceIn("src/lib/modelDiscovery/service.ts", /CODEX_CLIENT_VERSION = "[^"]+"/, `CODEX_CLIENT_VERSION = "${version}"`),
+  replaceIn(".github/workflows/codex-model-catalog.yml", /(codex: \[)"[^"]+"/, `$1"${version}"`),
   replaceIn("THIRD_PARTY_NOTICES.md", /<!-- vendored-codex:start[\s\S]*?<!-- vendored-codex:end -->/, notice),
 ];
 

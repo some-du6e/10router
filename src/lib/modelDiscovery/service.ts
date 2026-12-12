@@ -69,7 +69,7 @@ export const DISCOVERY_TTL_MS = 15 * 60 * 1000;
 const MAX_GEMINI_PAGES = 20;
 
 const ANTIGRAVITY_MODELS_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
-export const CODEX_CLIENT_VERSION = "0.174.0";
+export const CODEX_CLIENT_VERSION = "0.177.3";
 const CODEX_MODELS_URL = `https://chatgpt.com/backend-api/codex/models?client_version=${CODEX_CLIENT_VERSION}`;
 const VERCEL_TOKEN_PASS_MODELS_URL = "https://ai-gateway.vercel.sh/coding-agent/v1/models";
 const ANTHROPIC_VERSION = "2023-06-01";

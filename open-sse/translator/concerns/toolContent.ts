@@ -9,6 +9,8 @@ import {
   INLINE_BASE64_MIN_CHARS,
   SCRUBBED_DATA_URI_MIME,
   imageAttachedBelowText,
+  audioAttachedBelowText,
+  CHAT_AUDIO_FORMAT_BY_MIME,
   imageUrlText,
 } from "../../config/mediaConfig.js";
 
@@ -110,7 +112,7 @@ export function responsesOutputToChatContent(output: unknown): string | Part[] |
     if (typeof raw === "string") { parts.push(textPart(scrubInlineBase64(raw))); continue; }
     if (!raw || typeof raw !== "object") continue;
     const part = raw.type === OPENAI_BLOCK.IMAGE_URL ? responsesImageToChat(raw) : responsesContentPartToChat(raw);
-    if (part.type === OPENAI_BLOCK.IMAGE_URL) parts.push(part);
+    if (part.type === OPENAI_BLOCK.IMAGE_URL || part.type === OPENAI_BLOCK.INPUT_AUDIO) parts.push(part);
     else if (typeof part.text === "string") parts.push(textPart(scrubInlineBase64(part.text)));
     else parts.push(textPart(omittedText(part)));
   }
@@ -218,6 +220,43 @@ function scrubToolMessage(msg: Message): Message {
 
 const hasToolImages = (msg: Message): boolean =>
   msg?.role === ROLE.TOOL && Array.isArray(msg.content) && msg.content.some(isChatImage);
+
+export function audioPartForChat(part: Part): Part | null {
+  if (typeof part.input_audio?.data === "string" && typeof part.input_audio.format === "string") return part;
+  const inline = parseDataUri(part.audio_url);
+  if (!inline) return null;
+  const format = CHAT_AUDIO_FORMAT_BY_MIME[inline.mimeType.toLowerCase() as keyof typeof CHAT_AUDIO_FORMAT_BY_MIME];
+  return format ? { type: OPENAI_BLOCK.INPUT_AUDIO, input_audio: { data: inline.base64, format } } : null;
+}
+
+export function moveToolAudioToUserTurn<T>(messages: T): T {
+  if (!Array.isArray(messages)) return messages;
+  const output: Message[] = [];
+  let audio: Part[] = [];
+  let changed = false;
+  const flush = () => {
+    if (audio.length > 0) output.push({ role: ROLE.USER, content: audio });
+    audio = [];
+  };
+  for (const message of messages as Message[]) {
+    if (message?.role !== ROLE.TOOL) flush();
+    if (message?.role !== ROLE.TOOL || !Array.isArray(message.content) || !message.content.some((part: Part) => part?.type === OPENAI_BLOCK.INPUT_AUDIO)) {
+      output.push(message);
+      continue;
+    }
+    changed = true;
+    const content = message.content.map((part: Part) => {
+      if (part?.type !== OPENAI_BLOCK.INPUT_AUDIO) return part;
+      const carried = audioPartForChat(part);
+      if (!carried) return textPart(MEDIA_OMITTED_TEXT.AUDIO);
+      audio.push(carried);
+      return textPart(audioAttachedBelowText(audio.length));
+    });
+    output.push({ ...message, content: content.every((part: Part) => part?.type === OPENAI_BLOCK.TEXT) ? toolContentText(content) : content });
+  }
+  flush();
+  return (changed ? output : messages) as T;
+}
 
 /**
  * For Chat targets. Most OpenAI-compatible upstreams take only text in a role
