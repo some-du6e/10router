@@ -20,6 +20,15 @@
     "maxOutput": 64000
   },
   "modelCapabilities": {
+    "gpt-6.3-astra": {
+      "vision": true,
+      "audioInput": true,
+      "reasoning": true,
+      "search": true,
+      "thinkingFormat": "openai",
+      "thinkingCanDisable": false,
+      "contextWindow": 272000
+    },
     "gpt-6.1-sol": {
       "vision": true,
       "reasoning": true,

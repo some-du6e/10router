@@ -14,7 +14,7 @@ import legacy from "open-sse/config/codex/legacy-models.json" with { type: "json
 // was vendored from. scripts/vendor-codex-catalog.mjs rewrites it, and
 // tests/unit/codex-model-catalog.test.js checks it against the vendored files.
 // Nothing derives version rules from it.
-export const CODEX_CATALOG_VERSION = "0.167.2";
+export const CODEX_CATALOG_VERSION = "0.177.3";
 
 // Codex's generic agent prompt, the one it uses for a model it has no metadata for.
 export const CODEX_BASE_INSTRUCTIONS = prompt.instructions;

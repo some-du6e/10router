@@ -8,7 +8,7 @@ material under its own license.
 <!-- vendored-codex:start (written by scripts/vendor-codex-catalog.mjs) -->
 - `open-sse/config/codex/models.json`: Codex's bundled model catalog,
   `codex-rs/models-manager/models.json` from https://github.com/openai/codex at
-  tag `rust-v0.167.2`. Unmodified.
+  tag `rust-v0.177.3`. Unmodified.
 - `open-sse/config/codex/prompt.json`: Codex's generic prompt,
   `codex-rs/models-manager/prompt.md` at the same tag. Modified: converted to
   JSON (the `instructions` string), text unchanged.

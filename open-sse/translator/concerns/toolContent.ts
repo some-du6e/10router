@@ -110,7 +110,7 @@ export function responsesOutputToChatContent(output: unknown): string | Part[] |
     if (typeof raw === "string") { parts.push(textPart(scrubInlineBase64(raw))); continue; }
     if (!raw || typeof raw !== "object") continue;
     const part = raw.type === OPENAI_BLOCK.IMAGE_URL ? responsesImageToChat(raw) : responsesContentPartToChat(raw);
-    if (part.type === OPENAI_BLOCK.IMAGE_URL) parts.push(part);
+    if (part.type === OPENAI_BLOCK.IMAGE_URL || part.type === OPENAI_BLOCK.INPUT_AUDIO) parts.push(part);
     else if (typeof part.text === "string") parts.push(textPart(scrubInlineBase64(part.text)));
     else parts.push(textPart(omittedText(part)));
   }

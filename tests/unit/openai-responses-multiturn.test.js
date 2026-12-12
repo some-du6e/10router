@@ -11,6 +11,34 @@ import { GrokCliExecutor, _resetGrokCliTurnStore } from "../../open-sse/executor
 import { translateRequest } from "../../open-sse/translator/index.js";
 
 describe("openai ↔ responses multi-turn reasoning", () => {
+  it.each([
+    { type: "input_audio", audio_url: "data:audio/wav;base64,UklGRg==" },
+    { type: "input_audio", file_id: "file-audio" },
+  ])("keeps native input audio intact across a Responses to Chat to Responses round trip: %j", (audio) => {
+    const body = {
+      input: [{ type: "message", role: "user", content: [audio] }],
+    };
+    const chat = openaiResponsesToOpenAIRequest("gpt-6.3-astra", structuredClone(body), true, {});
+    const roundTrip = openaiToOpenAIResponsesRequest("gpt-6.3-astra", chat, true, {});
+    expect(roundTrip.input[0].content).toEqual([audio]);
+  });
+
+  it.each([
+    { type: "input_audio", audio_url: "data:audio/wav;base64,UklGRg==" },
+    { type: "input_audio", file_id: "file-audio" },
+  ])("keeps native tool audio intact across a Responses to Chat to Responses round trip: %j", (audio) => {
+    const output = [{ type: "input_text", text: "Listen to this clip." }, audio];
+    const body = {
+      input: [
+        { type: "function_call", call_id: "call_audio", name: "play_clip", arguments: "{}" },
+        { type: "function_call_output", call_id: "call_audio", output },
+      ],
+    };
+    const chat = openaiResponsesToOpenAIRequest("gpt-6.3-astra", structuredClone(body), true, {});
+    const roundTrip = openaiToOpenAIResponsesRequest("gpt-6.3-astra", chat, true, {});
+    expect(roundTrip.input.find((item) => item.type === "function_call_output").output).toEqual(output);
+  });
+
   it("openai→responses re-emits reasoning item with summary + encrypted_content", () => {
     const body = {
       model: "grok-4.5",
