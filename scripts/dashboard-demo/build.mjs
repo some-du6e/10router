@@ -21,7 +21,6 @@ const dest = "public/interactive-demo";
 await mkdir(dest, { recursive: true });
 const { outputFiles } = await build({
   write: false,
-  supported: { "inline-script": false, "inline-style": false },
   entryPoints: ["scripts/dashboard-demo/app.jsx"],
   outfile: dest + "/app.js",
   loader: { ".js": "jsx" },
