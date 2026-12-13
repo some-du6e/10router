@@ -67,7 +67,6 @@
   box-shadow: 0 20px 70px #0005, 0 0 80px #ec489918;
   overflow: hidden;
 }
-.lander img { display: block; width: 100%; height: auto; border-radius: 14px; }
 .lander article { margin: auto; max-width: 700px; padding: 80px 0; overflow-wrap: anywhere; }
 .lander h2 { font-size: 40px; }
 .lander ol { list-style: decimal; padding-left: 22px; line-height: 2; margin-top: 20px; }
@@ -82,6 +81,109 @@
   .lander .actions { flex-direction: column; }
   .lander .actions a { width: 242px; }
   .lander figure { padding: 4px; }
-  .lander img { width: 180%; max-width: none; }
   .lander article { padding: 50px 0; }
+}
+.sandbox {
+  --panel: #241a21;
+  --line: #3a2733;
+  --muted: #b4a7b1;
+  --active: #f472b6;
+  --green: #4ade80;
+  display: grid;
+  grid-template-columns: 18% 1fr;
+  background: #171015;
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.sandbox.daylight {
+  --panel: white;
+  --line: #e5e7eb;
+  --muted: #606574;
+  --active: #be185d;
+  --green: #15803d;
+  color: #111;
+  background: #fef8fb;
+}
+#demo button, .sandbox input {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+#demo button:hover, #demo button[aria-pressed=true] {
+  background: #ec489919;
+  border-color: #ec489956;
+  color: var(--active, pink);
+}
+.sandbox :is(.rail, .vendor, input, .row) { background: var(--panel); }
+.rail { padding: 16px 10px; border-right: 1px solid var(--line); }
+#demo .rail button { display: flex; width: 100%; justify-content: start; margin-bottom: 4px; }
+.sandbox :is(.identity, .toolbar, b, .filters, .row), #demo figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.identity { padding: 0 8px 20px; font-weight: 600; font-size: 17px; }
+.sandbox i { font: normal 18px/1 "Material Symbols Outlined"; }
+.workspace { min-width: 0; }
+.toolbar { padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.toolbar b { font-size: 18px; margin-right: auto; }
+.toolbar b i { color: var(--active); }
+.sandbox input { cursor: text; border-color: var(--line); width: min(190px, 36%); }
+.canvas { height: 545px; overflow: auto; padding: 20px; scrollbar-width: thin; }
+.filters { flex-wrap: wrap; margin-bottom: 20px; }
+#demo .filters button { font-size: 12px; border-radius: 20px; border-color: var(--line); }
+#demo .filters button:nth-last-child(2) { margin-left: auto; }
+#demo button.primary { border-radius: 9px; background: #db2777; color: white; }
+.vendors { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+#demo button.vendor {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  background: var(--panel);
+  border-color: var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+#demo button.vendor:hover { border-color: var(--active); }
+.vendor span { width: 24px; height: 24px; background: center/contain no-repeat; margin: 0; border-radius: 6px; }
+.vendor small { color: var(--muted); font-size: 11px; }
+.vendor div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.vendor div small { border-radius: 20px; padding: 2px 6px; border: 1px dashed var(--line); }
+.vendor .online { color: var(--green); }
+.vendor div .online { background: #22c55e15; border: 1px solid #22c55e33; }
+.sandbox h3 { margin: 20px 0; font-size: 18px; }
+.sandbox .row, #demo figcaption { justify-content: space-between; padding: 12px; border-radius: 10px; flex-wrap: wrap; }
+.sandbox .row { margin: 8px 0; overflow-wrap: anywhere; }
+.sandbox meter { margin-left: auto; width: 45%; }
+.sandbox form input { margin: 10px; width: 180px; }
+#demo figcaption { color: #ccbfc9; font-size: 12px; padding-bottom: 3px; }
+@media (max-width: 1080px) {
+  .vendors { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 880px) {
+  .sandbox { display: block; }
+  .sandbox .identity { display: none; }
+  .rail { display: flex; overflow: auto; padding: 6px; white-space: nowrap; }
+  .canvas, .toolbar { padding: 10px; }
+  .toolbar b { font-size: 15px; }
+  .vendors { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .sandbox .filters { gap: 4px; }
+  #demo .filters button { padding: 6px 8px; }
+  #demo .filters button:nth-last-child(2) { margin-left: 0; }
+}
+@media (max-width: 520px) {
+  .vendors { grid-template-columns: 1fr; }
+  .sandbox .toolbar { flex-wrap: wrap; }
+  .sandbox .toolbar input { order: 3; width: 100%; }
 }

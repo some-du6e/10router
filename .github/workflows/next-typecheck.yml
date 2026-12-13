@@ -35,3 +35,16 @@ jobs:
         run: ./node_modules/.bin/next typegen
       - name: Typecheck
         run: ./node_modules/.bin/tsc --noEmit -p .
+      - name: Package standalone landing page
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          bun build scripts/landing.jsx --outdir dist --minify --define 'process.env.NEXT_PUBLIC_DEMO_BASE="http://localhost:20128"' --define 'process.env.NODE_ENV="production"'
+          cp scripts/landing.html dist/index.html
+          cp src/app/fonts/material-symbols-outlined.woff2 dist/icons.woff2
+          mkdir dist/providers
+          cp public/providers/{openai,anthropic,gemini,xai,glm,kimi,minimax,kiro,github,ollama,opencode,cline,cursor,cloudflare-ai,mistral,deepseek}.png dist/providers/
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: landing
+          path: dist

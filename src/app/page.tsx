@@ -1,3 +1,4 @@
+import DashboardDemo from "./DashboardDemo.js";
 import LogoMark from "../shared/components/LogoMark.js";
 import "./landing.css";
 
@@ -13,7 +14,7 @@ export default function Landing() {
         <nav>
           <a href={repo + "#readme"}>Docs</a>
           <a href={repo}>GitHub ↗</a>
-          <a className="dashboard" href="/dashboard">Dashboard →</a>
+          <a className="dashboard" href={(process.env.NEXT_PUBLIC_DEMO_BASE || "") + "/dashboard"}>Dashboard →</a>
         </nav>
       </header>
       <section>
@@ -24,19 +25,13 @@ export default function Landing() {
           <code>npm install -g 10router</code>
         </div>
       </section>
-      <figure>
-        <a href="/providers-dashboard.webp" aria-label="View the Providers dashboard screenshot at full size">
-          <picture>
-            <img src="/providers-dashboard.webp" width="1440" height="1050" alt="10router Providers dashboard showing connected accounts by vendor" />
-          </picture>
-        </a>
-      </figure>
+      <DashboardDemo />
       <article id="install">
         <h2>Run it locally.</h2>
         <ol>
           <li>Install the CLI with <code>npm install -g 10router</code>.</li>
           <li>Run <code>10router</code> and follow the setup prompts in your browser.</li>
-          <li>Connect a provider in the <a href="/dashboard/providers">dashboard</a>, then point your client at <code>http://localhost:20128/v1</code>.</li>
+          <li>Connect a provider in the <a href={(process.env.NEXT_PUBLIC_DEMO_BASE || "") + "/dashboard/providers"}>dashboard</a>, then point your client at <code>http://localhost:20128/v1</code>.</li>
         </ol>
       </article>
     </main>
