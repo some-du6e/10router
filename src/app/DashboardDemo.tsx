@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { version } from "../../package.json";
 
 const demoUrl = process.env.NEXT_PUBLIC_DEMO_BASE ? "/interactive-demo/" : "/interactive-demo/index.html";
 
@@ -48,12 +47,32 @@ function DemoFrame() {
 export default function DashboardDemo() {
   const [session, setSession] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+
+  function expand() {
+    setMinimized(false);
+    setExpanded(!expanded);
+  }
+
   return (
-    <figure id="demo" className={expanded ? "expanded" : ""}>
+    <figure id="demo" className={expanded ? "expanded" : minimized ? "minimized" : ""}>
       <figcaption>
-        <span>Dashboard demo · v{version} · Use sample credentials only</span>
-        <button onClick={() => setSession(value => value + 1)}>Reset</button>
-        <button onClick={() => setExpanded(!expanded)}>{expanded ? "Exit demo" : "Expand ↗"}</button>
+        <div className="traffic">
+          <button title="Reset demo" aria-label="Reset demo" onClick={() => {
+            setSession(value => value + 1);
+            setMinimized(false);
+          }}>×</button>
+          <button title={minimized ? "Restore" : "Minimize"} aria-label={minimized ? "Restore" : "Minimize"}
+            onClick={() => { setExpanded(false); setMinimized(!minimized); }}>−</button>
+          <button title={expanded ? "Exit full screen" : "Expand"} aria-label={expanded ? "Exit full screen" : "Expand"}
+            onClick={expand}>↗</button>
+        </div>
+        <span onDoubleClick={expand} title="Use sample credentials only">10router Demo</span>
+        <button className="resize" aria-label={expanded ? "Restore window" : "Expand window"} onClick={expand}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={expanded ? "M1 5h4V1m6 0v4h4M1 11h4v4m6 0v-4h4" : "M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4"} />
+          </svg>
+        </button>
       </figcaption>
       <DemoFrame key={session} />
     </figure>
