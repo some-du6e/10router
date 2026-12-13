@@ -27,6 +27,7 @@ const connections = sample.map(([provider], index) => ({
   createdAt: iso(-720), priority: 1, lastUsedAt: iso(-index), lastTested: iso(-1),
 }));
 const settings = { requireLogin: false, comboStrategies: {}, providerStrategies: {} };
+const customModels = [];
 const lists = {
   providers: ["connections", "connection", connections],
   "provider-nodes": ["nodes", "node", []],
@@ -103,6 +104,7 @@ window.fetch = async (input, options = {}) => {
         const row = { ...body, id: (body.type || resource) + "-" + crypto.randomUUID(),
           isActive: true, createdAt: iso(0), testStatus: "active" };
         delete row.apiKey;
+        if (resource === "providers") row.authType = "apikey";
         if (resource === "keys") row.key = "sk-demo-" + rows.length;
         rows.push(row);
         return json({ [single]: row });
@@ -114,7 +116,21 @@ window.fetch = async (input, options = {}) => {
       return json({ [single]: Object.assign(rows[index], body) });
     }
   }
-  if (resource === "models") return json({ models: [], aliases: {}, disabled: [] });
+  if (resource === "models" && id === "custom") {
+    if (method === "POST") {
+      for (const model of body.models || [body]) {
+        const entry = typeof model === "string" ? { id: model, name: model } : model;
+        customModels.push({ ...entry, providerAlias: body.providerAlias, type: body.type });
+      }
+    }
+    if (method === "DELETE") {
+      const index = customModels.findIndex(m => m.id === url.searchParams.get("id") &&
+        m.providerAlias === url.searchParams.get("providerAlias"));
+      if (index >= 0) customModels.splice(index, 1);
+    }
+    return json({ models: customModels, failed: [] });
+  }
+  if (resource === "models") return json({ models: [], aliases: {}, ids: [] });
   if (resource === "oauth") return unavailable();
   if (resource === "auth") return json({ requireLogin: false, authenticated: true });
   return method === "GET" ? json({}) : unavailable();
