@@ -1,3 +1,4 @@
+Object.defineProperty(document, "cookie", { value: "", writable: true });
 // Give the sandbox its own ephemeral storage before any dashboard stores load.
 for (const name of ["localStorage", "sessionStorage"]) {
   const data = new Map();

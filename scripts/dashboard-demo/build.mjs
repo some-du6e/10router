@@ -2,6 +2,19 @@ import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
+import registry from "../../open-sse/providers/registry/index.js";
+
+// Only the public catalog belongs in a static demo. Leave OAuth and executor
+// configuration out of the browser bundle entirely.
+const fields = new Set([
+  "id", "alias", "uiAlias", "category", "display", "features", "priority",
+  "hidden", "hasFree", "thinkingConfig", "regions", "defaultRegion", "noAuth",
+  "hasProviderSpecificData", "passthroughModels", "hasOAuth", "authModes",
+  "authHint", "serviceKinds", "hiddenKinds", "mediaPriority", "models",
+]);
+const catalog = registry.map(entry => Object.fromEntries(
+  Object.entries(entry).filter(([key]) => fields.has(key))
+));
 
 const dest = "public/interactive-demo";
 await mkdir(dest, { recursive: true });
@@ -12,6 +25,14 @@ await build({
   jsx: "automatic",
   bundle: true,
   minify: true,
+  plugins: [{
+    name: "demo-catalog",
+    setup(builder) {
+      builder.onLoad({ filter: /providers\/registry\/index\.js$/ }, () => ({
+        contents: JSON.stringify(catalog), loader: "json",
+      }));
+    },
+  }],
   define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
   alias: {
     os: "./scripts/dashboard-demo/os.js",

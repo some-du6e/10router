@@ -115,3 +115,9 @@
 }
 #demo.expanded iframe { flex: 1; }
 body:has(#demo.expanded) { overflow: hidden; }
+@media (min-width: 980px) {
+  #demo:not(.expanded) iframe {
+    zoom: .8;
+    height: min(950px, 100dvh);
+  }
+}
