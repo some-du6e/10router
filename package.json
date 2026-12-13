@@ -8,6 +8,9 @@
     "url": "https://github.com/some-du6e/10router"
   },
   "scripts": {
+    "demo:bundle": "node scripts/dashboard-demo/build.mjs",
+    "prebuild": "npm run demo:bundle",
+    "predev": "npm run demo:bundle",
     "dev": "next dev --webpack --port 20127",
     "dev:webpack": "next dev --webpack --port 20127",
     "dev:demo": "DATA_DIR=.demo-data node --experimental-loader=./scripts/resolve-src-alias.mjs scripts/seed-demo.mjs && DATA_DIR=.demo-data INITIAL_PASSWORD=demo-password NEXT_PUBLIC_BASE_URL=http://localhost:20127 npm run dev:webpack",
@@ -60,6 +63,7 @@
   },
   "comment_better_sqlite3": "kept in optionalDependencies so npm install doesn't fail on systems without build tools — sql.js is used as fallback at runtime",
   "devDependencies": {
+    "esbuild": "0.28.2",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^22.20.2",
     "@types/react": "^19.3.0",
