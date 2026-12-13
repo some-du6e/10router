@@ -113,7 +113,21 @@
   display: flex;
   flex-direction: column;
 }
-#demo.expanded iframe { flex: 1; }
+#demo .demo-frame { position: relative; background: #171015; border-radius: 12px; }
+#demo .demo-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 80px 16px;
+  background: #171015;
+  border-radius: inherit;
+  gap: 16px;
+}
+#demo .demo-start a { color: #f472b6; }
+#demo.expanded .demo-frame { flex: 1; min-height: 0; }
+#demo.expanded iframe { height: 100%; }
 body:has(#demo.expanded) { overflow: hidden; }
 @media (min-width: 980px) {
   #demo:not(.expanded) iframe {

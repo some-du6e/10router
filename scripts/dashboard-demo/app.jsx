@@ -1,6 +1,6 @@
 import "./mock.js";
 import { createRoot } from "react-dom/client";
-import { Component, useMemo } from "react";
+import { Component, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "./router.jsx";
 import useThemeStore from "@/store/themeStore";
 import Layout from "@/shared/components/layouts/DashboardLayout";
@@ -36,6 +36,16 @@ class Boundary extends Component {
 }
 
 function Dashboard() {
+  useEffect(() => {
+    if (parent === window) return;
+    const ready = () => parent.postMessage("10router:ready", "*");
+    const respond = event => {
+      if (event.source === parent && event.data === "10router:ping") ready();
+    };
+    window.addEventListener("message", respond);
+    ready();
+    return () => window.removeEventListener("message", respond);
+  }, []);
   const path = usePathname();
   const [, , section = "endpoint", detail] = path.split("/");
   const router = useRouter();
