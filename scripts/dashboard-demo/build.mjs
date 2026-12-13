@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
 import registry from "../../open-sse/providers/registry/index.js";
@@ -30,6 +30,26 @@ const { outputFiles } = await build({
   plugins: [{
     name: "demo-catalog",
     setup(builder) {
+      builder.onResolve({ filter: /^@\/shared\/utils\/providerIcon(\.js)?$/ }, () => ({
+        path: "icons", namespace: "demo",
+      }));
+      builder.onLoad({ filter: /^icons$/, namespace: "demo" }, async () => {
+        const files = (await readdir("public/providers")).filter(file => file.endsWith(".png"));
+        const icons = await Promise.all(files.map(async file => [
+          file.slice(0, -4), "data:image/png;base64," + await readFile("public/providers/" + file, "base64"),
+        ]));
+        return {
+          resolveDir: process.cwd(),
+          contents: `
+            import { resolveProviderIconId } from "./src/shared/utils/providerIcon.js";
+            export { resolveProviderIconId, markProviderIconMissing } from "./src/shared/utils/providerIcon.js";
+            const icons = ${JSON.stringify(Object.fromEntries(icons))};
+            export function getProviderIconSrc(provider) {
+              const id = resolveProviderIconId(provider);
+              return Object.hasOwn(icons, id) ? icons[id] : null;
+            }`,
+        };
+      });
       builder.onLoad({ filter: /providers\/registry\/index\.js$/ }, () => ({
         contents: JSON.stringify(catalog), loader: "json",
       }));

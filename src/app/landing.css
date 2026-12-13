@@ -57,6 +57,27 @@
 .lander code { user-select: all; font-size: 14px; }
 .lander .actions code { background: #1c141a; color: #eddde7; }
 .lander .actions code::before { content: "$ "; color: #f472b6; }
+.lander .provider-logos {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: center;
+  gap: 16px clamp(20px, 3vw, 46px);
+  margin: 42px auto 0;
+  padding: 0;
+  color: #eddde7;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.03em;
+}
+.provider-logos li { display: flex; align-items: center; gap: 9px; }
+.provider-logos img { object-fit: contain; border-radius: 7px; }
+@media (max-width: 880px) {
+  .lander .provider-logos { grid-template-columns: repeat(3, auto); }
+}
+@media (max-width: 520px) {
+  .lander .provider-logos { font-size: 14px; gap: 18px 12px; }
+  .provider-logos li { flex-direction: column; gap: 6px; }
+}
 .lander figure {
   margin: auto;
   max-width: 1080px;

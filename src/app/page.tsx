@@ -3,6 +3,10 @@ import LogoMark from "../shared/components/LogoMark.js";
 import "./landing.css";
 
 const repo = "https://github.com/some-du6e/10router";
+const providers = [
+  ["openai", "OpenAI"], ["claude", "Claude"], ["gemini", "Gemini"],
+  ["deepseek", "DeepSeek"], ["mistral", "Mistral"], ["github", "Copilot"],
+];
 
 export const metadata = { title: "10router | Local AI gateway" };
 
@@ -24,6 +28,14 @@ export default function Landing() {
           <a href="#install">Get started ↓</a>
           <code>npm install -g 10router</code>
         </div>
+        <ul className="provider-logos" aria-label="Supported providers">
+          {providers.map(([icon, name]) => (
+            <li key={icon}>
+              <img src={`/providers/${icon}.png`} width="28" height="28" alt="" />
+              {name}
+            </li>
+          ))}
+        </ul>
       </section>
       <DashboardDemo />
       <article id="install">
