@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
@@ -18,7 +19,9 @@ const catalog = registry.map(entry => Object.fromEntries(
 
 const dest = "public/interactive-demo";
 await mkdir(dest, { recursive: true });
-await build({
+const { outputFiles } = await build({
+  write: false,
+  supported: { "inline-script": false, "inline-style": false },
   entryPoints: ["scripts/dashboard-demo/app.jsx"],
   outfile: dest + "/app.js",
   loader: { ".js": "jsx" },
@@ -45,16 +48,20 @@ await build({
 const from = "src/app/globals.css";
 const { css } = await postcss([tailwind()]).process(await readFile(from, "utf8"), { from });
 const font = await readFile("src/app/fonts/material-symbols-outlined.woff2", "base64");
-await writeFile(dest + "/dashboard.css", css + `
-@font-face{font-family:"Material Symbols Outlined";src:url(data:font/woff2;base64,${font})}
-:root{--font-inter:Arial,sans-serif}
-`);
+// The sandbox has an opaque origin. Embed boot assets so same-origin resource
+// policies cannot block them, and authorize only this exact script.
+const script = outputFiles.find(file => file.path.endsWith("app.js")).text.replace(/\r\n?/g, "\n");
+const styles = outputFiles.filter(file => file.path.endsWith(".css")).map(file => file.text).join("\n");
+const hash = createHash("sha256").update(script).digest("base64");
+if (/<\/script/i.test(script) || /<\/style/i.test(css + styles)) throw new Error("Unsafe inline demo asset");
 await writeFile(dest + "/index.html", `<!doctype html>
 <html lang="en" class="dark fonts-loaded">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>10router demo</title>
-<link rel="stylesheet" href="./dashboard.css">
-<link rel="stylesheet" href="./app.css">
-<body class="font-sans antialiased"><div id="root"></div><script src="./app.js"></script></body></html>`);
+<link rel="icon" href="/favicon.svg">
+<style>${css}
+@font-face{font-family:"Material Symbols Outlined";src:url(data:font/woff2;base64,${font})}
+${styles}</style>
+<body class="font-sans antialiased"><div id="root"></div><script>${script}</script></body></html>`);
