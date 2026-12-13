@@ -1,86 +1,87 @@
 .lander {
-  --accent: #ed4b15;
-  --rule: 1px solid #cccac1;
-  background: #faf9f3;
-  color: #20211d;
-  padding: 0 max(6vw, (100vw - 1260px)/2);
+  --pink: #ec4899;
+  --border: #3a2733;
+  background: radial-gradient(ellipse 65% 460px at 50% 530px, #491c35, transparent),
+    linear-gradient(#ffffff03 1px, transparent 1px) center top / 44px 44px,
+    linear-gradient(90deg, #ffffff03 1px, transparent 1px) center top / 44px 44px,
+    #171015;
+  color: #ededed;
   min-height: 100vh;
-  font: 500 15px/1.5 var(--font-inter, sans-serif);
+  padding: 0 max(5vw, (100vw - 1160px)/2);
+  font: 500 15px/1.5 var(--font-inter, Arial), sans-serif;
 }
-.lander :is(header, nav, strong, section, aside, .actions, article) {
+.lander :is(header, nav, strong, .actions) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 24px;
 }
-.lander header { height: 92px; border-bottom: var(--rule); }
-.lander strong { gap: 9px; font-size: 22px; letter-spacing: -.055em; }
-.lander header strong { font-size: 27px; }
-.lander .brand { color: var(--accent); font-size: 34px; }
-.lander nav { gap: 32px; }
-.lander a { color: inherit; text-decoration: none; }
-.lander a:hover { color: var(--accent); }
-.lander .dashboard, .lander .actions a {
-  background: #20211d;
+.lander header { height: 80px; justify-content: space-between; border-bottom: 1px solid var(--border); }
+.lander strong { gap: 10px; font-size: 21px; letter-spacing: -.04em; }
+.lander .brand {
+  box-sizing: content-box;
+  padding: 6px;
+  background: linear-gradient(140deg, var(--pink), #be185d);
+  border-radius: 10px;
   color: white;
-  border-radius: 7px;
-  padding: 11px 18px;
-  transition: transform .2s;
+  box-shadow: 0 0 20px #ec489935;
 }
-.lander :is(.dashboard,.actions a):hover { transform: translateY(-3px); color: white; }
-.lander section { padding: clamp(48px,6vw,96px) 0; }
+.lander a { color: #d8cdd5; text-decoration: none; }
+.lander a:hover, .lander article a { color: #f9a8d4; }
+.lander .dashboard, .lander .actions a, .lander .actions code {
+  background: #241a21;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 17px;
+  color: white;
+}
+.lander .dashboard:hover { background: #3a2b34; }
+.lander section { text-align: center; padding: clamp(54px, 7vw, 100px) 0 58px; }
 .lander h1, .lander h2 {
-  font-size: min(6.35vw,91px);
-  font-weight: 650;
-  line-height: 1.03;
-  letter-spacing: -.077em;
+  font-size: clamp(42px, 6.1vw, 78px);
+  line-height: 1.1;
+  letter-spacing: -.055em;
+  font-weight: 700;
   margin: 0;
 }
-.lander em { font-style: normal; color: var(--accent); }
-.lander p { font-size: clamp(17px,1.4vw,21px); line-height: 1.6; color: #54554d; max-width: 490px; margin: 26px 0 36px; }
-.lander .actions { justify-content: start; gap: 22px; flex-wrap: wrap; }
-.lander .actions a { background: #da400d; padding: 14px 21px; font-weight: 600; }
-.lander span { margin-left: 14px; }
-.lander code { font-size: 14px; user-select: all; }
-.lander .machine {
-  width: 48%;
-  flex: none;
-  background: radial-gradient(#d2d1c7 1px, transparent 1px) center / 16px 16px;
+.lander em { font-style: normal; color: #f472b6; }
+.lander p {
+  font-size: clamp(16px, 1.45vw, 19px);
+  color: #bfb4bf;
+  margin: 22px auto 30px;
+  max-width: 610px;
+  text-wrap: balance;
 }
-.lander aside { border-block: var(--rule); padding: 36px 0; gap: 20px; flex-wrap: wrap; }
-.lander i { width: 31px; height: 31px; background: center / contain no-repeat; }
-.lander article { padding: 100px 0; gap: 30px; }
-.lander h2 { font-size: clamp(40px,5vw,70px); }
-.lander ol { list-style: decimal; padding-left: 22px; line-height: 2; }
-.lander article a { text-decoration: underline; }
-@media (max-width: 900px) {
-  .lander section, .lander article { flex-direction: column; align-items: start; }
-  .lander h1 { font-size: min(12vw,84px); }
-  .lander .machine { width: min(100%,520px); margin: 36px auto 0; }
-  .lander aside { justify-content: center; }
-  .lander article { padding: 56px 0; overflow-wrap: anywhere; }
+.lander .actions { justify-content: center; gap: 12px; flex-wrap: wrap; }
+.lander .actions a { background: #db2777; border-color: var(--pink); font-weight: 600; }
+.lander .actions a:hover { background: #be185d; }
+.lander code { user-select: all; font-size: 14px; }
+.lander .actions code { background: #1c141a; color: #eddde7; }
+.lander .actions code::before { content: "$ "; color: #f472b6; }
+.lander figure {
+  margin: auto;
+  max-width: 1080px;
+  border: 1px solid #64364f;
+  padding: 7px;
+  background: #ffffff08;
+  border-radius: 20px;
+  box-shadow: 0 20px 70px #0005, 0 0 80px #ec489918;
+  overflow: hidden;
 }
-@media (max-width: 580px) {
-  .lander header { height: 74px; }
-  .lander header strong { font-size: 21px; gap: 5px; }
-  .lander .brand { font-size: 26px; }
-  .lander nav { gap: 14px; font-size: 13px; }
+.lander img { display: block; width: 100%; height: auto; border-radius: 14px; }
+.lander article { margin: auto; max-width: 700px; padding: 80px 0; overflow-wrap: anywhere; }
+.lander h2 { font-size: 40px; }
+.lander ol { list-style: decimal; padding-left: 22px; line-height: 2; margin-top: 20px; }
+.lander li::marker { color: #f472b6; }
+@media (max-width: 700px) {
+  .lander em { display: block; }
+  .lander header { height: 70px; }
+  .lander nav { gap: 12px; font-size: 13px; }
   .lander nav a:nth-child(2) { display: none; }
-  .lander .dashboard { padding: 9px 11px; }
-  .lander .actions { gap: 14px; }
-  .lander .actions a { padding: 12px; }
-  .lander code { font-size: 12px; }
-  .lander span { margin-left: 4px; }
-  .lander aside strong { font-size: 17px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .lander .machine { animation: router-arrive .65s ease-out; }
-  .lander .machine circle[r="3"] { animation: router-light 2s infinite alternate; }
-  .lander .machine circle[cx="24"] { animation-delay: .8s; }
-}
-@keyframes router-arrive {
-  from { opacity: 0; transform: translateY(16px); }
-}
-@keyframes router-light {
-  70% { opacity: 1; }
-  85% { opacity: .35; }
+  .lander .dashboard { padding: 8px 10px; }
+  .lander section { padding-bottom: 38px; }
+  .lander .actions { flex-direction: column; }
+  .lander .actions a { width: 242px; }
+  .lander figure { padding: 4px; }
+  .lander img { width: 180%; max-width: none; }
+  .lander article { padding: 50px 0; }
 }
