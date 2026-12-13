@@ -41,7 +41,7 @@ jobs:
           bun build scripts/landing.jsx --outdir dist --minify --define 'process.env.NEXT_PUBLIC_DEMO_BASE="http://localhost:20128"' --define 'process.env.NODE_ENV="production"'
           cp scripts/landing.html dist/index.html
           npm run demo:bundle
-          cp -r public/dashboard-demo public/providers dist/
+          cp -r public/interactive-demo public/providers dist/
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:

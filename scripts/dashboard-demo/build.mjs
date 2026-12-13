@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
 
-const dest = "public/dashboard-demo";
+const dest = "public/interactive-demo";
 await mkdir(dest, { recursive: true });
 await build({
   entryPoints: ["scripts/dashboard-demo/app.jsx"],
@@ -14,6 +14,7 @@ await build({
   minify: true,
   define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
   alias: {
+    os: "./scripts/dashboard-demo/os.js",
     "next/link": "./scripts/dashboard-demo/router.jsx",
     "next/navigation": "./scripts/dashboard-demo/router.jsx",
     "next/dynamic": "./scripts/dashboard-demo/dynamic.jsx",

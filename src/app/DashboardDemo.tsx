@@ -13,7 +13,7 @@ export default function DashboardDemo() {
         <button onClick={() => setSession(value => value + 1)}>Reset</button>
         <button onClick={() => setExpanded(!expanded)}>{expanded ? "Exit demo" : "Expand ↗"}</button>
       </figcaption>
-      <iframe key={session} title="Interactive 10router dashboard" sandbox="allow-scripts" src="/dashboard-demo/index.html" />
+      <iframe key={session} title="Interactive 10router dashboard" sandbox="allow-scripts" src="/interactive-demo/index.html" />
     </figure>
   );
 }

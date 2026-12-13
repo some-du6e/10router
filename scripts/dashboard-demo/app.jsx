@@ -1,6 +1,6 @@
 import "./mock.js";
 import { createRoot } from "react-dom/client";
-import { Component } from "react";
+import { Component, useMemo } from "react";
 import { usePathname, useRouter } from "./router.jsx";
 import useThemeStore from "@/store/themeStore";
 import Layout from "@/shared/components/layouts/DashboardLayout";
@@ -39,11 +39,12 @@ function Dashboard() {
   const path = usePathname();
   const [, , section = "endpoint", detail] = path.split("/");
   const router = useRouter();
+  const params = useMemo(() => Promise.resolve({ id: detail }), [detail]);
   let Page = pages[section];
   if (section === "providers" && detail) Page = detail === "new" ? Add : Provider;
   if (section === "media-providers" && detail === "web") Page = Web;
   return <Layout><Boundary key={path}>
-    {Page ? <Page machineId="demo" /> : <button onClick={router.back}>Back to demo</button>}
+    {Page ? <Page params={params} machineId="demo" /> : <button onClick={router.back}>Back to demo</button>}
   </Boundary></Layout>;
 }
 
