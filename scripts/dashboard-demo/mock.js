@@ -1,3 +1,5 @@
+import { USAGE_SUPPORTED_PROVIDERS, USAGE_APIKEY_PROVIDERS } from "@/shared/constants/providers";
+
 Object.defineProperty(document, "cookie", { value: "", writable: true });
 // Give the sandbox its own ephemeral storage before any dashboard stores load.
 for (const name of ["localStorage", "sessionStorage"]) {
@@ -26,6 +28,25 @@ const connections = sample.map(([provider], index) => ({
   email: index < 6 ? "alex+" + provider + "@example.com" : null,
   createdAt: iso(-720), priority: 1, lastUsedAt: iso(-index), lastTested: iso(-1),
 }));
+// Match /api/providers/client eligibility. Keep reset times fixed across refreshes.
+function eligible(connection) {
+  return USAGE_SUPPORTED_PROVIDERS.includes(connection.provider) &&
+    (connection.authType === "oauth" || USAGE_APIKEY_PROVIDERS.includes(connection.provider));
+}
+const limit = (used, hours, total = 100) => ({
+  used, total, resetAt: iso(hours), remainingPercentage: Math.round(100 * (total - used) / total),
+});
+const quotas = {
+  codex: { plan: "plus", quotas: { session: limit(24, 2.5), weekly: limit(73, 96) } },
+  claude: { plan: "max", quotas: { session: limit(42, 1.25), weekly: limit(61, 128) } },
+  github: { quotas: { premium_interactions: limit(87, 432, 300) } },
+  kiro: { quotas: { credits: limit(384, 312, 1000) } },
+  antigravity: { quotas: {
+    gemini_session: limit(16, 3.75), gemini_weekly: limit(37, 69),
+    claude_gpt_session: limit(58, 2), claude_gpt_weekly: limit(79, 101),
+  } },
+  "grok-cli": { quotas: { "On-demand credits": limit(68, 4.25) } },
+};
 const settings = { requireLogin: false, comboStrategies: {}, providerStrategies: {} };
 const customModels = [];
 const lists = {
@@ -76,13 +97,11 @@ window.fetch = async (input, options = {}) => {
       connection: connections.find(c => c.id === action), tokenStatus: { hasAccessToken: true },
       usage: { requests7d: 750, daily: [], recent: [] }, value: { lifetimeCost: 63, lifetimePaid: 20, monthlyCost: 20, months: 1 },
     });
-    if (id?.startsWith("demo-")) {
-      const used = 14 + Number(id.slice(5)) * 11;
-      return json({ plan: "plus", quotas: {
-        session: { total: 100, used, remaining: 100 - used, resetAt: iso(3) },
-        weekly: { total: 100, used: 48, remaining: 52, resetAt: iso(82) },
-      } });
-    }
+    const account = connections.find(c => c.id === id);
+    if (account) return json(eligible(account) ? quotas[account.provider] ?? {} : {});
+  }
+  if (resource === "providers" && id === "client") {
+    return json({ connections: connections.filter(eligible), pagination: { totalPages: 1 } });
   }
   if (resource === "provider-nodes" && id === "detect") {
     return json({ ok: true, protocol: "openai-chat", baseUrl: "https://example.com/v1",
@@ -98,7 +117,7 @@ window.fetch = async (input, options = {}) => {
   }
   if (Object.hasOwn(lists, resource)) {
     const [plural, single, rows] = lists[resource];
-    if (!id || id === "client") {
+    if (!id) {
       if (method === "GET") return json({ [plural]: rows });
       if (method === "POST") {
         const row = { ...body, id: (body.type || resource) + "-" + crypto.randomUUID(),
