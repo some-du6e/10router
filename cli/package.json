@@ -1,6 +1,6 @@
 {
   "name": "10router",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "10router CLI - Start and manage 10router server",
   "bin": {
     "10router": "cli.js"
