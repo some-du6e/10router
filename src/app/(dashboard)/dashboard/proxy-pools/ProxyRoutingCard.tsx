@@ -17,7 +17,7 @@ const Select = Shared.Select as unknown as ComponentType<{
   value: string; options: { value: string; label: string }[]; onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
   placeholder?: string; disabled?: boolean; "aria-label"?: string;
 }>;
-const ProviderIcon = SharedProviderIcon as unknown as ComponentType<{ providerId: string; size?: number; className?: string }>;
+const ProviderIcon = SharedProviderIcon as unknown as ComponentType<{ providerId: string; size?: number; className?: string; fallbackText?: string }>;
 const ConfirmModal = Shared.ConfirmModal as unknown as ComponentType<{
   isOpen: boolean; onClose: () => void; onConfirm: () => void; title?: string; message?: ReactNode;
   confirmText?: string; variant?: string; loading?: boolean;
@@ -27,7 +27,6 @@ const ConfirmModal = Shared.ConfirmModal as unknown as ComponentType<{
 // The Select's placeholder option owns "", so Inherit needs its own value.
 const INHERIT = "__inherit__";
 const LEGACY = "__legacy__";
-const MAX_ACCOUNTS = 4;
 const STEP_MS = 140;
 
 interface Connection {
@@ -99,7 +98,7 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
   const [connections, setConnections] = useState<Connection[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [selected, setSelected] = useState<Selection | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [confirmOneEach, setConfirmOneEach] = useState<string | null>(null);
@@ -152,6 +151,15 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
     () => [...new Set(connections.map((c) => c.provider))].sort((a, b) => providerName(a, connections).localeCompare(providerName(b, connections))),
     [connections],
   );
+  const visibleProviderIds = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return providerIds;
+    return providerIds.filter((pid) => {
+      if (providerName(pid, connections).toLowerCase().includes(q) || pid.toLowerCase().includes(q)) return true;
+      return connections.some((c) => c.provider === pid && accountName(c).toLowerCase().includes(q));
+    });
+  }, [connections, providerIds, search]);
+  const providerFallback = (pid: string) => (providerName(pid, connections)[0] || pid[0] || "?").toUpperCase();
 
   const sel: Selection = selected || (connections[0] ? { type: "account", id: connections[0].id } : { type: "global" });
   const selAccount = sel?.type === "account" ? connections.find((c) => c.id === sel.id) || null : null;
@@ -211,7 +219,7 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
         type="button"
         onClick={() => { setSelected(type === "global" ? { type } : { type, id: id! } as Selection); setTest(null); }}
         style={delay(step * STEP_MS)}
-        className={`${fx} block w-full min-w-0 cursor-pointer rounded-[10px] border ${ROLE_CLASS[role]} p-2.5 text-left transition-colors hover:border-brand-500/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40`}
+        className={`${fx} block w-full min-w-0 shrink-0 cursor-pointer rounded-[10px] border ${ROLE_CLASS[role]} p-2.5 text-left transition-colors hover:border-brand-500/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40`}
       >
         {children}
       </button>
@@ -333,7 +341,11 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
 
     return (
       <>
-        <p className="text-xs text-text-muted">Set by the <span className="font-semibold text-text-main">{route.layer === "system" ? "global" : route.layer}</span> layer</p>
+        <p className="text-xs text-text-muted">
+          {route.layer === "system"
+            ? <>Nothing is set — using the <span className="font-semibold text-text-main">system default</span></>
+            : <>Set by the <span className="font-semibold text-text-main">{route.layer}</span> layer</>}
+        </p>
         <div className="flex flex-wrap items-center gap-1.5">
           {chip(0, "person", <span className={blurClass}>{accountName(account)}</span>)}{sep}
           {chip(1, blocked ? "block" : usesProxy ? "vpn_lock" : "language", routeLabel(route))}{sep}
@@ -400,7 +412,7 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
     const row = (c: Connection) => (
       <li key={c.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
         <span className="flex min-w-0 items-center gap-2">
-          <ProviderIcon providerId={c.provider} size={16} className="shrink-0 rounded-[4px]" />
+          <ProviderIcon providerId={c.provider} size={16} className="shrink-0 rounded-[4px]" fallbackText={providerFallback(c.provider)} />
           <span className={`truncate text-text-main ${blurClass}`}>{accountName(c)}</span>
         </span>
         <span className="shrink-0 text-text-muted">{routeLabel(resolveAccount(c))}</span>
@@ -435,7 +447,7 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
     if (s.type === "account" && selAccount) {
       kind = "Account";
       title = <span className={blurClass}>{accountName(selAccount)}</span>;
-      icon = <ProviderIcon providerId={selAccount.provider} size={20} className="rounded-[4px]" />;
+      icon = <ProviderIcon providerId={selAccount.provider} size={20} className="rounded-[4px]" fallbackText={providerFallback(selAccount.provider)} />;
       const value = accountSetting(selAccount) || INHERIT;
       control = <Select aria-label="Account proxy" placeholder="Choose a proxy" disabled={saving} value={value}
         options={optionsFor(routeLabel(resolveProvider(selAccount.provider)), value === LEGACY)}
@@ -443,7 +455,7 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
     } else if (s.type === "provider") {
       kind = "Provider";
       title = `Every ${providerName(s.id, connections)} account`;
-      icon = <ProviderIcon providerId={s.id} size={20} className="rounded-[4px]" />;
+      icon = <ProviderIcon providerId={s.id} size={20} className="rounded-[4px]" fallbackText={providerFallback(s.id)} />;
       control = <Select aria-label="Provider proxy" placeholder="Choose a proxy" disabled={saving} value={providerSetting(s.id) || INHERIT}
         options={optionsFor(routeLabel(resolveGlobal()))}
         onChange={(e) => saveProvider(s.id, e.target.value)} />;
@@ -486,38 +498,56 @@ export default function ProxyRoutingCard({ proxyPools, poolsLoaded, poolsError =
   return (
     <Card title="Proxy routing" subtitle="Accounts inherit from their provider, and providers from Global. Click any block to change it." icon="layers">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div key={animKey}>
+        <div key={animKey} className="min-w-0">
+          {providerIds.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="relative min-w-[200px] max-w-xs flex-1">
+                <span className="material-symbols-outlined pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-text-muted">search</span>
+                <input
+                  type="search"
+                  aria-label="Filter providers or accounts"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter providers or accounts..."
+                  className="w-full rounded-[8px] border border-border-subtle bg-bg py-1.5 pl-8 pr-3 text-xs text-text-main placeholder:text-text-muted focus:border-brand-500/50 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+              <span className="text-[11px] text-text-muted">
+                Showing {visibleProviderIds.length} of {providerIds.length} provider{providerIds.length === 1 ? "" : "s"}
+              </span>
+            </div>
+          )}
           <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-            <span>Accounts</span><span>Most specific wins</span>
+            <span>Accounts ↓ Provider ↓ Global</span><span>Most specific wins</span>
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-x-3 gap-y-4">
-            {providerIds.map((pid) => {
+          <div className="flex gap-3 overflow-x-auto pb-2 pt-0.5">
+            {visibleProviderIds.length === 0 && search.trim() ? (
+              <div className="flex w-full items-center justify-center rounded-[10px] border border-dashed border-border-subtle py-10 text-xs text-text-muted">
+                No providers or accounts match &ldquo;{search.trim()}&rdquo;.
+              </div>
+            ) : visibleProviderIds.map((pid) => {
               const accs = connections.filter((c) => c.provider === pid);
-              const shown = expanded[pid] ? accs : accs.slice(0, MAX_ACCOUNTS);
               const upLit = (selAccount?.provider === pid && !!selRoute && LAYER_INDEX[selRoute.layer] >= 1) || accs.some((c) => governedIds.has(c.id));
               const downLit = (selAccount?.provider === pid && !!selRoute && LAYER_INDEX[selRoute.layer] === 2) || (sel.type === "global" && !providerSetting(pid));
               return (
-                <div key={pid} className="flex min-w-0 flex-col">
-                  <div className="flex flex-1 flex-col justify-end gap-2">
-                    {shown.map((c) => node("account", c.id, 0, <>
-                      <p className={`truncate text-xs font-medium text-text-main ${blurClass}`}>{accountName(c)}</p>
-                      <div className="mt-1 flex h-5 min-w-0 items-center gap-1">
-                        {valueLine(accountSetting(c), resolveAccount(c))}
-                        {sharesWith(c).length > 0 && (
-                          <span className={`material-symbols-outlined shrink-0 text-[14px] ${TONE.warn}`} title={`Shares its proxy with ${sharesWith(c).length} other ${providerName(c.provider, connections)} account${sharesWith(c).length === 1 ? "" : "s"}`}>warning</span>
-                        )}
-                      </div>
-                    </>))}
-                    {accs.length > MAX_ACCOUNTS && (
-                      <button type="button" onClick={() => setExpanded((e) => ({ ...e, [pid]: !e[pid] }))} className="text-left text-[11px] text-text-muted hover:text-text-main">
-                        {expanded[pid] ? "Show fewer" : `+${accs.length - MAX_ACCOUNTS} more`}
-                      </button>
-                    )}
+                <div key={pid} className="flex w-[160px] shrink-0 flex-col">
+                  <div className="flex flex-1 flex-col justify-end">
+                    <div className="flex max-h-[210px] flex-col gap-2 overflow-y-auto pr-0.5">
+                      {accs.map((c) => node("account", c.id, 0, <>
+                        <p className={`truncate text-xs font-medium text-text-main ${blurClass}`}>{accountName(c)}</p>
+                        <div className="mt-1 flex h-5 min-w-0 items-center gap-1">
+                          {valueLine(accountSetting(c), resolveAccount(c))}
+                          {sharesWith(c).length > 0 && (
+                            <span className={`material-symbols-outlined shrink-0 text-[14px] ${TONE.warn}`} title={`Shares its proxy with ${sharesWith(c).length} other ${providerName(c.provider, connections)} account${sharesWith(c).length === 1 ? "" : "s"}`}>warning</span>
+                          )}
+                        </div>
+                      </>))}
+                    </div>
                   </div>
                   {arrow(upLit, 0)}
                   {node("provider", pid, 1, <>
                     <div className="flex min-w-0 items-center gap-2">
-                      <ProviderIcon providerId={pid} size={16} className="shrink-0 rounded-[4px]" />
+                      <ProviderIcon providerId={pid} size={16} className="shrink-0 rounded-[4px]" fallbackText={providerFallback(pid)} />
                       <p className="truncate text-xs font-semibold text-text-main">{providerName(pid, connections)}</p>
                     </div>
                     <div className="mt-1 flex h-5 min-w-0 items-center">{valueLine(providerSetting(pid), resolveProvider(pid))}</div>
