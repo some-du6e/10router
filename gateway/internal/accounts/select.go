@@ -109,12 +109,25 @@ func providerOverride(s Settings, provider string) *jsjson.Object {
 
 var truthyOr = jsjson.Or
 
+func isSoonestResetProvider(provider string) bool {
+	switch provider {
+	case "claude", "codex", "antigravity", "grok-cli":
+		return true
+	}
+	return false
+}
+
 // Strategy is the provider's fallbackStrategy: its own, else Global, else
-// fill-first. Only fill-first and round-robin are served natively.
+// soonest-reset for supported providers (fill-first for others). Only
+// fill-first and round-robin are served natively.
 func Strategy(s Settings, provider string) (string, error) {
 	own, _ := providerOverride(s, provider).Get("fallbackStrategy")
 	global, _ := s.Get("fallbackStrategy")
-	v := truthyOr(own, truthyOr(global, "fill-first"))
+	defaultStrategy := "fill-first"
+	if isSoonestResetProvider(provider) {
+		defaultStrategy = "soonest-reset"
+	}
+	v := truthyOr(own, truthyOr(global, defaultStrategy))
 	str, ok := v.(string)
 	switch {
 	case !ok:

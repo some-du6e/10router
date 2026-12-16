@@ -37,7 +37,7 @@ export default function ProfilePage() {
   const [langOpen, setLangOpen] = useState(false);
   const [shutdownOpen, setShutdownOpen] = useState(false);
   const [isShuttingDown, setIsShuttingDown] = useState(false);
-  const [settings, setSettings] = useState({ fallbackStrategy: "fill-first" });
+  const [settings, setSettings] = useState({ fallbackStrategy: "soonest-reset" });
   const [loading, setLoading] = useState(true);
   const [passwords, setPasswords] = useState({ current: "", new: "", confirm: "" });
   const [passStatus, setPassStatus] = useState({ type: "", message: "" });
@@ -1580,13 +1580,13 @@ export default function ProfilePage() {
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm sm:text-base">Account routing</p>
                 <p className="text-xs sm:text-sm text-text-muted">
-                  {settings.fallbackStrategy === "soonest-reset" ? SOONEST_RESET_HINT : "Choose how requests are assigned to available accounts"}
+                  {(settings.fallbackStrategy || "soonest-reset") === "soonest-reset" ? SOONEST_RESET_HINT : "Choose how requests are assigned to available accounts"}
                 </p>
               </div>
               <Select
                 aria-label="Account routing"
                 options={ACCOUNT_ROUTING_OPTIONS}
-                value={settings.fallbackStrategy || "fill-first"}
+                value={settings.fallbackStrategy || "soonest-reset"}
                 onChange={(e) => updateFallbackStrategy(e.target.value)}
                 disabled={loading}
                 className="w-40 sm:w-48 shrink-0"
@@ -1700,7 +1700,7 @@ export default function ProfilePage() {
             <p className="text-xs text-text-muted italic pt-2 border-t border-border/50">
               {settings.fallbackStrategy === "round-robin"
                 ? `Currently distributing requests across all available accounts with ${settings.stickyRoundRobinLimit || 3} calls per account.`
-                : settings.fallbackStrategy === "soonest-reset"
+                : (settings.fallbackStrategy || "soonest-reset") === "soonest-reset"
                   ? "Currently preferring the soonest quota reset for Claude, Codex, Antigravity and Grok CLI. Other providers use priority order."
                   : "Currently using accounts in priority order (Fill First)."}
               {settings.comboStrategy === "round-robin"
