@@ -92,6 +92,8 @@ describe("soonest reset ranking", () => {
       blockedUntil: Date.parse(hours(12)), weeklyReset: Date.parse(hours(12)),
     });
     expect(routing.getResetState("grok-cli", { "Monthly included": quota(48) }).weeklyReset).toBe(Date.parse(hours(48)));
+    expect(routing.getResetState("grok-cli", { "Monthly included": quota(48, 100), "On-demand": quota(48, 10) }).blockedUntil).toBe(0);
+    expect(routing.getResetState("grok-cli", { "Weekly SuperGrok": quota(12, 100), Prepaid: { used: 0, total: 50, remainingPercentage: 100, resetAt: null } }).blockedUntil).toBe(0);
   });
 
   it("waits until all exhausted windows reset, then stops blocking on past snapshots", () => {

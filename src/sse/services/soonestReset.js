@@ -72,6 +72,9 @@ export function getResetState(provider, quotas, model, now = Date.now()) {
   let weekly;
   let session;
   let modelWeekly;
+  let hasAlternateBalance = false;
+  const isExhausted = (quota) => Boolean(quota && (quota.remaining === 0 || quota.remainingPercentage === 0 ||
+    (Number.isFinite(quota.used) && Number.isFinite(quota.total) && quota.total > 0 && quota.used >= quota.total)));
   if (provider === "codex") {
     const prefix = model?.toLowerCase().includes("spark") ? "spark_" : "";
     weekly = quotas?.[`${prefix}weekly`];
@@ -88,17 +91,17 @@ export function getResetState(provider, quotas, model, now = Date.now()) {
     session = group ? quotas?.[`${group}_session`] : null;
   } else if (provider === "grok-cli") {
     weekly = quotas?.["Weekly SuperGrok"] || quotas?.["Monthly included"] || quotas?.["On-demand"] || quotas?.Credits;
+    hasAlternateBalance = [quotas?.["On-demand"], quotas?.Prepaid, quotas?.Credits]
+      .some((quota) => quota && quota !== weekly && !isExhausted(quota));
   }
   const futureReset = (quota) => {
     const reset = quota?.resetAt ? new Date(quota.resetAt).getTime() : NaN;
     return Number.isFinite(reset) && reset > now && !quota.unlimited ? reset : Infinity;
   };
   const windows = [weekly, session, modelWeekly];
-  const blockedUntil = windows.reduce((until, quota) => {
+  const blockedUntil = hasAlternateBalance ? 0 : windows.reduce((until, quota) => {
     const reset = futureReset(quota);
-    const exhausted = quota && (quota.remaining === 0 || quota.remainingPercentage === 0 ||
-      (Number.isFinite(quota.used) && Number.isFinite(quota.total) && quota.total > 0 && quota.used >= quota.total));
-    return exhausted && reset !== Infinity ? Math.max(until, reset) : until;
+    return isExhausted(quota) && reset !== Infinity ? Math.max(until, reset) : until;
   }, 0);
   return {
     blockedUntil,
