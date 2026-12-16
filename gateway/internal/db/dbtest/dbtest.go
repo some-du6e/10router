@@ -22,7 +22,7 @@ type Options struct {
 	// Driver is recorded as _meta.dbDriver ("better-sqlite3" when empty, "-"
 	// for none).
 	Driver string
-	// SchemaVersion is _meta.schemaVersion (6 when 0, none when negative).
+	// SchemaVersion is _meta.schemaVersion (7 when 0, none when negative).
 	SchemaVersion int
 	// JournalMode is the file's journal mode ("wal" when empty).
 	JournalMode string
@@ -63,7 +63,7 @@ func New(t testing.TB, o Options) (string, *sql.DB) {
 	Exec(t, node, SchemaSQL(t))
 	version := o.SchemaVersion
 	if version == 0 {
-		version = 6
+		version = 7
 	}
 	if version > 0 {
 		Exec(t, node, `INSERT INTO _meta(key, value) VALUES('schemaVersion', ?)`, fmt.Sprint(version))

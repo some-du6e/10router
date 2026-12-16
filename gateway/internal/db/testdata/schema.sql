@@ -13,7 +13,7 @@ CREATE INDEX IF NOT EXISTS idx_pp_status ON proxyPools(testStatus);
 CREATE TABLE IF NOT EXISTS notificationChannels (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, isActive INTEGER DEFAULT 1, data TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_nc_active ON notificationChannels(isActive);
 CREATE INDEX IF NOT EXISTS idx_nc_type ON notificationChannels(type);
-CREATE TABLE IF NOT EXISTS apiKeys (id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, name TEXT, machineId TEXT, isActive INTEGER DEFAULT 1, limitHold INTEGER, createdAt TEXT NOT NULL, budgetUsd REAL, allowedModels TEXT, expiresAt TEXT, spentUsd REAL DEFAULT 0, spendOffsetUsd REAL DEFAULT 0, spendResetAt TEXT, requestCount INTEGER DEFAULT 0, lastUsedAt TEXT, ownerManagementKeyId TEXT, disabledBy TEXT, expiresAtSetBy TEXT);
+CREATE TABLE IF NOT EXISTS apiKeys (id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, name TEXT, machineId TEXT, isActive INTEGER DEFAULT 1, limitHold INTEGER, createdAt TEXT NOT NULL, budgetUsd REAL, allowedModels TEXT, expiresAt TEXT, spentUsd REAL DEFAULT 0, spendOffsetUsd REAL DEFAULT 0, spendResetAt TEXT, requestCount INTEGER DEFAULT 0, lastUsedAt TEXT, ownerManagementKeyId TEXT, disabledBy TEXT, expiresAtSetBy TEXT, holderView TEXT);
 CREATE INDEX IF NOT EXISTS idx_ak_key ON apiKeys(key);
 CREATE INDEX IF NOT EXISTS idx_ak_owner ON apiKeys(ownerManagementKeyId);
 CREATE TABLE IF NOT EXISTS managementKeys (id TEXT PRIMARY KEY, name TEXT NOT NULL, keyHash TEXT UNIQUE NOT NULL, keyPrefix TEXT NOT NULL, scopes TEXT NOT NULL, isActive INTEGER DEFAULT 1, expiresAt TEXT, createdAt TEXT NOT NULL, lastUsedAt TEXT);

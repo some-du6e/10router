@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { deleteApiKey, getApiKeyById } from "@/lib/localDb";
 import { parseKeyLimitsInput } from "@/shared/utils/apiKeyLimits.js";
 import { updateApiKeyAs } from "@/lib/db/repos/managementKeysRepo.js";
+import { holderViewInputError, parseHolderView } from "@/shared/utils/keyHolderView.js";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,8 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: "isActive must be true or false" }, { status: 400 });
     }
     const limits = parseKeyLimitsInput(body);
+    const viewError = body.holderView === undefined ? null : holderViewInputError(body.holderView);
+    if (viewError) limits.errors.push(viewError);
     if (limits.errors.length) {
       return NextResponse.json({ error: limits.errors.join("; "), errors: limits.errors }, { status: 400 });
     }
@@ -48,6 +51,8 @@ export async function PUT(request, { params }) {
     // null is meaningful here: it clears the override so the key follows the
     // global limit-hold setting again.
     if (limitHold !== undefined) updateData.limitHold = limitHold === null ? null : !!limitHold;
+    // null shows the holder everything, as for a key made before the setting.
+    if (body.holderView !== undefined) updateData.holderView = parseHolderView(body.holderView);
 
     // Records the dashboard as the one that turned the key off or set its
     // expiry, in the same transaction, so a management key can't undo it.

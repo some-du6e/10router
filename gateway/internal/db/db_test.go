@@ -94,7 +94,7 @@ func TestGuard(t *testing.T) {
 		{"sql.js", dbtest.Options{Driver: "sql.js"}, "sql.js"},
 		{"no driver recorded", dbtest.Options{Driver: "-"}, "no database driver"},
 		{"an unknown driver", dbtest.Options{Driver: "duckdb"}, `"duckdb"`},
-		{"a newer schema", dbtest.Options{SchemaVersion: 7}, "schema version 7 is newer than this gateway knows (6)"},
+		{"a newer schema", dbtest.Options{SchemaVersion: 8}, "schema version 8 is newer than this gateway knows (7)"},
 		{"no schema version", dbtest.Options{SchemaVersion: -1}, "no schema version"},
 		{"a missing column", dbtest.Options{Drop: []string{"apiKeys.allowedModels"}}, "table apiKeys has no column allowedModels"},
 		{"rollback journal", dbtest.Options{JournalMode: "delete"}, "delete journal mode"},
@@ -125,7 +125,7 @@ func TestGuardAcceptsExtraTablesAndColumns(t *testing.T) {
 }
 
 func TestBuiltManifestMatchesTheDoc(t *testing.T) {
-	if Built.SchemaVersion != 6 || len(Built.Tables) != 11 {
+	if Built.SchemaVersion != 7 || len(Built.Tables) != 11 {
 		t.Fatalf("manifest: %+v", Built)
 	}
 	// The scopes loadKV reads are the manifest's (which Node's test holds to CONFIG_KV_SCOPES).

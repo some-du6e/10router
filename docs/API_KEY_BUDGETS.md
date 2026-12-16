@@ -13,7 +13,10 @@ A key with none of them set works exactly as keys did before limits existed.
 
 ## Setting limits
 
-In the dashboard, click the tune icon on a key's row. Or call the keys API
+In the dashboard, set them when you create the key (Create Key asks which
+models it can use, and won't create it until you pick some or choose "Every
+model"), or later with the tune icon on a key's row. A key with no model
+limit shows an amber "Every model" badge on its row. Or call the keys API
 (dashboard login required):
 
 ```bash
@@ -28,7 +31,11 @@ curl -X PUT http://localhost:20128/api/keys/<id> \
   allows every model.
 - `expiresAt`: any date `Date` can parse, stored as ISO 8601. `null` removes it.
 - `resetSpend: true`: starts the key back at $0 against its budget.
+- `holderView`: what the key's holder may see; see [What the key holder
+  sees](#what-the-key-holder-sees).
 
+`POST /api/keys` takes the same fields (all but `resetSpend`) with `name`, so a
+key can be created with its limits.
 Invalid values get a `400` with the reason, and nothing is saved.
 
 **Top up** a key by raising its budget. **Reset spend** records the key's
@@ -188,6 +195,11 @@ for `gpt-x`) stays in only when the list allows its full id or has a bare
 `openai-gpt-x`. When none is left, the bare id routes as if no auto combo had
 formed (on the Codex ingress, a 403 `model_not_allowed`).
 
+The dashboard's models field adds bare ids only, so a key keeps every
+provider serving each model, and its auto combos stay whole. A
+provider-prefixed entry (typed by hand, or added by the older picker) limits
+the key to that provider and shrinks the auto combo to it.
+
 On the Codex ingress (`/backend-api/codex`), a `cx/<id>` entry also lets the
 client send the bare `<id>`: the ingress routes a bare id that such a key may
 not use straight to Codex as `cx/<id>`, and that is what the list checks. On
@@ -277,7 +289,53 @@ curl http://localhost:20128/v1/key -H "Authorization: Bearer $KEY"
 ```
 
 `limit`, `limit_remaining` are `null` for a key with no budget. `x-api-key`
-works in place of `Authorization: Bearer`.
+works in place of `Authorization: Bearer`. Every answer carries
+`holder_view`, and leaves out what the key's owner hid (next section).
+
+## The key holder page: `/key`
+
+Someone you gave a key to can open `/key` on your router, paste the key and see
+its budget as one big bar, whether it's running low or used up, and
+copy-paste setup for Claude Code, Codex and other OpenAI-compatible apps,
+limited to the models the key may use. The page needs no dashboard login: the
+key is the credential, checked through `GET /v1/key` and `GET /v1/models`.
+
+The key stays in the tab's memory only: nothing is stored, and a reload asks
+for it again. A link can carry it in the fragment, `/key#key=sk-…`, which
+browsers never send to the server; the page reads it once and wipes it from
+the address bar.
+
+## What the key holder sees
+
+Each key has a `holderView`, set in the Limits dialog ("What the key holder
+sees") or through the keys API:
+
+```json
+{ "budget": "percent", "hide": ["name", "requests"] }
+```
+
+- `budget`: `dollars` (everything, as before), `percent` (the share left, never
+  a dollar amount), `status` (one word: `ok`, `low`, `exhausted`, `uncapped`)
+  or `hidden` (nothing but whether it's used up, since a refused request says
+  that anyway).
+- `hide`: parts to leave out. `name`, `requests` and `last_used` drop
+  `name`, `requests` and `last_used_at`; `expiry` drops `expires_at`;
+  `low_warning` and `models` only change the page. `allowed_models` is always
+  sent, because `GET /v1/models` lists the same models and setup needs them.
+
+The server applies it, not the page: `GET /v1/key` drops the hidden fields,
+and with the budget not in dollars it drops `limit`, `usage`,
+`limit_remaining` and `lifetime_usage`, adding `budget_status` (and, for
+`percent`, `limit_used_fraction`), so an OpenRouter-style client doesn't read
+a missing `limit` as "no budget". Refusals follow it too: the `402` names the
+dollar amounts only with `dollars`, and an expired key's `401` leaves out the
+date when `expiry` is hidden.
+
+Keys created in the dashboard start with dollars, the name, the expiry and
+the Models tile, and hide the low warning, request count and last use. Keys
+made before the setting existed, by a management key, or with
+`"holderView": null` have none and show everything, so nothing already
+reading their `GET /v1/key` loses a field.
 
 ## Dashboard
 
