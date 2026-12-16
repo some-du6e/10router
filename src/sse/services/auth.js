@@ -14,7 +14,7 @@ import { planCanServeModel } from "@/shared/utils/planCapability.js";
 import { SPREAD_NOTE } from "@/shared/utils/connectionStatus.js";
 import { endSpreadProbe } from "./spreadLeases.js";
 import { getAntigravityQuotaCache, getAntigravityQuotaForModel } from "./antigravityQuota.js";
-import { getRoutingQuotas, getResetState, pickSoonestReset } from "./soonestReset.js";
+import { getRoutingQuotas, getResetState, pickSoonestReset, SOONEST_RESET_PROVIDERS } from "./soonestReset.js";
 import * as log from "../utils/logger.js";
 import { getNextAccountReset, PROVIDER_RESET_PREFIX, extractProviderMessage } from "./accountFailureSummary.js";
 import { isLimitError, isCapacityError } from "open-sse/utils/limitHold.js";
@@ -559,7 +559,10 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
 
     const settings = await getSettings();
     const providerOverride = (settings.providerStrategies || {})[providerId] || {};
-    const strategy = providerOverride.fallbackStrategy || settings.fallbackStrategy || "soonest-reset";
+    const requestedStrategy = providerOverride.fallbackStrategy || settings.fallbackStrategy || "soonest-reset";
+    const strategy = requestedStrategy === "soonest-reset" && !SOONEST_RESET_PROVIDERS.includes(providerId)
+      ? "fill-first"
+      : requestedStrategy;
     const routingQuotas = strategy === "soonest-reset" ? getRoutingQuotas(providerId, connections) : new Map();
     const resetStates = new Map(connections.map(c => [c.id, getResetState(providerId, routingQuotas.get(c.id), model)]));
 
