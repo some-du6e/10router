@@ -1,8 +1,18 @@
 import { getClaudeUsage } from "open-sse/services/usage/claude.js";
 import { getCodexUsage } from "open-sse/services/usage/codex.js";
+import { getAntigravityUsage } from "open-sse/services/usage/google.js";
+import { getGrokCliUsage } from "open-sse/services/usage/grok-cli.js";
+import { getModelUpstreamId } from "open-sse/config/providerModels.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 
-const FETCHERS = { claude: getClaudeUsage, codex: getCodexUsage };
+const FETCHERS = {
+  claude: (connection, proxy) => getClaudeUsage(connection.accessToken, proxy),
+  codex: (connection, proxy) => getCodexUsage(connection.accessToken, proxy),
+  antigravity: (connection, proxy) => getAntigravityUsage(connection.accessToken, connection.providerSpecificData, proxy),
+  "grok-cli": (connection, proxy) => getGrokCliUsage(connection.accessToken, connection.providerSpecificData, proxy),
+};
+
+export const SOONEST_RESET_PROVIDERS = Object.keys(FETCHERS);
 const REFRESH_MS = 60_000;
 const MAX_AGE_MS = 300_000;
 const TIMEOUT_MS = 15_000;
@@ -35,7 +45,7 @@ export function getRoutingQuotas(provider, connections) {
     let timer;
     const fetch = async () => {
       const proxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {}, connection.provider);
-      return fetchUsage(connection.accessToken, proxy);
+      return fetchUsage(connection, proxy);
     };
     Promise.race([
       fetch(),
@@ -62,6 +72,9 @@ export function getResetState(provider, quotas, model, now = Date.now()) {
   let weekly;
   let session;
   let modelWeekly;
+  let hasAlternateBalance = false;
+  const isExhausted = (quota) => Boolean(quota && (quota.remaining === 0 || quota.remainingPercentage === 0 ||
+    (Number.isFinite(quota.used) && Number.isFinite(quota.total) && quota.total > 0 && quota.used >= quota.total)));
   if (provider === "codex") {
     const prefix = model?.toLowerCase().includes("spark") ? "spark_" : "";
     weekly = quotas?.[`${prefix}weekly`];
@@ -71,17 +84,24 @@ export function getResetState(provider, quotas, model, now = Date.now()) {
     session = quotas?.["session (5h)"];
     const family = model?.toLowerCase().match(/(?:^|[-/])(opus|sonnet|haiku)(?:-|$)/)?.[1];
     modelWeekly = family ? quotas?.[`weekly ${family} (7d)`] : null;
+  } else if (provider === "antigravity" && model) {
+    const id = `${model} ${getModelUpstreamId("antigravity", model) || ""}`.toLowerCase();
+    const group = id.includes("gemini") ? "gemini" : /claude|gpt/.test(id) ? "claude_gpt" : null;
+    weekly = group ? quotas?.[`${group}_weekly`] : null;
+    session = group ? quotas?.[`${group}_session`] : null;
+  } else if (provider === "grok-cli") {
+    weekly = quotas?.["Weekly SuperGrok"] || quotas?.["Monthly included"] || quotas?.["On-demand"] || quotas?.Credits;
+    hasAlternateBalance = [quotas?.["On-demand"], quotas?.Prepaid, quotas?.Credits]
+      .some((quota) => quota && quota !== weekly && !isExhausted(quota));
   }
   const futureReset = (quota) => {
     const reset = quota?.resetAt ? new Date(quota.resetAt).getTime() : NaN;
     return Number.isFinite(reset) && reset > now && !quota.unlimited ? reset : Infinity;
   };
   const windows = [weekly, session, modelWeekly];
-  const blockedUntil = windows.reduce((until, quota) => {
+  const blockedUntil = hasAlternateBalance ? 0 : windows.reduce((until, quota) => {
     const reset = futureReset(quota);
-    const exhausted = quota && (quota.remaining === 0 || quota.remainingPercentage === 0 ||
-      (Number.isFinite(quota.used) && Number.isFinite(quota.total) && quota.total > 0 && quota.used >= quota.total));
-    return exhausted && reset !== Infinity ? Math.max(until, reset) : until;
+    return isExhausted(quota) && reset !== Infinity ? Math.max(until, reset) : until;
   }, 0);
   return {
     blockedUntil,
