@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  claude: vi.fn(), codex: vi.fn(), antigravity: vi.fn(), proxy: vi.fn(), connections: vi.fn(), settings: vi.fn(),
+  claude: vi.fn(), codex: vi.fn(), antigravity: vi.fn(), grokCli: vi.fn(), proxy: vi.fn(), connections: vi.fn(), settings: vi.fn(),
 }));
 vi.mock("open-sse/services/usage/claude.js", () => ({ getClaudeUsage: mocks.claude }));
 vi.mock("open-sse/services/usage/codex.js", () => ({ getCodexUsage: mocks.codex }));
 vi.mock("open-sse/services/usage/google.js", () => ({ getAntigravityUsage: mocks.antigravity }));
+vi.mock("open-sse/services/usage/grok-cli.js", () => ({ getGrokCliUsage: mocks.grokCli }));
 vi.mock("@/lib/network/connectionProxy", () => ({
   resolveConnectionProxyConfig: mocks.proxy, pickProxyPoolId: vi.fn(),
 }));
@@ -83,6 +84,16 @@ describe("soonest reset ranking", () => {
     expect(routing.getResetState("antigravity", quotas, null)).toMatchObject({ blockedUntil: 0, weeklyReset: Infinity });
   });
 
+  it("reads Grok CLI weekly or billing-period quotas", () => {
+    expect(routing.getResetState("grok-cli", { "Weekly SuperGrok": quota(24) })).toMatchObject({
+      blockedUntil: 0, weeklyReset: Date.parse(hours(24)), sessionReset: Infinity,
+    });
+    expect(routing.getResetState("grok-cli", { "Weekly SuperGrok": quota(12, 100) })).toMatchObject({
+      blockedUntil: Date.parse(hours(12)), weeklyReset: Date.parse(hours(12)),
+    });
+    expect(routing.getResetState("grok-cli", { "Monthly included": quota(48) }).weeklyReset).toBe(Date.parse(hours(48)));
+  });
+
   it("waits until all exhausted windows reset, then stops blocking on past snapshots", () => {
     const quotas = { weekly: quota(24, 100), session: quota(2, 100) };
     expect(routing.getResetState("codex", quotas).blockedUntil).toBe(Date.parse(hours(24)));
@@ -133,6 +144,15 @@ describe("background quota reads", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.antigravity).toHaveBeenCalledExactlyOnceWith("token", { projectId: "p1" }, expect.objectContaining({ connectionProxyUrl: "http://proxy:8080" }));
     expect(routing.getRoutingQuotas("antigravity", agy).get("a")).toEqual({ gemini_weekly: quota(24) });
+  });
+
+  it("passes Grok CLI its provider data along with the proxy", async () => {
+    const grok = [{ id: "a", accessToken: "token", providerSpecificData: { teamId: "t1" } }];
+    mocks.grokCli.mockResolvedValue({ quotas: { "Weekly SuperGrok": quota(24) } });
+    routing.getRoutingQuotas("grok-cli", grok);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.grokCli).toHaveBeenCalledExactlyOnceWith("token", { teamId: "t1" }, expect.objectContaining({ connectionProxyUrl: "http://proxy:8080" }));
+    expect(routing.getRoutingQuotas("grok-cli", grok).get("a")).toEqual({ "Weekly SuperGrok": quota(24) });
   });
 
   it("offers soonest reset exactly for the providers it can read quotas for", async () => {

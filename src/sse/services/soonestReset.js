@@ -1,6 +1,7 @@
 import { getClaudeUsage } from "open-sse/services/usage/claude.js";
 import { getCodexUsage } from "open-sse/services/usage/codex.js";
 import { getAntigravityUsage } from "open-sse/services/usage/google.js";
+import { getGrokCliUsage } from "open-sse/services/usage/grok-cli.js";
 import { getModelUpstreamId } from "open-sse/config/providerModels.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 
@@ -8,6 +9,7 @@ const FETCHERS = {
   claude: (connection, proxy) => getClaudeUsage(connection.accessToken, proxy),
   codex: (connection, proxy) => getCodexUsage(connection.accessToken, proxy),
   antigravity: (connection, proxy) => getAntigravityUsage(connection.accessToken, connection.providerSpecificData, proxy),
+  "grok-cli": (connection, proxy) => getGrokCliUsage(connection.accessToken, connection.providerSpecificData, proxy),
 };
 
 export const SOONEST_RESET_PROVIDERS = Object.keys(FETCHERS);
@@ -84,6 +86,8 @@ export function getResetState(provider, quotas, model, now = Date.now()) {
     const group = id.includes("gemini") ? "gemini" : /claude|gpt/.test(id) ? "claude_gpt" : null;
     weekly = group ? quotas?.[`${group}_weekly`] : null;
     session = group ? quotas?.[`${group}_session`] : null;
+  } else if (provider === "grok-cli") {
+    weekly = quotas?.["Weekly SuperGrok"] || quotas?.["Monthly included"] || quotas?.["On-demand"] || quotas?.Credits;
   }
   const futureReset = (quota) => {
     const reset = quota?.resetAt ? new Date(quota.resetAt).getTime() : NaN;

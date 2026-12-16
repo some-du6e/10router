@@ -4,9 +4,9 @@ export const ACCOUNT_ROUTING_OPTIONS = [
   { value: "soonest-reset", label: "Soonest reset" },
 ];
 
-export const SOONEST_RESET_PROVIDER_IDS = ["claude", "codex", "antigravity"];
+export const SOONEST_RESET_PROVIDER_IDS = ["claude", "codex", "antigravity", "grok-cli"];
 
-export const SOONEST_RESET_HINT = "Use Claude, Codex and Antigravity accounts whose weekly quota resets soonest, then their session reset. Keeps existing session affinity. Uses account priority while quota data is unavailable.";
+export const SOONEST_RESET_HINT = "Use Claude, Codex, Antigravity and Grok CLI accounts whose weekly quota resets soonest, then their session reset. Keeps existing session affinity. Uses account priority while quota data is unavailable.";
 
 export function providerRoutingOptions(provider) {
   return [
