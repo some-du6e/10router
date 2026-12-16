@@ -19,6 +19,10 @@ on:
       - "src/app/api/models/test/ping.js"
       - "src/app/api/providers/*/requests/route.ts"
       - "src/app/(dashboard)/dashboard/endpoint/**"
+      - "src/app/key/**"
+      - "src/shared/utils/keyHolderView.ts"
+      - "tests/unit/key-holder-view*.test.js"
+      - "tests/unit/key-allowlist-catalog.test.js"
       - "src/app/(dashboard)/dashboard/accounts/*/ActivityChart.js"
       - "src/app/(dashboard)/dashboard/media-providers/**"
       - "docs/API_KEY_BUDGETS.md"
@@ -65,6 +69,10 @@ jobs:
           unit/api-key-budgets-migration.test.js
           unit/api-key-budgets-spend.test.js
           unit/api-key-budgets-drain.test.js
+          unit/key-holder-view.test.js
+          unit/key-holder-view-migration.test.js
+          unit/key-allowlist-catalog.test.js
+          unit/gateway-db-manifest.test.js
           unit/stream-abort-usage.test.js
           unit/stream-floor-wiring.test.js
           unit/db-migration-chain.test.js
@@ -97,6 +105,13 @@ jobs:
           src/app/api/v1beta/models/route.js
           src/lib/db/repos/apiKeysRepo.js
           src/lib/db/migrations/005-api-key-budgets.js
+          src/lib/db/migrations/007-key-holder-view.js
+          src/shared/utils/keyHolderView.ts
+          src/app/key
+          "src/app/(dashboard)/dashboard/endpoint/components/KeyModelsField.tsx"
+          "src/app/(dashboard)/dashboard/endpoint/components/HolderViewField.tsx"
+          "src/app/(dashboard)/dashboard/endpoint/components/CreateKeyModal.tsx"
+          "src/app/(dashboard)/dashboard/endpoint/components/allowlistCatalog.ts"
           src/lib/db/schema.js
           src/lib/db/index.js
           src/app/api/v1/key/route.js

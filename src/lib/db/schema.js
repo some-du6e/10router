@@ -126,6 +126,10 @@ export const TABLES = {
       // dashboard's choice. NULL with the key off (or an expiry set) reads as the dashboard.
       disabledBy: "TEXT",
       expiresAtSetBy: "TEXT",
+      // What the key's holder may see (migration 007), JSON { budget, hide }.
+      // NULL shows everything, as for every key made before the setting.
+      // See src/shared/utils/keyHolderView.ts.
+      holderView: "TEXT",
     },
     indexes: [
       "CREATE INDEX IF NOT EXISTS idx_ak_key ON apiKeys(key)",

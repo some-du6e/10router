@@ -104,6 +104,24 @@ describe("auto combos", () => {
     await expect(ctx.resolveAutoCombo("openai-gpt-x")).resolves.toEqual(["cx/gpt-x", "ctso/openai-gpt-x"]);
   });
 
+  it("serves a bare id from resellers' :free variants too, free variant first within a billing set", async () => {
+    const ctx = await setup(
+      ["gl/zhipu/glm-5.3:free", "mine/glm-5.3", "mine/glm-5.3:free", "cx/glm-5.3-free-ish"],
+      [...SUBS, { provider: "openai-compatible-chat-gl", prefix: "gl" }, { provider: "openai-compatible-chat-mine", prefix: "mine" }],
+      { autoComboBlockedBilling: [] },
+    );
+
+    await expect(ctx.resolveAutoCombo("glm-5.3")).resolves.toEqual(["gl/zhipu/glm-5.3:free", "mine/glm-5.3:free", "mine/glm-5.3"]);
+    await expect(ctx.resolveAutoCombo("glm-5.3:free")).resolves.toEqual(["gl/zhipu/glm-5.3:free", "mine/glm-5.3:free"]);
+    expect(ctx.getAutoComboCatalogMatches("glm-5.3").map((m) => m.id)).toEqual(["gl/zhipu/glm-5.3:free", "mine/glm-5.3", "mine/glm-5.3:free"]);
+  });
+
+  it("keeps blocked billing sets blocked for :free variants", async () => {
+    const ctx = await setup(["gl/glm-5.3:free", "kr/glm-5.3"], [...SUBS, { provider: "openai-compatible-chat-gl", prefix: "gl" }]);
+
+    await expect(ctx.resolveAutoCombo("glm-5.3")).resolves.toEqual(["kr/glm-5.3"]);
+  });
+
   it("strips openai- only as a prefix", async () => {
     const ctx = await setup(["ctso/gpt-openai-x", "cx/gpt-x"], [...SUBS, { provider: "openai-compatible-chat-x", prefix: "ctso" }], { autoComboBlockedBilling: [] });
 

@@ -6,16 +6,25 @@ import { Modal, Button, Input, ConfirmModal } from "@/shared/components";
 import { budgetState } from "@/shared/utils/apiKeyLimits.js";
 import { fmtUsdExact, isoToLocalInput, localInputToIso, buildKeyLimitsPayload } from "./keyFormat";
 import StatusAlert from "./StatusAlert";
-import ModelAllowlistField from "./ModelAllowlistField";
+import KeyModelsField, { allowlistFor, modelsProblem } from "./KeyModelsField";
+import HolderViewField from "./HolderViewField";
+import { effectiveView, sameView } from "@/shared/utils/keyHolderView.js";
 
 /**
- * Edit one key's limits: budget, allowed models, expiry, and reset its spend.
+ * Edit one key's limits: budget, allowed models, expiry, what its holder
+ * sees, and reset its spend.
  * Mount it per key (key={apiKey.id}) while open; the form starts from the
  * key's saved limits. Saves through PUT /api/keys/[id]; onSaved gets the updated key.
  */
 export default function KeyLimitsModal({ apiKey, onClose, onSaved, requireApiKey }) {
   const [budget, setBudget] = useState(apiKey.budgetUsd === null || apiKey.budgetUsd === undefined ? "" : String(apiKey.budgetUsd));
+  // No allowlist is "Every model", shown as a choice rather than an empty list.
+  const [modelsMode, setModelsMode] = useState(apiKey.allowedModels?.length ? "some" : "all");
   const [models, setModels] = useState(apiKey.allowedModels || []);
+  const [modelsError, setModelsError] = useState("");
+  // A key made before the setting has none saved (null) and shows everything.
+  const savedView = effectiveView(apiKey.holderView);
+  const [view, setView] = useState(savedView);
   const [expiry, setExpiry] = useState(isoToLocalInput(apiKey.expiresAt));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -45,10 +54,18 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved, requireApiKey
       setError("Expiry is not a valid date.");
       return;
     }
+    const problem = modelsProblem(modelsMode, models);
+    if (problem) {
+      setModelsError(problem);
+      return;
+    }
     setSaving(true);
     setError("");
     try {
-      const key = await put(buildKeyLimitsPayload({ budget: trimmed, models, expiry, savedExpiresAt: apiKey.expiresAt }));
+      const payload = buildKeyLimitsPayload({ budget: trimmed, models: allowlistFor(modelsMode, models) || [], expiry, savedExpiresAt: apiKey.expiresAt });
+      // Only a change is saved, so opening an older key's dialog doesn't give it a setting.
+      if (!sameView(view, savedView)) payload.holderView = view;
+      const key = await put(payload);
       onSaved(key);
       onClose();
     } catch (e) {
@@ -102,14 +119,11 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved, requireApiKey
             </div>
           </div>
 
-          <ModelAllowlistField
-            label="Allowed models"
-            value={models}
-            onChange={setModels}
-            emptyText="Every model. Add one to allow only the models listed."
-            placeholder="Model id, alias or combo (e.g. claude-opus-5-5)"
-            hint="A bare id allows that model from any provider. An alias or combo is allowed when everything it points to is. If Codex uses this key, apply its settings again on the CLI Tools page after changing this list."
-            pickerTitle="Allow models"
+          <KeyModelsField
+            mode={modelsMode}
+            picked={models}
+            error={modelsError}
+            onChange={(mode, picked) => { setModelsMode(mode); setModels(picked); setModelsError(""); }}
           />
 
           <Input
@@ -119,6 +133,8 @@ export default function KeyLimitsModal({ apiKey, onClose, onSaved, requireApiKey
             onChange={(e) => setExpiry(e.target.value)}
             hint="Leave empty for a key that never expires."
           />
+
+          <HolderViewField view={view} onChange={setView} legacy={!apiKey.holderView} />
 
           {error && <StatusAlert status={{ type: "error", message: error }} />}
 
