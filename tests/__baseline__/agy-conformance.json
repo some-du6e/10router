@@ -1,6 +1,6 @@
 {
-  "_comment": "Captured from the real Google Antigravity CLI (agy 1.5.20) so drift in the OAuth contract fails a test instead of silently breaking sign-in or changing the client fingerprint Google sees. Refresh deliberately, one field at a time.",
-  "capturedFrom": "agy 1.5.20 (linux_amd64, sha512 18f3e9fde2aa605762b1b0950915fa6675ec19c2fbc207119ef20b1e8ff02ff6a85e5c7b90e3db44004127dc32bd0b5da717284624d339b7c559a143a30f2f4c)",
+  "_comment": "Captured from the real Google Antigravity CLI (agy 1.5.25) so drift in the OAuth contract fails a test instead of silently breaking sign-in or changing the client fingerprint Google sees. Refresh deliberately, one field at a time.",
+  "capturedFrom": "agy 1.5.25 (linux_amd64, sha512 3afb779fca0cb93075a58dc5a1629f8ed60fd4a9d9c956ced0deeabd5afbdf70ef22e660e7fc02eeeebefbd9c21f1c34dc0bf2e03b7a7b3a2bf4d948dddd6616)",
   "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
   "tokenUrl": "https://oauth2.googleapis.com/token",
   "userInfoUrl": "https://www.googleapis.com/oauth2/v1/userinfo",

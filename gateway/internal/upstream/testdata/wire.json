@@ -2429,8 +2429,12 @@
    }
   ],
   "savedBetas": {
-   "connection": null,
-   "node": null
+   "connection": [
+    "interleaved-thinking-2025-05-14"
+   ],
+   "node": [
+    "interleaved-thinking-2025-05-14"
+   ]
   }
  },
  {

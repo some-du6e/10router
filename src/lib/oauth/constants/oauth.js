@@ -99,6 +99,9 @@ export const KIMI_CODING_CONFIG = KIMI_CONFIG;
 // KiloCode OAuth Configuration (Custom Device Auth Flow)
 export const KILOCODE_CONFIG = { ...PROVIDER_OAUTH["kilocode"] };
 
+// Vercel Token Pass (Vercel OAuth device flow, fx's public client)
+export const VERCEL_TOKEN_PASS_CONFIG = { ...PROVIDER_OAUTH["vercel-token-pass"] };
+
 // Cline OAuth Configuration (Local Callback Flow via app.cline.bot)
 export const CLINE_CONFIG = { ...PROVIDER_OAUTH["cline"] };
 
@@ -210,4 +213,5 @@ export const PROVIDERS = {
   TRAE: "trae",
   WINDSURF: "windsurf",
   ZED: "zed",
+  VERCEL_TOKEN_PASS: "vercel-token-pass",
 };

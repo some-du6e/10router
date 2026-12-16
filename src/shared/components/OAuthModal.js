@@ -295,6 +295,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         "kilocode",
         "qoder",
         "grok-cli",
+        "vercel-token-pass",
       ];
       if (deviceCodeProviders.includes(provider) || (provider === "codex" && codexMethod === "device")) {
         cancelSignIn();

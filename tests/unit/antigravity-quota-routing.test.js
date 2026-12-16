@@ -312,4 +312,24 @@ describe("Antigravity quota-aware routing", () => {
     // treats cached 0% as exhausted).
     expect(getAntigravityQuotaCache().get("ag-optimistic")?.[MODEL]?.remainingPercentage).toBe(90);
   });
+
+  it("matches bare Antigravity aliases against their upstream model quota entry", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-26T00:00:00.000Z"));
+    mocks.getAntigravityUsage.mockResolvedValue({ quotas: {
+      "gemini-4-neon-high": { remainingPercentage: 0, resetAt: FUTURE_RESET },
+    } });
+
+    try {
+      await expect(handleAntigravityQuotaError("ag-alias", 429, "gemini-4-neon", "token", {}))
+        .resolves.toBe(Date.parse(FUTURE_RESET));
+      mocks.getProviderConnections.mockResolvedValue([{ id: "ag-alias", email: "a@example.com", isActive: true }]);
+      await expect(getProviderCredentials("antigravity", null, "gemini-4-neon")).resolves.toMatchObject({
+        allRateLimited: true,
+        retryAfter: FUTURE_RESET,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

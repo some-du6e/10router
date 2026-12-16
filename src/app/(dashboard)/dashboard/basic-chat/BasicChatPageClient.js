@@ -134,8 +134,7 @@ function normalizeLiveModel(model, connection) {
     : model?.name || model?.displayName || rawId;
 
   let requestModel = rawId;
-  const isCompatible = isOpenAICompatibleProvider(connection.provider) || isAnthropicCompatibleProvider(connection.provider);
-  if (isCompatible && !rawId.includes("/")) {
+  if (!rawId.startsWith(`${connection.provider}/`)) {
     requestModel = `${connection.provider}/${rawId}`;
   }
 
@@ -267,24 +266,32 @@ export default function BasicChatPageClient() {
         const liveResults = await Promise.all(
           connections.map(async (connection) => {
             try {
-              const response = await fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" });
+              const response = await fetch(`/api/providers/${connection.id}/models?cached=1`, { cache: "no-store" });
               const data = await response.json().catch(() => ({}));
-              if (!response.ok) return { connection, models: [] };
+              if (!response.ok) return { connection, models: [], source: null };
               const models = parseProviderModelsPayload(data)
                 .map((model) => normalizeLiveModel(model, connection))
                 .filter(Boolean);
-              return { connection, models };
+              return { connection, models, source: data.source || null };
             } catch {
-              return { connection, models: [] };
+              return { connection, models: [], source: null };
             }
           })
         );
 
+        const liveByProvider = new Map();
         for (const result of liveResults) {
+          if (result.models.length === 0) continue;
           const providerId = result.connection.provider || result.connection.id;
+          if (!liveByProvider.has(providerId)) liveByProvider.set(providerId, []);
+          liveByProvider.get(providerId).push(...result.models);
+        }
+
+        for (const [providerId, liveList] of liveByProvider.entries()) {
           const group = providerMap.get(providerId);
           if (!group) continue;
-          group.models.push(...result.models);
+          // Prefer discovered models over static seeds when live/models.dev returned a catalog.
+          group.models = liveList;
         }
 
         const normalized = Array.from(providerMap.values())

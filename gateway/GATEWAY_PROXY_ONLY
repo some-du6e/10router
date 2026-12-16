@@ -6,3 +6,9 @@
 # path, so any listed one, or any name that isn't a package, keeps that whole
 # route proxied to Node until the port catches up (docs/GO_GATEWAY.md, Risks).
 # Lines starting with # are comments.
+claudeprep
+route
+clientauth
+combo
+accounts
+upstream

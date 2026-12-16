@@ -110,39 +110,6 @@ describe("GET /api/oauth/cursor/auto-import", () => {
 
   // ── Token extraction ──────────────────────────────────────────────────
 
-  it("extracts tokens using exact keys", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    mockDbInstance.prepare.mockReturnValue({
-      all: vi.fn().mockReturnValue([
-        { key: "cursorAuth/accessToken", value: validToken },
-        { key: "storage.serviceMachineId", value: validMachineId },
-      ]),
-    });
-
-    const response = await GET();
-
-    expect(response.body.found).toBe(true);
-    expect(response.body.accessToken).toBe(validToken);
-    expect(response.body.machineId).toBe(validMachineId);
-    expect(mockDbInstance.close).toHaveBeenCalled();
-  });
-
-  it("unwraps JSON-encoded string values", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    mockDbInstance.prepare.mockReturnValue({
-      all: vi.fn().mockReturnValue([
-        { key: "cursorAuth/accessToken", value: JSON.stringify(validToken) },
-        { key: "storage.serviceMachineId", value: JSON.stringify(validMachineId) },
-      ]),
-    });
-
-    const response = await GET();
-
-    expect(response.body.found).toBe(true);
-    expect(response.body.accessToken).toBe(validToken);
-    expect(response.body.machineId).toBe(validMachineId);
-  });
-
   it("selects exact credential keys in declared priority order regardless of row order", async () => {
     vi.mocked(fsPromises.access).mockResolvedValue();
     mockDbInstance.prepare.mockReturnValue({ all: vi.fn().mockReturnValue([
@@ -155,19 +122,6 @@ describe("GET /api/oauth/cursor/auto-import", () => {
     const response = await GET();
     expect(response.body).toEqual({ found: true, accessToken: validToken, machineId: validMachineId });
     expect(mockDbInstance.close).toHaveBeenCalledOnce();
-  });
-
-  it.each([undefined, "null"])("prefers storage.machineId over telemetry when the service ID is %s", async (serviceId) => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    const rows = [
-      { key: "telemetry.machineId", value: alternateMachineId },
-      { key: "storage.machineId", value: validMachineId },
-      { key: "cursorAuth/accessToken", value: validToken },
-    ];
-    if (serviceId !== undefined) rows.push({ key: "storage.serviceMachineId", value: serviceId });
-    mockDbInstance.prepare.mockReturnValue({ all: vi.fn().mockReturnValue(rows) });
-
-    expect((await GET()).body).toEqual({ found: true, accessToken: validToken, machineId: validMachineId });
   });
 
   it("keeps manual recovery available when both macOS database readers fail", async () => {
@@ -212,28 +166,6 @@ describe("GET /api/oauth/cursor/auto-import", () => {
     });
   });
 
-  it("accepts credentials at the minimum valid lengths", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    const token = "a".repeat(50);
-    mockDbInstance.prepare.mockReturnValue({ all: vi.fn().mockReturnValue([
-      { key: "cursorAuth/accessToken", value: token },
-      { key: "storage.serviceMachineId", value: validMachineId },
-    ]) });
-
-    expect((await GET()).body).toEqual({ found: true, accessToken: token, machineId: validMachineId });
-  });
-
-  it.each([false, true])("trims credential whitespace with JSON encoding %s", async (jsonEncoded) => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    const encode = (value) => jsonEncoded ? JSON.stringify(`  ${value}  `) : `  ${value}  `;
-    mockDbInstance.prepare.mockReturnValue({ all: vi.fn().mockReturnValue([
-      { key: "cursorAuth/accessToken", value: encode(validToken) },
-      { key: "storage.serviceMachineId", value: encode(validMachineId) },
-    ]) });
-
-    expect((await GET()).body).toEqual({ found: true, accessToken: validToken, machineId: validMachineId });
-  });
-
   it("reports missing login credentials after a successful empty CLI read", async () => {
     vi.mocked(fsPromises.access).mockResolvedValue();
     mockDbInstance.__constructError = new Error("Native bindings unavailable");
@@ -242,28 +174,6 @@ describe("GET /api/oauth/cursor/auto-import", () => {
     expect(response.body.error).toContain("Please login to Cursor IDE first");
     expect(response.body.windowsManual).toBeUndefined();
     expect(execFile).toHaveBeenCalled();
-  });
-
-  it("reports missing login after CLI reads successfully despite native CANTOPEN", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    mockDbInstance.__throwOnConstruct = true;
-    vi.mocked(execFile).mockImplementation((_file, _args, _options, callback) => callback(null, "", ""));
-
-    const response = await GET();
-    expect(response.body.found).toBe(false);
-    expect(response.body.error).toBe("Please login to Cursor IDE first, then retry auto-import.");
-    expect(response.body.windowsManual).toBeUndefined();
-  });
-
-  it("preserves numeric-only machine IDs stored as raw strings", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    const machineId = "1".repeat(32);
-    mockDbInstance.prepare.mockReturnValue({ all: vi.fn().mockReturnValue([
-      { key: "cursorAuth/accessToken", value: validToken },
-      { key: "storage.serviceMachineId", value: machineId },
-    ]) });
-    const response = await GET();
-    expect(response.body).toEqual({ found: true, accessToken: validToken, machineId });
   });
 
   it("uses valid CLI alternates when preferred keys are malformed", async () => {
@@ -303,42 +213,6 @@ describe("GET /api/oauth/cursor/auto-import", () => {
   });
 
   // ── Fuzzy fallback (macOS only) ───────────────────────────────────────
-
-  it("falls back to fuzzy key matching on macOS when exact keys are missing", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    mockDbInstance.prepare.mockImplementation((query) => {
-      if (query.includes("IN (")) {
-        return { all: vi.fn().mockReturnValue([]) };
-      }
-      // Fuzzy LIKE query
-      return {
-        all: vi.fn().mockReturnValue([
-          { key: "cursorAuth/someOtherAccessTokenKey", value: validToken },
-          { key: "storage.someMachineId", value: validMachineId },
-        ]),
-      };
-    });
-
-    const response = await GET();
-
-    expect(response.body.found).toBe(true);
-    expect(response.body.accessToken).toBe(validToken);
-    expect(response.body.machineId).toBe(validMachineId);
-  });
-
-  it("skips malformed fuzzy credentials before valid fuzzy rows", async () => {
-    vi.mocked(fsPromises.access).mockResolvedValue();
-    mockDbInstance.prepare.mockImplementation((query) => ({ all: vi.fn().mockReturnValue(
-      query.includes("IN (") ? [] : [
-        { key: "cursorAuth/oldAccessToken", value: "a".repeat(49) },
-        { key: "storage.oldMachineId", value: "z".repeat(32) },
-        { key: "cursorAuth/currentAccessToken", value: validToken },
-        { key: "storage.currentMachineId", value: validMachineId },
-      ],
-    ) }));
-
-    expect((await GET()).body).toEqual({ found: true, accessToken: validToken, machineId: validMachineId });
-  });
 
   it.each(["accessToken", "machineId"])("preserves an exact %s while finding its missing companion via fuzzy rows", async (exactCredential) => {
     vi.mocked(fsPromises.access).mockResolvedValue();

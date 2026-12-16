@@ -31,6 +31,31 @@ export async function refreshXaiToken(refreshToken, log) {
   }, log);
 }
 
+export function resolveClaudeRefreshScope(credentials) {
+  const stored = credentials?.providerSpecificData?.scopes;
+  if (Array.isArray(stored) && stored.length > 0) return stored.join(" ");
+  if (typeof credentials?.scope === "string" && credentials.scope.trim()) return credentials.scope.trim();
+  // Omit scope when none is stored (RFC 6749 §6): legacy tokens may not hold newly added scopes.
+  return "";
+}
+
+export function parseClaudeRefreshMetadata(tokens) {
+  if (!tokens || typeof tokens !== "object") return {};
+  const psd = {};
+  if (tokens.account?.uuid) psd.accountUuid = tokens.account.uuid;
+  if (tokens.organization?.uuid) psd.organizationUuid = tokens.organization.uuid;
+  if (typeof tokens.refresh_token_expires_in === "number" && tokens.refresh_token_expires_in > 0) {
+    psd.refreshTokenExpiresAt = new Date(Date.now() + tokens.refresh_token_expires_in * 1000).toISOString();
+  }
+  if (typeof tokens.scope === "string" && tokens.scope.trim()) {
+    psd.scopes = tokens.scope.trim().split(/\s+/).filter(Boolean);
+  }
+  const extra = {};
+  if (tokens.scope) extra.scope = tokens.scope;
+  if (Object.keys(psd).length > 0) extra.providerSpecificData = psd;
+  return extra;
+}
+
 // Per-provider refresh variants for the generic path. Keys not listed fall back
 // to the default form-encoded OAuth2 refresh with client_id + client_secret.
 const REFRESH_PROFILES = {
@@ -39,6 +64,11 @@ const REFRESH_PROFILES = {
     includeClientSecret: false,
     url: () => OAUTH_ENDPOINTS.anthropic.token,
     dedupKey: "claude",
+    extraBody: (creds) => {
+      const scope = resolveClaudeRefreshScope(creds);
+      return scope ? { scope } : {};
+    },
+    parse: parseClaudeRefreshMetadata,
   },
   github: {
     url: () => OAUTH_ENDPOINTS.github.token,
@@ -58,7 +88,7 @@ function resolveRefreshUrl(provider, config, profile) {
   return config?.refreshUrl || PROVIDER_OAUTH[provider]?.tokenUrl || null;
 }
 
-function buildRefreshBody(profile, config, refreshToken) {
+function buildRefreshBody(profile, config, refreshToken, credentials) {
   const fmt = profile?.bodyFormat === "json" ? "json" : "form";
   const includeSecret = profile?.includeClientSecret === undefined
     ? true
@@ -69,13 +99,14 @@ function buildRefreshBody(profile, config, refreshToken) {
     grant_type: "refresh_token",
     refresh_token: refreshToken,
     client_id: config.clientId,
+    ...(profile?.extraBody ? (profile.extraBody(credentials, config) || {}) : {}),
   };
   if (includeSecret && config.clientSecret) payload.client_secret = config.clientSecret;
   if (fmt === "json") return { format: "json", body: JSON.stringify(payload) };
   return { format: "form", body: new URLSearchParams(payload) };
 }
 
-export async function refreshAccessToken(provider, refreshToken, credentials, log) {
+export async function refreshAccessToken(provider, refreshToken, credentials, log, proxyOptions = null) {
   const config = PROVIDERS[provider];
   const profile = REFRESH_PROFILES[provider] || {};
   const url = resolveRefreshUrl(provider, config, profile);
@@ -94,13 +125,16 @@ export async function refreshAccessToken(provider, refreshToken, credentials, lo
 
   return dedupRefresh(dedupKey, refreshToken, async () => {
   try {
-    const { format: bodyFormat, body } = buildRefreshBody(profile, config, refreshToken);
+    const { format: bodyFormat, body } = buildRefreshBody(profile, config, refreshToken, credentials);
     const headers = {
       "Content-Type": bodyFormat === "json" ? "application/json" : "application/x-www-form-urlencoded",
       Accept: "application/json",
       ...(profile.extraHeaders ? (profile.extraHeaders(credentials, config) || {}) : {}),
     };
-    const response = await fetch(url, { method: "POST", headers, body });
+    // A caller holding the account's proxy route (model discovery's 401 retry)
+    // passes it so the refresh leaves the same way; others keep global fetch.
+    const init = { method: "POST", headers, body };
+    const response = proxyOptions ? await proxyAwareFetch(url, init, proxyOptions) : await fetch(url, init);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -187,9 +221,13 @@ export async function refreshClineToken(refreshToken, log) {
   }, log);
 }
 
-// Claude OAuth: JSON body, client_id only. Delegate to refreshAccessToken("claude", ...).
-export async function refreshClaudeOAuthToken(refreshToken, log) {
-  return refreshAccessToken("claude", refreshToken, {}, log);
+// Claude OAuth: JSON body, client_id + scope. Delegate to refreshAccessToken("claude", ...).
+// Supports both (refreshToken, log) and (refreshToken, credentials, log).
+export async function refreshClaudeOAuthToken(refreshToken, credentialsOrLog, maybeLog) {
+  const isLogOnly = credentialsOrLog && typeof credentialsOrLog.info === "function" && maybeLog === undefined;
+  const credentials = isLogOnly ? {} : (credentialsOrLog || {});
+  const log = isLogOnly ? credentialsOrLog : maybeLog;
+  return refreshAccessToken("claude", refreshToken, credentials, log);
 }
 
 export async function refreshGoogleToken(refreshToken, clientId, clientSecret, log, proxyOptions = null) {

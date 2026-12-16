@@ -11,14 +11,88 @@ import { stripUnsupportedParams } from "../translator/concerns/paramSupport.js";
 import { relaxForcedToolChoiceForThinking, relaxForcedChatToolChoiceForClaude } from "../translator/concerns/toolChoice.js";
 import { FORMATS } from "../translator/formats.js";
 import {
-  betaFlagsKey, dropFirstPartyBetas, dropFirstPartyFieldsWithoutBeta, filterBetaHeaders, isAnthropicApiUrl, parseRejectedBetas, sentBetas, stripBetaBodyFields, splitBetas,
+  betaFlagsKey, dropFirstPartyBetas, dropFirstPartyFieldsWithoutBeta, filterBetaHeaders, gaThinkingDisplayWithoutBeta, isAnthropicApiUrl, parseRejectedBetas, sentBetas, stripBetaBodyFields, splitBetas,
   BETA_HEADER_KEYS,
 } from "../utils/anthropicBeta.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
 import { installEndpointOverrides } from "../handlers/chatCore/endpointOverrides.js";
+import { resolveClaudeRefreshScope, parseClaudeRefreshMetadata } from "../services/tokenRefresh/providers.js";
 
 // Named-flag retries before the last-resort attempt with no anthropic-beta at all.
 const MAX_BETA_RETRIES = 1;
+
+// Persist the flags an endpoint rejected. A save failure is logged, never thrown:
+// it must not replace the error that ended the request.
+async function reportDroppedBetas(args, droppedBetas) {
+  try { await args.onBetasRejected?.(droppedBetas); }
+  catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
+}
+
+// Flags api.anthropic.com refused on the claude provider, per account and model,
+// for the life of this process. Claude Code does the same: it never writes a
+// refused flag to disk, so a restart tries it again. Third-party endpoints
+// save theirs on the connection instead (onBetasRejected).
+//
+// 1M context is the exception. Claude Code forgets a 1M refusal on /clear (a
+// new session id) and on a compaction (same session, history replaced by a
+// summary). So a 1M refusal is kept per Claude Code session, with the
+// conversation's longest length since; a shorter conversation in the same
+// session means it was compacted, and 1M is tried again.
+const CLAUDE_REFUSED_BETAS = new Map();
+const CLAUDE_REFUSED_MAX = 1000;
+const isContext1mBeta = (flag) => flag.startsWith("context-1m-");
+const claudeSessionId = (credentials) => credentials?._claudeSessionId
+  || credentials?.rawHeaders?.["x-claude-code-session-id"]
+  || credentials?.rawHeaders?.["X-Claude-Code-Session-Id"]
+  || "";
+const claudeRefusedKey = (credentials, model, session = "") =>
+  `${credentials?.connectionId || ""}\0${model || ""}\0${session}`;
+const messageCount = (body) => (Array.isArray(body?.messages) ? body.messages.length : 0);
+
+// entry.messages is the longest the conversation has been since the refusal,
+// so a compaction from 100 messages down to 60 counts even if 1M was refused
+// at 41.
+function refusedAt(key, messages) {
+  const entry = CLAUDE_REFUSED_BETAS.get(key);
+  if (!entry) return [];
+  if (messages < entry.messages) {
+    CLAUDE_REFUSED_BETAS.delete(key);
+    return [];
+  }
+  entry.messages = messages;
+  return [...entry.flags];
+}
+
+export function claudeRefusedBetas(credentials, model, body = null) {
+  const session = claudeSessionId(credentials);
+  return [...new Set([
+    ...refusedAt(claudeRefusedKey(credentials, model), 0),
+    ...(session ? refusedAt(claudeRefusedKey(credentials, model, session), messageCount(body)) : []),
+  ])];
+}
+
+function addRefused(key, flags, messages = 0) {
+  if (!flags.length) return;
+  const entry = CLAUDE_REFUSED_BETAS.get(key) || { flags: new Set(), messages };
+  for (const f of flags) entry.flags.add(f);
+  entry.messages = Math.max(entry.messages, messages);
+  CLAUDE_REFUSED_BETAS.delete(key);
+  CLAUDE_REFUSED_BETAS.set(key, entry);
+  if (CLAUDE_REFUSED_BETAS.size > CLAUDE_REFUSED_MAX) CLAUDE_REFUSED_BETAS.delete(CLAUDE_REFUSED_BETAS.keys().next().value);
+}
+
+function rememberClaudeRefusedBetas(credentials, model, flags, body = null) {
+  const session = claudeSessionId(credentials);
+  // Without a session id there is no session to scope 1M to; fall back to the
+  // account and model, like every other flag.
+  const perSession = session ? flags.filter(isContext1mBeta) : [];
+  addRefused(claudeRefusedKey(credentials, model), flags.filter((f) => !perSession.includes(f)));
+  addRefused(claudeRefusedKey(credentials, model, session), perSession, messageCount(body));
+}
+
+export function clearClaudeRefusedBetas() {
+  CLAUDE_REFUSED_BETAS.clear();
+}
 
 // The methods transformRequest and finalizeBody call on `this`.
 const BODY_HELPERS = ["applyJsonSchemaFallback", "targetFormat", "onMessagesPath"];
@@ -57,6 +131,7 @@ const HEADER_HOOKS = {
   kimiHeaders: (h, c) => Object.assign(h, buildKimiHeaders(c?.providerSpecificData?.deviceId)),
   clineHeaders: (h, c) => Object.assign(h, buildClineHeaders(c.apiKey || c.accessToken)),
   kilocodeOrg: (h, c) => { if (c.providerSpecificData?.orgId) h["X-Kilocode-OrganizationID"] = c.providerSpecificData.orgId; },
+  vercelGatewayTeam: (h, c) => { if (c.providerSpecificData?.teamId) h["x-vercel-ai-gateway-team"] = c.providerSpecificData.teamId; },
 };
 
 // Config-driven OAuth refresh grants — derived from registry oauth.refresh.
@@ -122,7 +197,11 @@ export class DefaultExecutor extends BaseExecutor {
         && transformed.stream_options?.include_usage !== true) {
         transformed = { ...transformed, stream_options: { ...(transformed.stream_options || {}), include_usage: true } };
       }
-      if (this.onMessagesPath(credentials)) {
+      // The claude provider's beta line is built in buildHeaders, so a flag it
+      // stops sending (learned in execute, or stripBeta) must take its body
+      // fields with it: Anthropic 400s on context_management without
+      // context-management-2025-06-27. Rebuilds on every retry.
+      if (this.onMessagesPath(credentials) || this.provider === "claude") {
         const psd = credentials?.providerSpecificData || {};
         transformed = stripBetaBodyFields({ ...transformed }, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true });
       }
@@ -150,7 +229,7 @@ export class DefaultExecutor extends BaseExecutor {
     const format = this.targetFormat(credentials);
     if (format === FORMATS.OPENAI) return relaxForcedChatToolChoiceForClaude(out, this.provider, out?.model);
     if (format !== FORMATS.CLAUDE) return out;
-    return relaxForcedToolChoiceForThinking(dropFirstPartyFieldsWithoutBeta(out, headers), this.provider);
+    return relaxForcedToolChoiceForThinking(gaThinkingDisplayWithoutBeta(dropFirstPartyFieldsWithoutBeta(out, headers), headers), this.provider);
   }
 
   // transformRequest (with its endpoint overrides) reads the connection's
@@ -251,6 +330,48 @@ export class DefaultExecutor extends BaseExecutor {
       headers["Anthropic-Beta"] = selectAnthropicBeta(model);
     }
 
+    // The claude provider builds its own beta line here rather than through the
+    // Messages-path block below, so drop what this endpoint has rejected before
+    // (learned in execute) for it too. Without this the retry re-sends the same
+    // flags and never converges. keepFirstParty: this line only ever goes to
+    // Anthropic's own host, where claude-code-20250219 is Claude Code's identity
+    // and was never rejected; only the learned flags come out.
+    if (this.provider === "claude") {
+      // Add the client's own flags to ours: Claude Code asks for 1M context
+      // (context-1m-*) and per-turn timing (timing-*) only through this header.
+      // A flag Anthropic refuses is learned and dropped by execute's retry.
+      const clientBeta = credentials?.rawHeaders?.["anthropic-beta"];
+      if (clientBeta) {
+        const key = BETA_HEADER_KEYS.find((k) => k in headers) || "Anthropic-Beta";
+        headers[key] = [...new Set([...splitBetas(headers[key]), ...splitBetas(clientBeta)])].join(",");
+      }
+      const psd = credentials?.providerSpecificData || {};
+      if (psd.droppedBetas?.length || psd.stripBeta === true) {
+        filterBetaHeaders(headers, { dropped: psd.droppedBetas, stripAll: psd.stripBeta === true, keepFirstParty: true });
+      }
+    }
+
+    // Align Claude Code session/prompt headers with metadata.user_id.session_id
+    // and x-anthropic-billing-header's cc_prompt_id when talking to Anthropic via OAuth.
+    const claudeToken = credentials?.accessToken || credentials?.apiKey || "";
+    if (
+      (this.provider === "claude" || (this.onMessagesPath(credentials) && this.talksToAnthropic(credentials))) &&
+      claudeToken.includes("sk-ant-oat")
+    ) {
+      const sessionId = credentials?._claudeSessionId
+        || credentials?.rawHeaders?.["x-claude-code-session-id"]
+        || credentials?.rawHeaders?.["X-Claude-Code-Session-Id"];
+      if (sessionId && !headers["X-Claude-Code-Session-Id"]) {
+        headers["X-Claude-Code-Session-Id"] = sessionId;
+      }
+      const promptId = credentials?._claudePromptId
+        || credentials?.rawHeaders?.["x-claude-code-prompt-id"]
+        || credentials?.rawHeaders?.["X-Claude-Code-Prompt-Id"];
+      if (promptId && !headers["x-claude-code-prompt-id"]) {
+        headers["x-claude-code-prompt-id"] = promptId;
+      }
+    }
+
     // Strip first-party Claude Code identity headers for non-Anthropic anthropic-compatible
     // upstreams (including an openai-compatible node routing a model to its Messages path).
     if (this.onMessagesPath(credentials)) {
@@ -312,8 +433,11 @@ export class DefaultExecutor extends BaseExecutor {
   // sometimes a few at a time. Drop the named ones and retry (bounded), then as a
   // last resort send no beta header at all. Report what was learned.
   async execute(args) {
+    if (this.provider === "claude") args = this.withClaudeRefusedBetas(args);
     let result = await super.execute(args);
-    if (!this.onMessagesPath(args.credentials)) return result;
+    // Messages paths, plus the claude provider: it sends an Anthropic-Beta line
+    // of its own, so api.anthropic.com can reject a flag there too.
+    if (!this.onMessagesPath(args.credentials) && this.provider !== "claude") return result;
     const psd = args.credentials?.providerSpecificData || {};
     if (psd.stripBeta === true) return result;
 
@@ -332,21 +456,51 @@ export class DefaultExecutor extends BaseExecutor {
       args.log?.warn?.("BETA", `${this.provider} rejected anthropic-beta ${rejected.join(", ")}; retrying without${stripAll ? " any beta flags" : ""}`);
       result.response.body?.cancel?.().catch?.(() => {});
       const credentials = { ...args.credentials, providerSpecificData: { ...psd, droppedBetas, ...(stripAll ? { stripBeta: true } : {}) } };
-      result = await super.execute({ ...args, credentials });
+      try {
+        result = await super.execute({ ...args, credentials });
+      } catch (e) {
+        // The endpoint named these flags, then the retry itself died (network,
+        // cancellation). Save what we learned before the error escapes, or the
+        // next request sends them again.
+        await this.rememberRefusedBetas(args, droppedBetas, learned);
+        throw e;
+      }
     }
     if (!learned.length) return result;
     // The gateway named these itself, so they're worth remembering even if the
     // final attempt failed for another reason.
-    try { await args.onBetasRejected?.(droppedBetas); }
-    catch (e) { args.log?.warn?.("BETA", `could not save dropped flags: ${e.message}`); }
+    await this.rememberRefusedBetas(args, droppedBetas, learned);
     return { ...result, droppedBetas };
+  }
+
+  // claude: what this process already learned for this account and model joins
+  // the connection's own droppedBetas for this request.
+  withClaudeRefusedBetas(args) {
+    const known = claudeRefusedBetas(args.credentials, args.model, args.body);
+    if (!known.length) return args;
+    const psd = args.credentials?.providerSpecificData || {};
+    const droppedBetas = [...new Set([...(psd.droppedBetas || []), ...known])];
+    return { ...args, credentials: { ...args.credentials, providerSpecificData: { ...psd, droppedBetas } } };
+  }
+
+  // claude keeps refused flags in memory, as Claude Code does; every other
+  // endpoint saves them through onBetasRejected.
+  async rememberRefusedBetas(args, droppedBetas, learned) {
+    if (this.provider === "claude") {
+      rememberClaudeRefusedBetas(args.credentials, args.model, learned, args.body);
+      return;
+    }
+    await reportDroppedBetas(args, droppedBetas);
   }
 
   // Generic OAuth refresh for the common {grant_type, refresh_token, client_id[, ...]} shape.
   // grant = REFRESH_GRANTS[provider]; client creds resolved from PROVIDERS or this.config.
   refreshFromGrant(credentials, proxyOptions) {
     const grant = REFRESH_GRANTS[this.provider];
-    const params = { grant_type: "refresh_token", refresh_token: credentials.refreshToken, ...grant.params(this) };
+    const extra = this.provider === "claude"
+      ? (() => { const s = resolveClaudeRefreshScope(credentials); return s ? { scope: s } : {}; })()
+      : {};
+    const params = { grant_type: "refresh_token", refresh_token: credentials.refreshToken, ...grant.params(this), ...extra };
     return grant.encoding === "json"
       ? this.refreshWithJSON(grant.url(), params, proxyOptions)
       : this.refreshWithForm(grant.url(), params, proxyOptions);
@@ -365,7 +519,8 @@ export class DefaultExecutor extends BaseExecutor {
       clinepass: () => this.refreshCline(credentials.refreshToken, proxyOptions),
       kimi: () => this.refreshKimi(credentials, proxyOptions),
       "kimi-coding": () => this.refreshKimi(credentials, proxyOptions),
-      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions)
+      kilocode: () => this.refreshKilocode(credentials.refreshToken, proxyOptions),
+      "vercel-token-pass": () => this.refreshFromGrant(credentials, proxyOptions),
     };
 
     const refresher = refreshers[this.provider];
@@ -389,7 +544,13 @@ export class DefaultExecutor extends BaseExecutor {
     }, proxyOptions);
     if (!response.ok) return null;
     const tokens = await response.json();
-    return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token || body.refresh_token, expiresIn: tokens.expires_in };
+    const extra = this.provider === "claude" ? parseClaudeRefreshMetadata(tokens) : {};
+    return {
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token || body.refresh_token,
+      expiresIn: tokens.expires_in,
+      ...extra,
+    };
   }
 
   async refreshWithForm(url, params, proxyOptions = null) {

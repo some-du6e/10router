@@ -182,6 +182,17 @@ describe("Codex model catalog", () => {
 });
 
 describe("Codex's own models", () => {
+  it("preserves Astra audio metadata for routed models without breaking older clients", () => {
+    const models = [{ id: "gpt-6.3-astra" }];
+    const [entry] = buildCodexCatalog(models, codexModelsFor("0.177.3"));
+    expect(entry.input_modalities).toContain("audio");
+    expect(entry.model_messages).toEqual(bundled("gpt-6.3-astra").model_messages);
+    expect(getCapabilitiesForModel("infe", "octavi_t/gpt-6.3-astra").audioInput).toBe(true);
+    const [olderEntry] = buildCodexCatalog(models, codexModelsFor("0.137.0"), codexShapeFor("0.137.0"));
+    expect(decodeErrors(olderEntry, "0.137.0")).toEqual([]);
+    expect(olderEntry.input_modalities).not.toContain("audio");
+  });
+
   it("serve a ChatGPT-backed model with Codex's bundled metadata, with no Codex account connected", async () => {
     const body = await catalog("0.167.2");
     const entry = body.models.find((m) => m.slug === "cx/gpt-5.5");
@@ -340,9 +351,9 @@ describe("Codex's own models", () => {
   });
 
   it("treat a source build's 0.0.0, a missing version and an unreadable one like the newest Codex", async () => {
-    const newest = codexShapeFor("0.167.2");
+    const newest = codexShapeFor(CODEX_CATALOG_VERSION);
     expect(newest.slugs).toEqual(CODEX_BUNDLED_MODELS.map((m) => m.slug));
-    for (const version of ["0.0.0", null, "x1", "0.168.0"]) expect(codexShapeFor(version), String(version)).toEqual(newest);
+    for (const version of ["0.0.0", null, "x1", CODEX_CATALOG_VERSION]) expect(codexShapeFor(version), String(version)).toEqual(newest);
     expect(codexModelsFor("0.0.0").map((m) => m.supported_reasoning_levels)).toEqual(CODEX_BUNDLED_MODELS.map((m) => m.supported_reasoning_levels));
     const body = await catalog("0.0.0");
     expect(body.models.find((m) => m.slug === "cx/gpt-6-astra")?.model_messages).toEqual(bundled("gpt-6-astra").model_messages);

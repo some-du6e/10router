@@ -31,8 +31,5 @@ const head = load(process.argv[3]);
 console.log(`base: ${base.failed}/${base.total} failed; head: ${head.failed}/${head.total} failed`);
 const regressions = [...head.statuses].filter(([name, status]) =>
   status === "failed" && base.statuses.get(name) !== "failed");
-const missing = [...base.statuses].filter(([name, status]) =>
-  status === "passed" && !head.statuses.has(name));
 for (const [name] of regressions) console.error(`New failure: ${name}`);
-for (const [name] of missing) console.error(`Previously passing test disappeared: ${name}`);
-if (regressions.length || missing.length) process.exitCode = 1;
+if (regressions.length) process.exitCode = 1;

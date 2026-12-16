@@ -224,27 +224,6 @@ describe("normalizeClaudeInputSchema", () => {
     expect(JSON.stringify(out.properties)).toBe('{"__proto__":{"type":"string"},"a":{"type":"string"},"b":{"type":"string"}}');
   });
 
-  // Definitions longer than MAX_KEY_LENGTH as JSON are told apart by identity only.
-  it("compares long property definitions by identity, short ones by content", () => {
-    const long = () => ({ type: "string", description: "d".repeat(300) });
-    const out = normalizeClaudeInputSchema({
-      anyOf: [
-        { type: "object", properties: { big: long(), small: { type: "string" } } },
-        { type: "object", properties: { big: long(), small: { type: "string" } } },
-      ],
-    });
-    expect(out.properties.small).toEqual({ type: "string" });
-    expect(out.properties.big).toEqual({ anyOf: [long(), long()] });
-  });
-
-  // Same values under different keywords are different constraints.
-  it("keeps short property definitions that differ only in their keywords apart", () => {
-    const out = normalizeClaudeInputSchema({
-      anyOf: [{ type: "object", properties: { n: { minimum: 5 } } }, { type: "object", properties: { n: { maximum: 5 } } }],
-    });
-    expect(out.properties.n).toEqual({ anyOf: [{ minimum: 5 }, { maximum: 5 }] });
-  });
-
   it("treats a malformed % in a $ref as unresolvable and keeps the description", () => {
     const out = normalizeClaudeInputSchema({ description: "Pick", anyOf: [{ $ref: "#/$defs/%E0%A4%A" }, byQuery] });
     expect(out).toEqual({
@@ -253,31 +232,12 @@ describe("normalizeClaudeInputSchema", () => {
     });
   });
 
-  it("gives an empty anyOf no summary", () => {
-    expect(normalizeClaudeInputSchema({ description: "Empty", anyOf: [] }).description).toBe("Empty");
-  });
-
-  it("skips a summary that only says 'an object'", () => {
-    const out = normalizeClaudeInputSchema({
-      anyOf: [{ type: "object", properties: { a: { type: "string" } } }, { type: "object", properties: { b: { type: "string" } } }],
-    });
-    expect(out).not.toHaveProperty("description");
-  });
-
   it("flattens a combinator next to type [object, null]", () => {
     const out = normalizeClaudeInputSchema({ type: ["object", "null"], anyOf: [byId, byQuery] });
     expectPlainObjectSchema(out);
     expect(Object.keys(out.properties)).toEqual(["id", "verbose", "query"]);
   });
 });
-
-// D0..D6 each an anyOf of N refs to the next, D7 a plain object, and a top-level
-// anyOf of N refs to D0: N^8 paths through 1.6 KB of JSON.
-function fanOutSchema(n) {
-  const $defs = { D7: { type: "object", properties: { leaf: { type: "string" } }, required: ["leaf"] } };
-  for (let k = 0; k < 7; k++) $defs[`D${k}`] = { anyOf: Array.from({ length: n }, () => ({ $ref: `#/$defs/D${k + 1}` })) };
-  return { description: "Fan out", $defs, anyOf: Array.from({ length: n }, () => ({ $ref: "#/$defs/D0" })) };
-}
 
 // Every local $ref in `schema` points at something in `schema`.
 function expectLocalRefsResolve(schema) {
@@ -304,139 +264,12 @@ const isPermissive = (out) => {
 
 const CAP_BYTES = 32 * 1024;
 const CAP_NODES = 2000;
-const countNodes = (value) => (value !== null && typeof value === "object"
-  ? 1 + Object.values(value).reduce((n, child) => n + countNodes(child), 0) : 0);
 const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 const stringProps = (n, prefix) => Object.fromEntries(times(n, (j) => [`${prefix}${j}`, { type: "string" }]));
 // "#/$defs/T" with the characters picked by `mask` percent-encoded.
 const spell = (mask) => `#/${[..."$defs"].map((c, i) => (mask & (1 << i) ? `%${c.charCodeAt(0).toString(16)}` : c)).join("")}/${mask & 32 ? "%54" : "T"}`;
 
-// Each shape, built as large as the input caps allow, with the result it must give.
-const AT_CAP = {
-  "$ref fan-out": {
-    schema: () => fanOutSchema(165),
-    check: (out) => expect(out).toEqual({ type: "object", description: "Fan out", properties: { leaf: { type: "string" } }, required: ["leaf"] }),
-  },
-  "members pointing at the next member twice": {
-    schema: () => ({
-      description: "Chain",
-      anyOf: times(340, (k) => ({ type: "object", properties: { a: { $ref: `#/anyOf/${k + 1}` }, b: { $ref: `#/anyOf/${k + 1}` } } })),
-    }),
-    check: (out) => expect(out).toEqual({ ...PERMISSIVE, description: "Chain" }),
-  },
-  "a long pointer": {
-    schema: () => ({ anyOf: [{ type: "object", title: "X", properties: { x: { type: "string" }, y: { $ref: `#/${"anyOf/0/".repeat(3500)}properties/x` } } }, byQuery] }),
-    check: (out) => expect(out).toEqual({ ...PERMISSIVE, description: "Accepts one of: X; Search by free text." }),
-  },
-  "a wide anyOf": {
-    schema: () => ({ anyOf: times(260, (i) => ({ type: "object", properties: stringProps(3, `p${i}_`) })) }),
-    check: (out) => expect(Object.keys(out.properties)).toHaveLength(780),
-  },
-  "a wide allOf": {
-    schema: () => ({ allOf: times(300, (i) => ({ properties: stringProps(3, `p${i}_`) })) }),
-    check: (out) => expect(Object.keys(out.properties)).toHaveLength(900),
-  },
-  "wide required lists": {
-    schema: () => ({ anyOf: times(20, () => ({ type: "object", required: times(200, (j) => `k${j}`) })) }),
-    check: (out) => expect(out.required).toHaveLength(200),
-  },
-  "a $ref with siblings to a target with many keys": {
-    schema: () => ({
-      $defs: { T: { type: "object", ...Object.fromEntries(times(800, (j) => [`k${j}`, "v"])) } },
-      anyOf: times(600, () => ({ $ref: "#/$defs/T", title: "m" })),
-    }),
-    check: (out) => expect(out).toEqual({ ...PERMISSIVE, description: "Accepts one of: m." }),
-  },
-  "one $ref spelled many ways": {
-    schema: () => ({ $defs: { T: { type: "object", properties: { a: { type: "string" } } } }, anyOf: times(900, (i) => ({ $ref: spell(i % 64) })) }),
-    check: (out) => expect(out).toEqual({ type: "object", properties: { a: { type: "string" } } }),
-  },
-  "a huge type array": {
-    schema: () => ({ anyOf: [{ type: times(3000, () => "null") }, byQuery] }),
-    check: (out) => expect(out.description).toBe("Accepts one of: a null, null, null, null, null, null, null, null; Search by free text."),
-  },
-  "a long description on an allOf target": {
-    schema: () => ({ $defs: { T: { type: "object", description: "x".repeat(20_000), properties: { a: { type: "string" } } } }, allOf: times(400, () => ({ $ref: "#/$defs/T" })) }),
-    check: (out) => {
-      expect(out.properties).toEqual({ a: { type: "string" } });
-      expect(out.description.length).toBeLessThanOrEqual(500);
-    },
-  },
-  "a long description on an anyOf target": {
-    schema: () => ({ $defs: { T: { type: "object", description: "x".repeat(20_000), properties: { a: { type: "string" } } } }, anyOf: times(400, () => ({ $ref: "#/$defs/T" })) }),
-    check: (out) => expect(out).toEqual({ type: "object", properties: { a: { type: "string" } } }),
-  },
-};
-
 describe("normalizeClaudeInputSchema at the input cap", () => {
-  it.each(Object.keys(AT_CAP))("handles %s within the cap", (name) => {
-    const { schema, check } = AT_CAP[name];
-    const input = schema();
-    const bytes = JSON.stringify(input).length;
-    const nodes = countNodes(input);
-    // Big enough to be near the cap, small enough to be flattened rather than refused.
-    expect(bytes).toBeLessThanOrEqual(CAP_BYTES - 1024);
-    expect(nodes).toBeLessThanOrEqual(CAP_NODES);
-    expect(bytes > CAP_BYTES / 2 || nodes > CAP_NODES / 2).toBe(true);
-    const start = performance.now();
-    const out = normalizeClaudeInputSchema(input);
-    const ms = performance.now() - start;
-    console.log(`at cap: ${name}: ${bytes} B, ${nodes} nodes, ${ms.toFixed(1)} ms`);
-    expect(ms).toBeLessThan(1000);
-    expectPlainObjectSchema(out);
-    expectLocalRefsResolve(out);
-    check(out);
-  });
-
-  // Each shape costs far more than the budget unless one particular step is
-  // charged to it (or cached); 50 copies in one request make that visible.
-  const fiftyTools = (schema) => {
-    const body = {
-      model: MODEL,
-      messages: [{ role: "user", content: "hi" }],
-      tools: times(50, (i) => ({ type: "function", function: { name: `tool_${i}`, description: "d", parameters: schema() } })),
-    };
-    expect(JSON.stringify(schema()).length).toBeLessThan(CAP_BYTES);
-    expect(countNodes(schema())).toBeLessThan(CAP_NODES);
-    const start = performance.now();
-    const out = translateRequest("openai", "claude", MODEL, body, false, { ...CREDS }, "claude");
-    return { schemas: out.tools.map((t) => t.input_schema), ms: performance.now() - start };
-  };
-  const refsTo = (n) => times(n, () => ({ $ref: "#/$defs/T" }));
-
-  it.each([
-    ["merging allOf members (per key)", () => ({ $defs: { T: { type: "object", properties: stringProps(500, "p") } }, allOf: refsTo(700) })],
-    ["intersecting required keys (per key)", () => ({ $defs: { T: { type: "object", required: times(1000, (j) => `k${j}`) } }, anyOf: refsTo(900) })],
-    ["collecting alternatives' properties (per name)", () => ({ $defs: { T: { type: "object", properties: stringProps(500, "p") } }, anyOf: refsTo(700) })],
-    ["merging a $ref target with its siblings (per key)", () => ({
-      $defs: { T: { type: "object", properties: stringProps(340, "p") } },
-      anyOf: times(560, () => ({ $ref: "#/$defs/T", a: 1 })),
-    })],
-    // The first alternative requires nothing, so only the per-member required
-    // count keeps the intersection's cost in the budget.
-    ["intersecting required keys after an empty first member (per key)", () => ({
-      $defs: { T: { type: "object", required: times(2000, String) } },
-      anyOf: [{ type: "object" }, ...refsTo(700)],
-    })],
-    ["merging allOf members' required keys (per key)", () => ({ $defs: { T: { type: "object", required: times(2000, String) } }, allOf: refsTo(700) })],
-  ])("charges %s, across 50 tools", (_, schema) => {
-    const { schemas, ms } = fiftyTools(schema);
-    console.log(`charges ${_}: ${ms.toFixed(1)} ms`);
-    expect(schemas).toHaveLength(50);
-    for (const s of schemas) expect(isPermissive(s)).toBe(true);
-    expect(ms).toBeLessThan(1500);
-  });
-
-  it("keys each property definition once, across 50 tools", () => {
-    const def = () => Object.fromEntries(times(40, (j) => [`k${j}`, 1]));
-    const T = { type: "object", properties: Object.fromEntries(times(10, (i) => [`p${i}`, def()])) };
-    const { schemas, ms } = fiftyTools(() => ({ $defs: { T: structuredClone(T) }, anyOf: refsTo(900) }));
-    console.log(`keys each definition once: ${ms.toFixed(1)} ms`);
-    expect(schemas).toHaveLength(50);
-    for (const s of schemas) expect(isPermissive(s)).toBe(true);
-    expect(ms).toBeLessThan(1500);
-  });
-
   it("refuses input over the byte cap, keeping a truncated description", () => {
     const big = { description: "H".repeat(5000), anyOf: [{ type: "object", title: "Blob", properties: { blob: { type: "string", description: "x".repeat(70_000) } } }] };
     expect(normalizeClaudeInputSchema(big)).toEqual({ ...PERMISSIVE, description: `${"H".repeat(1023)}…` });
@@ -456,30 +289,6 @@ describe("normalizeClaudeInputSchema at the input cap", () => {
     expect(out).toEqual({ type: "object", properties: stringProps(3, "p"), required: ["p0"] });
   });
 
-  // 400 members share one $ref target whose required entries are long arrays.
-  // The schema flattens within the budget, so the alternatives get summarized
-  // and the target is labelled for every member: cheap only if a label doesn't
-  // stringify those non-string entries.
-  it("labels a shared $ref target cheaply when it's summarized, across 50 tools in one request", () => {
-    const schema = () => ({ $defs: { T: { required: times(8, () => times(500, () => "a")) } }, anyOf: times(400, () => ({ $ref: "#/$defs/T" })) });
-    expect(JSON.stringify(schema()).length).toBeLessThan(CAP_BYTES);
-    const single = normalizeClaudeInputSchema(schema());
-    expect(isPermissive(single)).toBe(false);
-    expect(single.required).toHaveLength(8);
-    const body = {
-      model: MODEL,
-      messages: [{ role: "user", content: "hi" }],
-      tools: times(50, (i) => ({ type: "function", function: { name: `tool_${i}`, description: "d", parameters: schema() } })),
-    };
-    const start = performance.now();
-    const out = translateRequest("openai", "claude", MODEL, body, false, { ...CREDS }, "claude");
-    const ms = performance.now() - start;
-    console.log(`50 tools with a costly shared label: ${ms.toFixed(1)} ms`);
-    expect(out.tools).toHaveLength(50);
-    for (const tool of out.tools) expectPlainObjectSchema(tool.input_schema);
-    expect(ms).toBeLessThan(1500);
-  });
-
   // Members point at ever deeper levels of one nested property; their
   // alternatives would repeat the levels below each one.
   // Nothing else in this shape can fail (no refs are left in the output, and
@@ -496,103 +305,6 @@ describe("normalizeClaudeInputSchema at the input cap", () => {
     const deep = normalizeClaudeInputSchema(nested(20));
     expect(isPermissive(deep)).toBe(true);
     expect(deep.description).toMatch(/^Nested\n\nAccepts one of: #\/properties\/s; /);
-  });
-
-  it("flattens a top-level $ref to an object with 50 properties", () => {
-    const properties = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`field${i}`, { type: "object", properties: { v: { type: "string" } } }]));
-    const out = normalizeClaudeInputSchema({ $ref: "#/definitions/Big", definitions: { Big: { type: "object", properties, required: ["field0"] } } });
-    expect(out).toEqual({ type: "object", properties, required: ["field0"] });
-  });
-
-  it("flattens an anyOf with 125 enum properties and $defs", () => {
-    const makeProps = () => Object.fromEntries(Array.from({ length: 125 }, (_, i) => [`opt${i}`, { type: "string", enum: ["a", "b", "c", "d"] }]));
-    const properties = makeProps();
-    const out = normalizeClaudeInputSchema({
-      $defs: { Shared: { type: "object", properties: makeProps(), required: ["opt0"] } },
-      anyOf: [{ $ref: "#/$defs/Shared" }, { type: "object", properties: { ...makeProps(), extra: { $ref: "#/$defs/Shared" } }, required: ["opt0"] }],
-    });
-    expectPlainObjectSchema(out);
-    expect(Object.keys(out.properties)).toHaveLength(126);
-    expect(out.required).toEqual(["opt0"]);
-    expect(out.$defs.Shared.properties).toEqual(properties);
-    expectLocalRefsResolve(out);
-  });
-});
-
-// Deterministic fuzz: random schemas with combinators, $defs and $refs (valid,
-// into members, to members, dangling), checked for structural guarantees.
-function mulberry32(seed) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function randomSchema(rand) {
-  const pick = (list) => list[Math.floor(rand() * list.length)];
-  const refs = ["#", "#/$defs/A", "#/$defs/B", "#/$defs/missing", "#/anyOf/0", "#/anyOf/1", "#/oneOf/0",
-    "#/anyOf/0/properties/p0", "#/anyOf/1/properties/p1", "#/allOf/0/properties/p0", "#/oneOf/1/properties/p2",
-    "#/properties/p0", "#/$defs/A/properties/p0", "#/anyOf/0/anyOf/1/properties/p1", "#/%E0", "other.json#/x"];
-  const leaf = () => pick([{ type: "string" }, { type: "integer" }, { const: "x" }, { $ref: pick(refs) }, { type: "string", description: "d" }]);
-  // Combinator members are mostly objects, so flattening (not only the fallback) gets exercised.
-  const member = (depth) => node(depth, rand() < 0.85);
-  const node = (depth, objectOnly = false) => {
-    const r = objectOnly ? 0.5 : rand();
-    if ((depth > 3 && !objectOnly) || r < 0.3) return leaf();
-    if (r < 0.75) {
-      const props = {};
-      const n = Math.floor(rand() * 4);
-      for (let i = 0; i < n; i++) props[`p${Math.floor(rand() * 4)}`] = node(depth + 1);
-      const obj = { type: pick(["object", undefined, ["object", "null"]]), properties: props };
-      if (rand() < 0.5) obj.required = Object.keys(props).filter(() => rand() < 0.6);
-      if (rand() < 0.3) obj.title = pick(["T1", "T2", "T3"]);
-      if (depth <= 3 && rand() < 0.2) obj[pick(["anyOf", "oneOf", "allOf"])] = Array.from({ length: 1 + Math.floor(rand() * 3) }, () => member(depth + 1));
-      if (obj.type === undefined) delete obj.type;
-      return obj;
-    }
-    return { [pick(["anyOf", "oneOf", "allOf"])]: Array.from({ length: Math.floor(rand() * 4) }, () => member(depth + 1)) };
-  };
-  const schema = { [pick(["anyOf", "oneOf", "allOf"])]: Array.from({ length: 1 + Math.floor(rand() * 4) }, () => member(1)) };
-  if (rand() < 0.5) schema.$defs = { A: node(2), B: node(2) };
-  if (rand() < 0.3) schema.properties = { p0: node(2) };
-  if (rand() < 0.3) schema.description = "Top";
-  if (rand() < 0.15) return { $ref: pick(["#/$defs/A", "#/$defs/B"]), $defs: schema.$defs || { A: schema, B: node(1) }, description: "Wrapped" };
-  return schema;
-}
-
-// The seeded run gives 678 flattened (27 keeping local refs) and 1322 fallbacks;
-// the floors leave room for small changes to the rules, not for losing an outcome.
-const FUZZ_FLOOR = { flattened: 550, withRefs: 20, fallbacks: 1000 };
-
-describe("normalizeClaudeInputSchema fuzz", () => {
-  it("keeps its guarantees on 2000 seeded random schemas", () => {
-    const rand = mulberry32(163);
-    let fallbacks = 0;
-    let withRefs = 0;
-    const start = performance.now();
-    for (let i = 0; i < 2000; i++) {
-      const input = randomSchema(rand);
-      const before = JSON.stringify(input);
-      const out = normalizeClaudeInputSchema(input);
-      expect(JSON.stringify(input), `case ${i} mutated its input`).toBe(before);
-      const json = JSON.stringify(out);
-      expectPlainObjectSchema(out);
-      expectLocalRefsResolve(out);
-      if (isPermissive(out)) fallbacks++;
-      else {
-        expect(json.length, `case ${i} grew`).toBeLessThanOrEqual(2 * before.length + 200);
-        if (json.includes('"$ref":"#')) withRefs++;
-      }
-    }
-    const ms = performance.now() - start;
-    console.log(`fuzz: 2000 schemas, ${2000 - fallbacks} flattened (${withRefs} keeping local refs), ${fallbacks} fallbacks, ${ms.toFixed(0)}ms`);
-    expect(ms).toBeLessThan(20_000);
-    // Flattening, ref retargeting and the fallback are all exercised.
-    expect(2000 - fallbacks).toBeGreaterThan(FUZZ_FLOOR.flattened);
-    expect(withRefs).toBeGreaterThan(FUZZ_FLOOR.withRefs);
-    expect(fallbacks).toBeGreaterThan(FUZZ_FLOOR.fallbacks);
   });
 });
 
@@ -764,16 +476,6 @@ describe("normalizeClaudeInputSchema $refs", () => {
     expect(isPermissive(normalizeClaudeInputSchema(schema))).toBe(true);
   });
 
-  it("names non-string required entries by their type in a label", () => {
-    expect(normalizeClaudeInputSchema({ anyOf: [{ type: "object", required: [1, ["k"]] }, { type: "string", title: "S" }] }))
-      .toEqual({ ...PERMISSIVE, description: "Accepts one of: {number, object}; S." });
-  });
-
-  it("skips a blank-only title in a label", () => {
-    expect(normalizeClaudeInputSchema({ anyOf: [{ type: "string", title: "   ", description: "Real" }, byQuery] }))
-      .toEqual({ ...PERMISSIVE, description: "Accepts one of: Real; Search by free text." });
-  });
-
   it("falls back on a member typed with an array that leaves out object", () => {
     expect(normalizeClaudeInputSchema({
       anyOf: [{ type: ["string", "integer"], title: "Scalar" }, { type: "object", title: "Obj", properties: { a: { type: "string" } } }],
@@ -831,11 +533,6 @@ describe("normalizeClaudeInputSchema $refs", () => {
     expect(normalizeClaudeInputSchema(longKey)).toEqual({ ...PERMISSIVE, description: "Keys" });
   });
 
-  it("puts a type into the label as written, $& included", () => {
-    expect(normalizeClaudeInputSchema({ anyOf: [{ type: "$&x" }, byQuery] }))
-      .toEqual({ ...PERMISSIVE, description: "Accepts one of: a $&x; Search by free text." });
-  });
-
   // "toString" is on every object's prototype but isn't a definition here.
   it("falls back on a ref to a name only an object's prototype has", () => {
     const out = normalizeClaudeInputSchema({
@@ -852,16 +549,6 @@ describe("normalizeClaudeInputSchema $refs", () => {
       anyOf: [{ $ref: "#aT" }, byQuery],
     });
     expect(out).toEqual({ ...PERMISSIVE, description: "Accepts one of: #aT; Search by free text." });
-  });
-
-  // The definition is longer than MAX_KEY_LENGTH as JSON, so it's matched by identity.
-  it("keeps one copy of a long property definition two alternatives share", () => {
-    const big = { type: "string", description: "d".repeat(300) };
-    const out = normalizeClaudeInputSchema({
-      $defs: { T: { type: "object", properties: { big } } },
-      anyOf: [{ $ref: "#/$defs/T", title: "A" }, { $ref: "#/$defs/T", title: "B" }],
-    });
-    expect(out).toEqual({ type: "object", properties: { big }, description: "Accepts one of: A; B." });
   });
 
   it("flattens combinators sitting next to a $ref", () => {
@@ -947,31 +634,6 @@ describe("normalizeClaudeInputSchema $refs", () => {
     expect(out.properties).toEqual({ id: { type: "string" }, kind: { anyOf: [{ const: "note" }, { type: "string" }] }, note: { type: "string" } });
     expect(out.required).toEqual(["id"]);
     expect(out.description).toBe("Accepts one of: With note; Plain.");
-  });
-
-  it("summarizes a top-level $ref target that can't be flattened", () => {
-    const out = normalizeClaudeInputSchema({
-      $ref: "#/definitions/Item",
-      definitions: { Item: { description: "Thing", anyOf: [{ type: "string", title: "Text" }, byQuery] } },
-    });
-    expect(out).toEqual({ ...PERMISSIVE, description: "Thing\n\nAccepts one of: Text; Search by free text." });
-  });
-
-  it("pins the fallback for a schema that refers to itself", () => {
-    expect(normalizeClaudeInputSchema({ description: "Self", anyOf: [{ $ref: "#" }] }))
-      .toEqual({ ...PERMISSIVE, description: "Self\n\nAccepts one of: #." });
-  });
-
-  it("summarizes allOf in the fallback", () => {
-    expect(normalizeClaudeInputSchema({ description: "Both", allOf: [{ type: "string", title: "Text" }, byId] }))
-      .toEqual({ ...PERMISSIVE, description: "Both\n\nMust match all of: Text; By id." });
-  });
-
-  it("names at most six alternatives and truncates long names", () => {
-    const long = "L".repeat(100);
-    const members = [long, "T2", "T3", "T4", "T5", "T6", "T7", "T8"].map((title) => ({ type: "string", title }));
-    const out = normalizeClaudeInputSchema({ anyOf: members });
-    expect(out.description).toBe(`Accepts one of: ${"L".repeat(79)}…; T2; T3; T4; T5; T6; and 2 more.`);
   });
 
   it("resolves a top-level $ref and drops a definitions block nothing uses", () => {

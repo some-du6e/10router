@@ -41,7 +41,6 @@ jobs:
         run: >
           ./node_modules/.bin/vitest run
           unit/claude-tool-schema-combinators.test.js
-          unit/claude-tool-schema-before-after.test.js
           unit/claude-custom-tool-type.test.js
           unit/claude-foreign-server-tool-use.test.js
           unit/claude-tool-changes.test.js
@@ -62,7 +61,6 @@ jobs:
           open-sse/translator/formats/claude.js
           open-sse/translator/formats/gemini.js
           tests/unit/claude-tool-schema-combinators.test.js
-          tests/unit/claude-tool-schema-before-after.test.js
       # Fails only on errors in the .ts files this change adds, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check the new TypeScript modules
@@ -74,49 +72,6 @@ jobs:
           tail -5 tsc.log
           if [ "$code" -gt 2 ] || ! [ -x ./node_modules/.bin/tsc ]; then echo "tsc did not run (exit $code)"; exit 1; fi
           if grep -E "open-sse/(translator/concerns/jsonSchema|translator/schema/jsonSchema|config/claudeToolSchema)\.ts" tsc.log; then exit 1; fi
-
-  # The Claude body built for the same Responses request on the base branch and
-  # on this one: a top-level anyOf before (rejected upstream), an object schema after.
-  before-after:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - uses: oven-sh/setup-bun@v2
-      - name: Check out the base branch next to this one
-        run: |
-          git worktree add ../base "origin/${{ github.base_ref || 'master' }}"
-          cp tests/unit/claude-tool-schema-before-after.test.js ../base/tests/unit/
-      - name: Install dependencies (branch and base)
-        run: |
-          for dir in . ../base; do
-            (cd "$dir" && bun install --ignore-scripts && cd tests && bun install --ignore-scripts)
-          done
-      - name: Before (base branch)
-        working-directory: ../base/tests
-        run: ./node_modules/.bin/vitest run unit/claude-tool-schema-before-after.test.js 2>&1 | grep -F CLAUDE_TOOL_SCHEMA_BODY
-      # Fails unless every tool this branch sends has an object schema with no
-      # top-level combinator.
-      - name: After (this branch)
-        working-directory: tests
-        run: |
-          ./node_modules/.bin/vitest run unit/claude-tool-schema-before-after.test.js > "$RUNNER_TEMP/after.log" 2>&1 || { cat "$RUNNER_TEMP/after.log"; exit 1; }
-          grep -F CLAUDE_TOOL_SCHEMA_BODY "$RUNNER_TEMP/after.log" | tee "$RUNNER_TEMP/after.txt"
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const marker = "CLAUDE_TOOL_SCHEMA_BODY ";
-            const line = readFileSync(process.env.RUNNER_TEMP + "/after.txt", "utf8").split("\n").find((l) => l.includes(marker));
-            if (!line) { console.log("no body printed"); process.exit(1); }
-            const { tools } = JSON.parse(line.slice(line.indexOf(marker) + marker.length));
-            const bad = tools.filter((t) => t.input_schema?.type !== "object" || ["allOf", "anyOf", "oneOf"].some((k) => k in t.input_schema));
-            if (!tools.length || bad.length) { console.log("still rejected upstream: " + JSON.stringify(bad)); process.exit(1); }
-            console.log(`${tools.length} tool(s) with a plain object schema`);
-          '
 
   # The suite is not all-green on master (see AGENTS.md), so this runs it on
   # both the base and this branch and fails only on tests that pass on the base

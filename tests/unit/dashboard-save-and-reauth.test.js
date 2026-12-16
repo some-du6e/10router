@@ -335,7 +335,7 @@ describe("reauthentication identity", () => {
 describe("provider page reauthentication", () => {
   const providerPath = "src/app/(dashboard)/dashboard/providers/[id]/page.js";
   const sharedComponents = ["Card", "Button", "Badge", "Input", "Modal", "CardSkeleton", "OAuthModal", "KiroOAuthWrapper", "CursorAuthModal",
-    "IFlowCookieModal", "GitLabAuthModal", "Select", "EditConnectionModal", "NoAuthProxyCard", "ConfirmModal"];
+    "IFlowCookieModal", "GitLabAuthModal", "Select", "EditConnectionModal", "NoAuthProxyCard", "ConfirmModal", "Toggle"];
   const providerImports = {
     ...componentImports,
     "@/shared/components": Object.fromEntries(sharedComponents.map((name) => [name, name])),
@@ -414,6 +414,135 @@ describe("provider page reauthentication", () => {
     await modal.props.onSuccess({ connection: { id: "account-c" } });
     expect(puts(fetch)).toEqual([]);
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe("provider page Claude Code Tunnel toggle", () => {
+  const providerPath = "src/app/(dashboard)/dashboard/providers/[id]/page.js";
+  const sharedComponents = ["Card", "Button", "Badge", "Input", "Modal", "CardSkeleton", "OAuthModal", "KiroOAuthWrapper", "CursorAuthModal",
+    "IFlowCookieModal", "GitLabAuthModal", "Select", "EditConnectionModal", "NoAuthProxyCard", "ConfirmModal", "Toggle"];
+  const claudeImports = {
+    ...componentImports,
+    "@/shared/components": Object.fromEntries(sharedComponents.map((name) => [name, name])),
+    "next/navigation": { useParams: () => ({ id: "claude" }), useRouter: () => ({ push: vi.fn() }) },
+    "@/shared/constants/providers": {
+      OAUTH_PROVIDERS: { claude: { id: "claude", name: "Claude Code", color: "#D97757" } },
+      APIKEY_PROVIDERS: {}, FREE_PROVIDERS: {}, FREE_TIER_PROVIDERS: {}, WEB_COOKIE_PROVIDERS: {}, AI_PROVIDERS: {},
+      getProviderAlias: () => "cc", isOpenAICompatibleProvider: () => false, isAnthropicCompatibleProvider: () => false,
+    },
+    "@/shared/constants/models": { getModelsByProviderId: () => [], getModelKind: () => "llm" },
+    "@/shared/constants/accountRouting": { providerRoutingOptions: () => [], SOONEST_RESET_HINT: "" },
+    "@/shared/utils/providerIcon": { getProviderIconSrc: () => null, markProviderIconMissing: () => {} },
+    "@/shared/utils/providerModelsFetcher": { fetchSuggestedModels: async () => [] },
+    "@/shared/utils/providerCustomModels": { getProviderCustomModelRows: () => [] },
+    "@/shared/utils/reauthOutcome": { authenticatedConnectionId, reauthOutcome },
+    "@/i18n/runtime": { translate: (text) => text },
+    "open-sse/providers/thinkingLevels.js": { getThinkingLevels: () => null },
+    "../utils": { fetchKeyLifespans: async () => ({}), withLifespans: (connections) => connections, withToggledActive: (connection) => connection },
+  };
+  const tunnelToggle = (tree) => elements(tree, (el) => el.type === "Toggle" && el.props.ariaLabel === "Claude Code Tunnel")[0];
+
+  it("loads enabled by default and persists changes via PATCH /api/settings", async () => {
+    const fetch = vi.fn(async (url, init = {}) => {
+      if (url === "/api/settings" && init.method === "PATCH") {
+        const body = JSON.parse(init.body);
+        return Response.json({ claudeCodeTunnelOnly: body.claudeCodeTunnelOnly });
+      }
+      if (url === "/api/settings") return Response.json({ claudeCodeTunnelOnly: true });
+      if (url === "/api/providers") return Response.json({ connections: [] });
+      if (url === "/api/provider-nodes") return Response.json({ nodes: [] });
+      if (url.startsWith("/api/proxy-pools")) return Response.json({ proxyPools: [] });
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const page = dashboardComponent(providerPath, claudeImports);
+    const render = () => page.render({});
+    render();
+    await vi.waitFor(() => expect(tunnelToggle(render())?.props.disabled).toBe(false));
+    expect(tunnelToggle(render()).props.checked).toBe(true);
+
+    await tunnelToggle(render()).props.onChange(false);
+    expect(tunnelToggle(render()).props.checked).toBe(false);
+    const patchCalls = fetch.mock.calls.filter(([u, init]) => u === "/api/settings" && init?.method === "PATCH");
+    expect(patchCalls).toHaveLength(1);
+    expect(JSON.parse(patchCalls[0][1].body)).toEqual({ claudeCodeTunnelOnly: false });
+  });
+
+  it("keeps the saved toggle value and displays an error when PATCH /api/settings fails", async () => {
+    const fetch = vi.fn(async (url, init = {}) => {
+      if (url === "/api/settings" && init.method === "PATCH") {
+        return Response.json({ error: "Settings write refused" }, { status: 500 });
+      }
+      if (url === "/api/settings") return Response.json({ claudeCodeTunnelOnly: true });
+      if (url === "/api/providers") return Response.json({ connections: [] });
+      if (url === "/api/provider-nodes") return Response.json({ nodes: [] });
+      if (url.startsWith("/api/proxy-pools")) return Response.json({ proxyPools: [] });
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const page = dashboardComponent(providerPath, claudeImports);
+    const render = () => page.render({});
+    render();
+    await vi.waitFor(() => expect(tunnelToggle(render())?.props.disabled).toBe(false));
+
+    await tunnelToggle(render()).props.onChange(false);
+    expect(tunnelToggle(render()).props.checked).toBe(true);
+    expect(tunnelToggle(render()).props.disabled).toBe(false);
+    expect(textContent(render())).toContain("Settings write refused");
+  });
+
+  it("locks the toggle and explains why when settings fail to load", async () => {
+    const fetch = vi.fn(async (url) => {
+      if (url === "/api/settings") return Response.json({ error: "Database unavailable" }, { status: 503 });
+      if (url === "/api/providers") return Response.json({ connections: [] });
+      if (url === "/api/provider-nodes") return Response.json({ nodes: [] });
+      if (url.startsWith("/api/proxy-pools")) return Response.json({ proxyPools: [] });
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const page = dashboardComponent(providerPath, claudeImports);
+    const render = () => page.render({});
+    render();
+    await vi.waitFor(() => expect(textContent(render())).toContain("Database unavailable"));
+    expect(tunnelToggle(render()).props.disabled).toBe(true);
+    await tunnelToggle(render()).props.onChange(false);
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toEqual([]);
+  });
+
+  it("shows and persists Antigravity Tunnel on the Antigravity provider page", async () => {
+    const agImports = {
+      ...claudeImports,
+      "next/navigation": { useParams: () => ({ id: "antigravity" }), useRouter: () => ({ push: vi.fn() }) },
+      "@/shared/constants/providers": {
+        OAUTH_PROVIDERS: { antigravity: { id: "antigravity", name: "Antigravity", color: "#4285F4" } },
+        APIKEY_PROVIDERS: {}, FREE_PROVIDERS: {}, FREE_TIER_PROVIDERS: {}, WEB_COOKIE_PROVIDERS: {}, AI_PROVIDERS: {},
+        getProviderAlias: () => "ag", isOpenAICompatibleProvider: () => false, isAnthropicCompatibleProvider: () => false,
+      },
+    };
+    const agToggle = (tree) => elements(tree, (el) => el.type === "Toggle" && el.props.ariaLabel === "Antigravity Tunnel")[0];
+    const fetch = vi.fn(async (url, init = {}) => {
+      if (url === "/api/settings" && init.method === "PATCH") {
+        const body = JSON.parse(init.body);
+        return Response.json({ antigravityTunnelOnly: body.antigravityTunnelOnly });
+      }
+      if (url === "/api/settings") return Response.json({ antigravityTunnelOnly: true });
+      if (url === "/api/providers") return Response.json({ connections: [] });
+      if (url === "/api/provider-nodes") return Response.json({ nodes: [] });
+      if (url.startsWith("/api/proxy-pools")) return Response.json({ proxyPools: [] });
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetch);
+    const page = dashboardComponent(providerPath, agImports);
+    const render = () => page.render({});
+    render();
+    await vi.waitFor(() => expect(agToggle(render())?.props.disabled).toBe(false));
+    expect(agToggle(render()).props.checked).toBe(true);
+
+    await agToggle(render()).props.onChange(false);
+    expect(agToggle(render()).props.checked).toBe(false);
+    const patchCalls = fetch.mock.calls.filter(([u, init]) => u === "/api/settings" && init?.method === "PATCH");
+    expect(patchCalls).toHaveLength(1);
+    expect(JSON.parse(patchCalls[0][1].body)).toEqual({ antigravityTunnelOnly: false });
   });
 });
 

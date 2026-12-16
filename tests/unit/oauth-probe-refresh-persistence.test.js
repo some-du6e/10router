@@ -274,6 +274,17 @@ describe("connection tests share the request path's refresh lock", () => {
     expectTokensSaved();
   });
 
+  it("refreshes an expired Vercel Token Pass token and probes the team's credits with the new one", async () => {
+    get.mockResolvedValue({ ...connection, provider: "vercel-token-pass", providerSpecificData: { teamId: "team_pass" } });
+    expired.mockReturnValue(true);
+    const fetch = stubFetch(status(200, "{}"));
+    expect(await testSingleConnection("account-a")).toMatchObject({ valid: true });
+    expect(refresh).toHaveBeenCalledWith("vercel-token-pass", expect.objectContaining({ refreshToken: "old-refresh" }), expect.anything());
+    expectTokensSaved();
+    expect(fetch.mock.calls[0][0]).toBe("https://ai-gateway.vercel.sh/v1/credits?teamId=team_pass");
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer new-access");
+  });
+
   it("re-reads the row inside the lock, so a rotation saved under it is adopted, not spent again", async () => {
     let readsInsideLock = 0;
     let handedToSharers;

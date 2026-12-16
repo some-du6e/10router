@@ -23,7 +23,7 @@ export function buildNotificationMessage(event) {
 
   const details = [];
   if (event.connectionName) details.push(`Account: ${maskEmails(event.connectionName)}`);
-  if (event.quotaName) details.push(`Limit: ${event.quotaName}`);
+  if (event.quotaName) details.push(`Limit: ${event.quotaLabel || event.quotaName}`);
   const remaining = formatRemaining(event.remainingPercentage);
   if (remaining) details.push(`Status: ${remaining}`);
   const resetAt = formatDate(event.resetAt);
@@ -52,6 +52,7 @@ export function buildWebhookPayload(event, message) {
     } : null,
     quota: event.quotaName ? {
       name: event.quotaName,
+      label: event.quotaLabel || event.quotaName,
       remainingPercentage: event.remainingPercentage ?? null,
       resetAt: event.resetAt || null,
     } : null,

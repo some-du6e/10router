@@ -111,7 +111,9 @@
     "fish": "fish-audio",
     "xquik": "xquik",
     "opencode-zen": "opencode-zen",
-    "ocz": "opencode-zen"
+    "ocz": "opencode-zen",
+    "vercel-token-pass": "vercel-token-pass",
+    "vtp": "vercel-token-pass"
   },
   "localProviderAliases": {},
   "reservedProviderPrefixes": [
@@ -217,9 +219,11 @@
     "tavily",
     "topaz",
     "tortoise",
+    "vercel-token-pass",
     "vertex",
     "vertex-partner",
     "voyage-ai",
+    "vtp",
     "vx",
     "vxp",
     "xai",

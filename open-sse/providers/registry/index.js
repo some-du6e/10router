@@ -80,6 +80,8 @@ import p122 from "./xquik.js";
 
 import p124 from "./opencode-zen.js";
 
+import p125 from "./vercel-token-pass.js";
+
 export default [
   p2,
   p3,
@@ -158,4 +160,5 @@ export default [
   p120,
   p122,
   p124,
+  p125,
 ];

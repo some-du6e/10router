@@ -659,7 +659,7 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:00:08.000Z\",\"modelLimit_m1\":false,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: {\\\"error\\\":{\\\"message\\\":\\\"The model is overloaded\\\"}}\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:06.000Z\",\"backoffLevel\":1}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:00:08.000Z\",\"modelLimit_m1\":false,\"modelCapacity_m1\":null,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[503]: {\\\"error\\\":{\\\"message\\\":\\\"The model is overloaded\\\"}}\",\"errorCode\":503,\"lastErrorAt\":\"2026-03-01T12:00:06.000Z\",\"backoffLevel\":1}",
       "updatedAt": "2026-03-01T12:00:06.000Z"
      },
      {
@@ -1470,13 +1470,13 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:04:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:04:00.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:04:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:04:00.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:04:00.000Z"
      },
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:08:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:08:00.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:08:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:08:00.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:08:00.000Z"
      },
      {
@@ -1530,19 +1530,19 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:04:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:04:00.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:04:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:04:00.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:04:00.000Z"
      },
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:08:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:08:00.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:08:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:08:00.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:08:00.000Z"
      },
      {
       "id": "k3",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k3\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:12:35.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:12:05.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k3\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:12:35.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:12:05.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:12:05.000Z"
      }
     ]
@@ -1565,19 +1565,19 @@
      {
       "id": "k1",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:04:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:04:00.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k1\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:04:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:04:00.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:04:00.000Z"
      },
      {
       "id": "k2",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:08:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:08:00.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k2\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:08:30.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:08:00.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:08:00.000Z"
      },
      {
       "id": "k3",
       "isActive": 1,
-      "data": "{\"apiKey\":\"key-k3\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:12:35.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own head\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:12:05.000Z\",\"backoffLevel\":0}",
+      "data": "{\"apiKey\":\"key-k3\",\"providerSpecificData\":{\"apiType\":\"chat\",\"baseUrl\":\"https://gateway.example.test/v1\",\"modelRoutes\":{\"m1\":\"anthropic\",\"m2\":\"anthropic\"}},\"modelLock_m1\":\"2026-03-01T12:12:35.000Z\",\"modelLimit_m1\":false,\"modelNoHeaders_m1\":true,\"providerReset_m1\":null,\"testStatus\":\"unavailable\",\"lastError\":\"[504]: upstream sent no response headers in 240s (headers timeout, set by the HTTP client's own headers timeout)\",\"errorCode\":504,\"lastErrorAt\":\"2026-03-01T12:12:05.000Z\",\"backoffLevel\":0}",
       "updatedAt": "2026-03-01T12:12:05.000Z"
      }
     ]

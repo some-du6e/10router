@@ -216,6 +216,20 @@ export async function createProviderConnection(data) {
           return !!incomingWs && !!existingWs && incomingWs === existingWs;
         }
 
+        // Claude OAuth accounts can belong to multiple organizations under the same email.
+        // Match on organizationUuid (and accountUuid when present) so different orgs stay separate.
+        if (data.provider === "claude") {
+          const incomingOrg = data.providerSpecificData?.organizationUuid;
+          const existingOrg = c.providerSpecificData?.organizationUuid;
+          if (incomingOrg || existingOrg) {
+            if (!incomingOrg || !existingOrg || incomingOrg !== existingOrg) return false;
+          }
+          const incomingAcc = data.providerSpecificData?.accountUuid;
+          const existingAcc = c.providerSpecificData?.accountUuid;
+          if (incomingAcc && existingAcc && incomingAcc !== existingAcc) return false;
+          return true;
+        }
+
         // Workspace providers use workspace ID when both sides have it
         const existingWs = c.providerSpecificData?.chatgptAccountId;
         if (incomingWs && existingWs) return incomingWs === existingWs;
@@ -250,6 +264,21 @@ export async function createProviderConnection(data) {
         throw err;
       }
       const updates = Object.fromEntries(Object.entries(data).filter(([key, value]) => key !== "allowOverwrite" && value !== undefined));
+      if (
+        updates.providerSpecificData &&
+        typeof updates.providerSpecificData === "object" &&
+        !Array.isArray(updates.providerSpecificData) &&
+        existing.providerSpecificData &&
+        typeof existing.providerSpecificData === "object" &&
+        !Array.isArray(existing.providerSpecificData)
+      ) {
+        const mergedPsd = { ...existing.providerSpecificData, ...updates.providerSpecificData };
+        // Keep the existing persistent deviceId across re-authentications for Claude OAuth.
+        if (data.provider === "claude" && existing.providerSpecificData.deviceId) {
+          mergedPsd.deviceId = existing.providerSpecificData.deviceId;
+        }
+        updates.providerSpecificData = mergedPsd;
+      }
       const merged = { ...existing, ...updates, updatedAt: now };
       // Re-adding or re-logging a key the router turned off means it was fixed.
       if (existing.autoDisabledAt && updates.isActive === undefined) merged.isActive = true;

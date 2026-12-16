@@ -79,7 +79,8 @@ const PROVIDER_MODEL_RULES: Record<string, readonly ProviderModelRule[]> = {
   ],
   codex: [
     {
-      test: (baseId) => baseId.length > CODEX_REVIEW_SUFFIX.length && baseId.endsWith(CODEX_REVIEW_SUFFIX),
+      // `codex-auto-review` is a native upstream model in codex/models.json, not a virtual `-review` alias.
+      test: (baseId) => baseId !== "codex-auto-review" && baseId.length > CODEX_REVIEW_SUFFIX.length && baseId.endsWith(CODEX_REVIEW_SUFFIX),
       apply: (baseId) => ({
         quotaFamily: "review",
         upstreamModelId: baseId.slice(0, -CODEX_REVIEW_SUFFIX.length),

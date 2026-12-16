@@ -10,6 +10,7 @@ import { getDisabledModels } from "@/lib/disabledModelsDb";
 import { modelIdListHas } from "open-sse/providers/models/modelIdMatch.js";
 import { capabilitiesFromServiceKind, getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
 import { filterModelsForRequest } from "@/sse/services/keyLimits.js";
+import { resolveConnectionPlan } from "@/shared/utils/planCapability.js";
 import {
   LIVE_CATALOG_TIMEOUT_MS,
   LiveCatalogTimeoutError,
@@ -162,13 +163,94 @@ function outputAliasFor(providerId, conn) {
 }
 
 /**
+ * Group a provider's active connections by plan tier so multi-account discovery
+ * queries one representative per distinct plan (e.g. ChatGPT Free + Plus) and
+ * falls back within a bucket if its first connection fails, without hammering
+ * the upstream for every key on the same tier.
+ */
+function groupConnectionsByPlan(conns) {
+  const buckets = new Map();
+  for (const conn of conns) {
+    const plan = resolveConnectionPlan(conn) || "__default__";
+    const list = buckets.get(plan);
+    if (list) list.push(conn);
+    else buckets.set(plan, [conn]);
+  }
+  return [...buckets.values()];
+}
+
+async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skipLiveCatalogs, onLiveTimeout }) {
+  const primaryConn = conns[0];
+  if (discoveryCfg.style === "public" || conns.length <= 1) {
+    let timedOut = false;
+    const discovered = await discoverProviderModels(providerId, primaryConn, {
+      skipLive: skipLiveCatalogs,
+      onLiveTimeout: (id) => {
+        timedOut = true;
+        onLiveTimeout?.(id, { alias: outputAliasFor(providerId, primaryConn) });
+      },
+    });
+    const models = discovered.source !== "static" && discovered.models.length > 0 ? discovered.models : [];
+    return { models, timedOut };
+  }
+
+  const deadline = Date.now() + LIVE_CATALOG_TIMEOUT_MS;
+  const buckets = groupConnectionsByPlan(conns);
+  let anyBucketTimedOut = false;
+  const bucketResults = await Promise.allSettled(buckets.map(async (bucket) => {
+    let timedOut = false;
+    for (const candidate of bucket) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        timedOut = true;
+        break;
+      }
+      let candidateTimedOut = false;
+      try {
+        const discovered = await discoverProviderModels(providerId, candidate, {
+          skipLive: skipLiveCatalogs,
+          timeoutMs: remainingMs,
+          onLiveTimeout: () => { candidateTimedOut = true; },
+        });
+        if (discovered.source !== "static" && discovered.models.length > 0) {
+          return discovered.models;
+        }
+        if (candidateTimedOut) timedOut = true;
+      } catch (err) {
+        if (err instanceof LiveCatalogTimeoutError) timedOut = true;
+        console.log(`Live model fetch failed for ${providerId}: ${err?.message || err}`);
+      }
+    }
+    if (timedOut) {
+      anyBucketTimedOut = true;
+      onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, primaryConn) });
+    }
+    return [];
+  }));
+
+  const seenIds = new Set();
+  const merged = [];
+  for (const outcome of bucketResults) {
+    if (outcome.status !== "fulfilled") continue;
+    for (const model of outcome.value) {
+      if (!model?.id || seenIds.has(model.id)) continue;
+      seenIds.add(model.id);
+      merged.push(model);
+    }
+  }
+  return { models: merged, timedOut: anyBucketTimedOut };
+}
+
+/**
  * One provider's model ids, with what its live/discovered catalog says about
  * them. A compatible endpoint with no models listed is asked for its /models
  * (5 s); a registered LLM provider goes through the shared discovery service
  * (disk-cached live catalog, models.dev, or static fallback). Non-LLM static
  * models on multi-kind providers (image/tts/stt/embedding) are preserved.
  */
-async function resolveProviderModelIds(providerId, conn, { kindFilter, skipDynamicFetch, skipLiveCatalogs, onLiveTimeout }) {
+async function resolveProviderModelIds(providerId, conns, { kindFilter, skipDynamicFetch, skipLiveCatalogs, onLiveTimeout }) {
+  const connList = Array.isArray(conns) ? conns : [conns];
+  const conn = connList[0];
   const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
   const staticEntries = (PROVIDER_MODELS[staticAlias] || []).filter((m) => !m?.hidden);
   const result = staticModelIds(conn, staticEntries);
@@ -189,19 +271,24 @@ async function resolveProviderModelIds(providerId, conn, { kindFilter, skipDynam
 
   if (shouldDiscoverLlm) {
     try {
-      const discovered = await discoverProviderModels(providerId, conn, {
-        skipLive: skipLiveCatalogs,
-        onLiveTimeout: (id) => onLiveTimeout?.(id, { alias: outputAliasFor(providerId, conn) }),
+      const { models: discoveredModels, timedOut } = await discoverAcrossConnections(providerId, connList, discoveryCfg, {
+        skipLiveCatalogs,
+        onLiveTimeout,
       });
-      if (discovered.source !== "static" && discovered.models.length > 0) {
+      if (discoveredModels.length > 0) {
         const nonLlmStaticIds = staticEntries
           .filter((m) => modelKind(m) !== LLM_KIND)
           .map((m) => m.id);
-        result.rawModelIds = [...discovered.models.map((m) => m.id), ...nonLlmStaticIds];
-        result.liveModelKindById = new Map(discovered.models.filter((m) => m?.id).map((m) => [m.id, modelKind(m)]));
-        result.liveCapabilitiesById = new Map(discovered.models.filter((m) => m?.id && m.capabilities).map((m) => [m.id, m.capabilities]));
+        // If another plan bucket timed out, retain static LLM models as fallback
+        // alongside the live models from the buckets that succeeded.
+        const staticLlmFallbackIds = timedOut
+          ? staticEntries.filter((m) => modelKind(m) === LLM_KIND).map((m) => m.id)
+          : [];
+        result.rawModelIds = [...discoveredModels.map((m) => m.id), ...staticLlmFallbackIds, ...nonLlmStaticIds];
+        result.liveModelKindById = new Map(discoveredModels.filter((m) => m?.id).map((m) => [m.id, modelKind(m)]));
+        result.liveCapabilitiesById = new Map(discoveredModels.filter((m) => m?.id && m.capabilities).map((m) => [m.id, m.capabilities]));
         result.liveLimitsById = new Map(
-          discovered.models
+          discoveredModels
             .filter((m) => m?.id && (Number.isFinite(m.contextLength) || Number.isFinite(m.maxOutputTokens)))
             .map((m) => [m.id, { contextLength: m.contextLength, maxOutputTokens: m.maxOutputTokens }]),
         );
@@ -266,11 +353,11 @@ export async function buildModelsList(kindFilter, options = {}) {
   }
   const isDisabled = (alias, modelId) => modelIdListHas(disabledByAlias[alias], modelId);
 
-  const activeConnectionByProvider = new Map();
+  const activeConnectionsByProvider = new Map();
   for (const conn of connections) {
-    if (!activeConnectionByProvider.has(conn.provider)) {
-      activeConnectionByProvider.set(conn.provider, conn);
-    }
+    const list = activeConnectionsByProvider.get(conn.provider);
+    if (list) list.push(conn);
+    else activeConnectionsByProvider.set(conn.provider, [conn]);
   }
 
   const models = [];
@@ -328,12 +415,13 @@ export async function buildModelsList(kindFilter, options = {}) {
   } else {
     // Each provider's model ids are fetched at once, in parallel, so the whole
     // list takes as long as its slowest provider (each capped), not their sum.
-    const providers = [...activeConnectionByProvider.entries()]
+    const providers = [...activeConnectionsByProvider.entries()]
       .filter(([providerId]) => providerMatchesKinds(providerId, kindFilter));
-    const resolved = await Promise.allSettled(providers.map(([providerId, conn]) =>
-      resolveProviderModelIds(providerId, conn, { kindFilter, skipDynamicFetch, skipLiveCatalogs, onLiveTimeout: options.onLiveTimeout })));
+    const resolved = await Promise.allSettled(providers.map(([providerId, conns]) =>
+      resolveProviderModelIds(providerId, conns, { kindFilter, skipDynamicFetch, skipLiveCatalogs, onLiveTimeout: options.onLiveTimeout })));
 
-    for (const [index, [providerId, conn]] of providers.entries()) {
+    for (const [index, [providerId, conns]] of providers.entries()) {
+      const conn = conns[0];
       const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
       const outputAlias = outputAliasFor(providerId, conn);
       const providerModels = (PROVIDER_MODELS[staticAlias] || []).filter((m) => !m?.hidden);

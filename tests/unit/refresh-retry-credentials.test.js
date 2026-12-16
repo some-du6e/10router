@@ -279,3 +279,44 @@ describe("/v1/models Kiro live catalog", () => {
       expect.objectContaining({ patchProviderSpecificData: true }));
   });
 });
+describe("chat retry after a token refresh", () => {
+  it("keeps the beta-rejection callback so a flag learned then is saved", async () => {
+    const calls = [];
+    mocks.execute.mockImplementation(async (args) => {
+      calls.push(args);
+      const response = calls.length === 1
+        ? json({ error: { message: "expired" } }, 401)
+        : json({ id: "c1", object: "chat.completion", model: "m", choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }], usage: {} });
+      return { response, url: "https://chat.example.test", headers: {}, transformedBody: {} };
+    });
+    const onBetasRejected = vi.fn();
+    const body = { model: "m", stream: false, messages: [{ role: "user", content: "Hi" }] };
+    await handleChatCore({
+      body, modelInfo: { provider: "claude", model: "claude-sonnet-4-5" }, credentials: idcAccount(),
+      clientRawRequest: { endpoint: "/v1/chat/completions", body, headers: {} }, connectionId: "conn-1",
+      onBetasRejected,
+      log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1].onBetasRejected).toBe(onBetasRejected);
+  });
+
+  it("carries a beta the endpoint already rejected into the refresh retry", async () => {
+    const calls = [];
+    mocks.execute.mockImplementation(async (args) => {
+      calls.push(args);
+      const response = calls.length === 1
+        ? json({ error: { message: "expired" } }, 401)
+        : json({ id: "c1", object: "chat.completion", model: "m", choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }], usage: {} });
+      return { response, url: "https://chat.example.test", headers: {}, transformedBody: {}, ...(calls.length === 1 ? { droppedBetas: ["fast-mode-2026-02-01"] } : {}) };
+    });
+    const body = { model: "m", stream: false, messages: [{ role: "user", content: "Hi" }] };
+    await handleChatCore({
+      body, modelInfo: { provider: "claude", model: "claude-sonnet-4-5" }, credentials: idcAccount(),
+      clientRawRequest: { endpoint: "/v1/chat/completions", body, headers: {} }, connectionId: "conn-1",
+      log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1].credentials.providerSpecificData.droppedBetas).toEqual(["fast-mode-2026-02-01"]);
+  });
+});

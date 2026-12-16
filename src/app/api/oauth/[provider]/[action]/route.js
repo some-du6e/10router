@@ -220,6 +220,7 @@ export async function GET(request, { params }) {
         "kilocode",
         "qoder",
         "grok-cli",
+        "vercel-token-pass",
       ];
       let deviceData;
       if (noPkceDeviceProviders.includes(provider)) {
@@ -369,7 +370,7 @@ export async function POST(request, { params }) {
       }
 
       // Providers that don't use PKCE for device code
-      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode"];
+      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode", "vercel-token-pass"];
       let result;
       if (provider === "codex") {
         if (typeof deviceCode !== "string" || typeof extraData?.userCode !== "string" || !extraData.userCode) {

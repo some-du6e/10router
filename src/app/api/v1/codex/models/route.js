@@ -57,7 +57,7 @@ export async function GET(request) {
     const models = await filterModelsForRequest(request, await getRoutedModels());
     const shape = codexShapeFor(new URL(request.url).searchParams.get("client_version"));
     const codexModels = codexModelsForShape(shape);
-    const entries = buildCodexCatalog(models, codexModels);
+    const entries = buildCodexCatalog(models, codexModels, shape);
 
     // Codex looks up its own models by their bare names: a bare model in the
     // config (which the Codex ingress sends to Codex: pinned to `cx/` when no

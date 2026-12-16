@@ -22,6 +22,7 @@ vi.mock("@/sse/services/keyLimits.js", () => ({ filterModelsForRequest: async (_
 const { GET } = await import("@/app/api/v1/codex/models/route.js");
 const { resetRoutedModels, ROUTED_MODELS_TIMING: T } = await import("@/lib/codex/routedModels.js");
 const { CATALOG_FILE } = await import("open-sse/providers/catalogOverride.js");
+const { CODEX_CATALOG_VERSION } = await import("@/lib/codex/modelCatalog.js");
 
 const catalog = async (query = "") => (await GET(new Request(`http://localhost/backend-api/codex/models${query}`))).json();
 const ids = (body) => body.data.map((m) => m.id);
@@ -45,6 +46,20 @@ afterAll(() => {
 });
 
 describe("Codex catalog route", () => {
+  it("advertises declared audio for unknown models only to clients that can decode it", async () => {
+    routed.models = [{ id: "acme/future-model", owned_by: "acme", capabilities: { vision: true, audioInput: true } }];
+    for (const query of ["", "?client_version=0.0.0", "?client_version=0.146.0", `?client_version=${CODEX_CATALOG_VERSION}`]) {
+      const body = await catalog(query);
+      expect(body.models.find((model) => model.slug === "acme/future-model").input_modalities).toEqual(["text", "image", "audio"]);
+      expect(body.data.find((model) => model.id === "acme/future-model").metadata.input_modalities).toEqual(["text", "image", "audio"]);
+    }
+    for (const version of ["0.137.0", "0.138.0", "0.144.0", "0.145.0"]) {
+      const body = await catalog(`?client_version=${version}`);
+      expect(body.models.find((model) => model.slug === "acme/future-model").input_modalities).toEqual(["text", "image"]);
+      expect(body.data.find((model) => model.id === "acme/future-model").metadata.input_modalities).toEqual(["text", "image"]);
+    }
+  });
+
   it("never repeats a slug or sends a blank one, which Codex refuses the whole list for", async () => {
     routed.models = [
       { id: "acme/model-a", owned_by: "acme" },
@@ -68,10 +83,12 @@ describe("Codex catalog route", () => {
     routed.models = list("model-b");
     at(0);
     const first = await catalog("?client_version=x1");
-    for (const [i, query] of ["?client_version=x2", "?client_version=0.0.0", "", "?client_version=0.167.2"].entries()) {
+    for (const [i, query] of ["?client_version=x2", "?client_version=0.0.0", "", `?client_version=${CODEX_CATALOG_VERSION}`].entries()) {
       at(10_000 + i * 1_000);
       expect((await catalog(query)).data[0].created, query || "(none)").toBe(first.data[0].created);
     }
+    at(20_000);
+    expect((await catalog("?client_version=0.167.2")).data[0].created).not.toBe(first.data[0].created);
     at(30_000);
     const older = await catalog("?client_version=0.137.0");
     expect(older.data[0].created).not.toBe(first.data[0].created);

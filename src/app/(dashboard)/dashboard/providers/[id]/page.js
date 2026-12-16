@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getProviderIconSrc, markProviderIconMissing } from "@/shared/utils/providerIcon";
-import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, GitLabAuthModal, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal } from "@/shared/components";
+import { Card, Button, Badge, Input, Modal, CardSkeleton, OAuthModal, KiroOAuthWrapper, CursorAuthModal, GitLabAuthModal, Select, EditConnectionModal, NoAuthProxyCard, ConfirmModal, Toggle } from "@/shared/components";
 import { providerRoutingOptions, SOONEST_RESET_HINT } from "@/shared/constants/accountRouting";
 import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, getProviderAlias, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
@@ -35,15 +35,75 @@ const AUTO_PING_SETTINGS_KEYS = {
   codex: "codexAutoPing",
 };
 
+const CLIENT_TUNNEL_CONFIG = {
+  claude: {
+    settingsKey: "claudeCodeTunnelOnly",
+    title: "Claude Code Tunnel",
+    badgeOn: "Claude Code only",
+    description:
+      "Only allow Claude Code clients to route through Claude Code OAuth accounts (lossless Messages API passthrough). Other clients skip it in combos or receive HTTP 403.",
+  },
+  antigravity: {
+    settingsKey: "antigravityTunnelOnly",
+    title: "Antigravity Tunnel",
+    badgeOn: "Antigravity only",
+    description:
+      "Only allow Antigravity clients (CLI, App, IDE) to route through Antigravity OAuth accounts. Other clients skip it in combos or receive HTTP 403.",
+  },
+};
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizeDiscoveredModels(list, providerId, providerAlias) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    let id = String(item?.id ?? "").trim();
+    if (!id) continue;
+    if (providerAlias && id.startsWith(`${providerAlias}/`)) {
+      id = id.slice(providerAlias.length + 1);
+    } else if (providerId && id.startsWith(`${providerId}/`)) {
+      id = id.slice(providerId.length + 1);
+    }
+    id = id.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ ...item, id, name: item?.name || id });
+  }
+  return out;
+}
+
+function formatDiscoveryBadge(meta) {
+  if (!meta?.source) return null;
+  const labels = {
+    live: "Live",
+    cache: "Cached",
+    "models-dev": "models.dev",
+    static: "Static",
+  };
+  const base = labels[meta.source] || meta.source;
+  let age = null;
+  if (typeof meta.fetchedAt === "number" && Number.isFinite(meta.fetchedAt) && meta.fetchedAt > 0) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - meta.fetchedAt) / 1000));
+    if (diffSec < 60) age = "just now";
+    else if (diffSec < 3600) age = `${Math.floor(diffSec / 60)}m ago`;
+    else if (diffSec < 86400) age = `${Math.floor(diffSec / 3600)}h ago`;
+    else age = `${Math.floor(diffSec / 86400)}d ago`;
+  }
+  const label = age ? `${base} · ${age}` : base;
+  const isWarn = Boolean(meta.stale || meta.warning || meta.lastError);
+  const title = meta.warning || meta.lastError || (meta.fetchedAt ? `Last refreshed ${new Date(meta.fetchedAt).toLocaleString()}` : "Built-in static list");
+  return { label, isWarn, title };
 }
 
 export default function ProviderDetailPage() {
   const params = useParams();
   const router = useRouter();
   const providerId = params.id;
-  const { getCaps } = useModelCaps();
+  const { getCaps, getProviderModels, getCatalogMeta } = useModelCaps();
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [providerNode, setProviderNode] = useState(null);
@@ -70,8 +130,16 @@ export default function ProviderDetailPage() {
   const [providerStickyLimit, setProviderStickyLimit] = useState("");
   const [thinkingMode, setThinkingMode] = useState("auto");
   const [autoPing, setAutoPing] = useState({ enabled: false, connections: {} });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsLoadError, setSettingsLoadError] = useState("");
+  const [clientTunnelOnly, setClientTunnelOnly] = useState(true);
+  const [clientTunnelSaving, setClientTunnelSaving] = useState(false);
+  const [clientTunnelError, setClientTunnelError] = useState("");
+  const clientTunnelGenRef = useRef(0);
+  const clientTunnelConfig = CLIENT_TUNNEL_CONFIG[providerId] || null;
   const [suggestedModels, setSuggestedModels] = useState([]);
-  const [liveModels, setLiveModels] = useState([]);
+  const [liveCatalog, setLiveCatalog] = useState(null); // { providerId, models, meta, unsupported }
+  const [refreshingModels, setRefreshingModels] = useState(false);
   const [kiloFreeModels, setKiloFreeModels] = useState([]);
   const [disabledModelIds, setDisabledModelIds] = useState([]);
   const [confirmState, setConfirmState] = useState(null);
@@ -83,6 +151,7 @@ export default function ProviderDetailPage() {
   const [oneByOneResults, setOneByOneResults] = useState({});
   const [oneByOneSummary, setOneByOneSummary] = useState(null);
   const stopOneByOneRef = useRef(false);
+  const catalogRequestGenRef = useRef(0);
   const [importingQoderModels, setImportingQoderModels] = useState(false);
   const { copied, copy } = useCopyToClipboard();
 
@@ -160,14 +229,22 @@ export default function ProviderDetailPage() {
   const supportsApiKeyAuth = !!APIKEY_PROVIDERS[providerId] || authModes.includes("apikey");
   const isFreeNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
   const staticModels = getModelsByProviderId(providerId);
-  const models = providerId === "cursor" && liveModels.length > 0
-    ? liveModels
-    : staticModels;
+  const cachedDiscoveredModels = getProviderModels?.(providerId);
+  const hasActiveConnection = connections.some((item) => item.isActive !== false);
   const providerAlias = getProviderAlias(providerId);
-  
+
   const isOpenAICompatible = isOpenAICompatibleProvider(providerId);
   const isAnthropicCompatible = isAnthropicCompatibleProvider(providerId);
   const isCompatible = isOpenAICompatible || isAnthropicCompatible;
+  const currentLiveCatalog = !isCompatible && hasActiveConnection && liveCatalog?.providerId === providerId
+    ? liveCatalog
+    : null;
+  const liveModels = currentLiveCatalog?.models || [];
+  const discoveryUnsupported = Boolean(currentLiveCatalog?.unsupported);
+  const models = liveModels.length > 0
+    ? liveModels
+    : (cachedDiscoveredModels?.length ? cachedDiscoveredModels : staticModels);
+  const activeCatalogMeta = currentLiveCatalog?.meta || getCatalogMeta?.(providerId) || null;
   const hasDualAuthModes = !isCompatible && isOAuth && supportsApiKeyAuth;
   const oauthConnectionLabel =
     providerId === "xai" ? "Grok Build OAuth"
@@ -307,6 +384,7 @@ export default function ProviderDetailPage() {
   }, [providerId]);
 
   const fetchConnections = useCallback(async () => {
+    const tunnelGen = clientTunnelGenRef.current;
     try {
       const [connectionsRes, nodesRes, proxyPoolsRes, settingsRes, lifespans] = await Promise.all([
         fetch("/api/providers", { cache: "no-store" }),
@@ -319,6 +397,18 @@ export default function ProviderDetailPage() {
       const nodesData = await nodesRes.json();
       const proxyPoolsData = await proxyPoolsRes.json();
       const settingsData = settingsRes.ok ? await settingsRes.json() : {};
+      if (settingsRes.ok) {
+        setSettingsLoaded(true);
+        setSettingsLoadError("");
+        const tunnelKey = CLIENT_TUNNEL_CONFIG[providerId]?.settingsKey;
+        if (tunnelKey && tunnelGen === clientTunnelGenRef.current) {
+          setClientTunnelOnly(settingsData[tunnelKey] !== false);
+        }
+      } else {
+        setSettingsLoaded(false);
+        const errBody = await settingsRes.json().catch(() => null);
+        setSettingsLoadError(errBody?.error || `Failed to load settings (${settingsRes.status})`);
+      }
       if (connectionsRes.ok) {
         const filtered = (connectionsData.connections || []).filter(c => c.provider === providerId);
         setConnections(withLifespans(filtered, lifespans));
@@ -356,6 +446,8 @@ export default function ProviderDetailPage() {
       }
     } catch (error) {
       console.log("Error fetching connections:", error);
+      setSettingsLoaded(false);
+      setSettingsLoadError(error?.message || "Failed to load settings");
     } finally {
       setLoading(false);
     }
@@ -475,6 +567,23 @@ export default function ProviderDetailPage() {
     saveAutoPing({ ...autoPing, connections: { ...autoPing.connections, [connectionId]: on } });
   };
 
+  const handleClientTunnelToggle = async (next) => {
+    if (!clientTunnelConfig || !settingsLoaded || clientTunnelSaving) return;
+    const saveGen = ++clientTunnelGenRef.current;
+    setClientTunnelSaving(true);
+    setClientTunnelError("");
+    try {
+      const saved = await api.patch("/api/settings", { [clientTunnelConfig.settingsKey]: next });
+      if (saveGen === clientTunnelGenRef.current) {
+        setClientTunnelOnly(saved?.[clientTunnelConfig.settingsKey] !== false);
+      }
+    } catch (error) {
+      setClientTunnelError(error?.message || `Failed to save ${clientTunnelConfig.title} setting`);
+    } finally {
+      setClientTunnelSaving(false);
+    }
+  };
+
   useEffect(() => {
     fetchConnections();
     fetchAliases();
@@ -482,33 +591,91 @@ export default function ProviderDetailPage() {
     fetchDisabledModels();
   }, [fetchConnections, fetchAliases, fetchCustomModels, fetchDisabledModels]);
 
-  // Cursor's model availability is account-specific and changes frequently.
-  // Load the active account's live catalog for the dashboard; the static
-  // registry remains the fallback while the request is pending or unavailable.
+  // Load the active account's discovered model catalog (cache/SWR) for any
+  // non-compatible provider; the static registry stays as the fallback while
+  // pending or unavailable.
   useEffect(() => {
-    if (providerId !== "cursor") {
-      setLiveModels([]);
-      return;
-    }
-
-    const connection = connections.find((item) => item.isActive !== false);
+    const connection = !isCompatible ? connections.find((item) => item.isActive !== false) : null;
     if (!connection?.id) {
-      setLiveModels([]);
-      return;
+      return undefined;
     }
 
     let cancelled = false;
-    fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" })
-      .then(async (res) => ({ ok: res.ok, data: await res.json() }))
-      .then(({ ok, data }) => {
-        if (!cancelled && ok && Array.isArray(data.models) && data.models.length > 0) {
-          setLiveModels(data.models);
+    const requestGen = ++catalogRequestGenRef.current;
+    fetch(`/api/providers/${connection.id}/models?cached=1`, { cache: "no-store" })
+      .then(async (res) => ({ ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) }))
+      .then(({ ok, status, data }) => {
+        if (cancelled || requestGen !== catalogRequestGenRef.current) return;
+        if (status === 400) {
+          setLiveCatalog({ providerId, models: [], meta: null, unsupported: true });
+          return;
+        }
+        if (ok && data?.source) {
+          setLiveCatalog({
+            providerId,
+            unsupported: false,
+            meta: {
+              source: data.source,
+              fetchedAt: data.fetchedAt ?? null,
+              stale: Boolean(data.stale),
+              warning: data.warning || null,
+            },
+            models: Array.isArray(data.models) && data.models.length > 0
+              ? normalizeDiscoveredModels(data.models, providerId, providerAlias)
+              : [],
+          });
         }
       })
       .catch(() => {});
 
     return () => { cancelled = true; };
-  }, [providerId, connections]);
+  }, [providerId, providerAlias, isCompatible, connections]);
+
+  const handleRefreshModels = async () => {
+    if (refreshingModels || isCompatible) return;
+    const connection = connections.find((item) => item.isActive !== false);
+    if (!connection?.id) return;
+    setRefreshingModels(true);
+    setModelsTestError("");
+    const requestGen = ++catalogRequestGenRef.current;
+    try {
+      const res = await fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (requestGen !== catalogRequestGenRef.current) return;
+      if (res.status === 400) {
+        setLiveCatalog({ providerId, models: [], meta: null, unsupported: true });
+        return;
+      }
+      if (!res.ok) {
+        setModelsTestError(data.error || `Failed to refresh models (${res.status})`);
+        return;
+      }
+      setLiveCatalog((prev) => ({
+        providerId,
+        unsupported: false,
+        meta: data?.source
+          ? {
+              source: data.source,
+              fetchedAt: data.fetchedAt ?? Date.now(),
+              stale: Boolean(data.stale),
+              warning: data.warning || null,
+            }
+          : (prev?.providerId === providerId ? prev.meta : null),
+        models: Array.isArray(data.models) && data.models.length > 0
+          ? normalizeDiscoveredModels(data.models, providerId, providerAlias)
+          : (prev?.providerId === providerId ? prev.models : []),
+      }));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("modelsCatalogChanged"));
+      }
+    } catch {
+      if (requestGen === catalogRequestGenRef.current) {
+        setModelsTestError("Failed to refresh models: network error");
+      }
+    } finally {
+      setRefreshingModels(false);
+    }
+  };
 
   // Fetch suggested models from provider's public API (if configured)
   useEffect(() => {
@@ -1133,7 +1300,13 @@ export default function ProviderDetailPage() {
     ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; });
     const disabledSet = new Set(disabledModelIds);
     const displayModels = allModels.filter((m) => !disabledSet.has(m.id));
-    const disabledDisplayModels = allModels.filter((m) => disabledSet.has(m.id));
+    const disabledInCatalog = allModels.filter((m) => disabledSet.has(m.id));
+    const disabledSeen = new Set(disabledInCatalog.map((m) => m.id));
+    const staticById = new Map(staticModels.map((m) => [m.id, m]));
+    const disabledExtra = disabledModelIds
+      .filter((id) => id && !disabledSeen.has(id))
+      .map((id) => staticById.get(id) || { id, name: id });
+    const disabledDisplayModels = [...disabledInCatalog, ...disabledExtra];
     const customModelRows = getProviderCustomModelRows({
       customModels,
       modelAliases,
@@ -1556,6 +1729,45 @@ export default function ProviderDetailPage() {
 
 
 
+      {clientTunnelConfig && (
+        <Card>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5">
+                <span className="material-symbols-outlined text-[18px]">vpn_lock</span>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm font-semibold text-text-main">{clientTunnelConfig.title}</h2>
+                  <Badge variant={clientTunnelOnly ? "success" : "default"} size="sm">
+                    {clientTunnelOnly ? clientTunnelConfig.badgeOn : "All clients"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                  {clientTunnelConfig.description}
+                </p>
+                {settingsLoadError && (
+                  <p role="alert" className="text-xs text-red-500 mt-1.5">
+                    Could not load settings ({settingsLoadError}); toggle is locked until settings load.
+                  </p>
+                )}
+                {clientTunnelError && (
+                  <p role="alert" className="text-xs text-red-500 mt-1.5">{clientTunnelError}</p>
+                )}
+              </div>
+            </div>
+            <div className="shrink-0">
+              <Toggle
+                checked={clientTunnelOnly}
+                onChange={handleClientTunnelToggle}
+                disabled={!settingsLoaded || clientTunnelSaving}
+                ariaLabel={clientTunnelConfig.title}
+              />
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Connections */}
       {isFreeNoAuth ? (
         <NoAuthProxyCard providerId={providerId} />
@@ -1778,10 +1990,31 @@ export default function ProviderDetailPage() {
       {/* Models */}
       <Card>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-lg font-semibold">
               {"Available Models"}
             </h2>
+            {!isCompatible && (() => {
+              const badge = formatDiscoveryBadge(activeCatalogMeta);
+              if (!badge) return null;
+              return (
+                <span
+                  title={badge.title}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                    badge.isWarn
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      : activeCatalogMeta.source === "static"
+                        ? "border-border bg-sidebar text-text-muted"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[12px]">
+                    {badge.isWarn ? "warning" : activeCatalogMeta.source === "static" ? "database" : "sync"}
+                  </span>
+                  {badge.label}
+                </span>
+              );
+            })()}
             {providerThinkingLevels && (
               <select
                 value={thinkingMode}
@@ -1801,8 +2034,23 @@ export default function ProviderDetailPage() {
               ...kiloFreeModels.filter((fm) => !models.some((m) => m.id === fm.id)),
             ].filter((m) => { const k = getModelKind(m); return !k || k === "llm"; }).map((m) => m.id);
             const activeIds = allIds.filter((id) => !disabledModelIds.includes(id));
+            const canRefreshModels = !isCompatible
+              && !discoveryUnsupported
+              && activeCatalogMeta?.strategy !== "static"
+              && connections.some((c) => c.isActive !== false);
             return (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {canRefreshModels && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="refresh"
+                    loading={refreshingModels}
+                    onClick={handleRefreshModels}
+                  >
+                    {refreshingModels ? "Refreshing..." : "Refresh"}
+                  </Button>
+                )}
                 {disabledModelIds.length > 0 && (
                   <Button size="sm" variant="secondary" icon="restart_alt" onClick={handleEnableAll}>
                     Active All

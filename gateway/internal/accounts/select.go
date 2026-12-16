@@ -457,8 +457,8 @@ func allLocked(conns []conn, model string, now float64) *AllLocked {
 	out.AllLimitsExhausted = len(conns) > 0
 	for _, c := range conns {
 		limitedLock := c.modelLockActive(model, now) &&
-			((c.ownLockEnd(model) > now && c.get(modelLimitPrefix+scope(model)) == true) ||
-				(dateMs(c.get(ModelLockAll)) > now && c.get(modelLimitPrefix+"__all") == true))
+			((c.ownLockEnd(model) > now && c.get(modelLimitPrefix+scope(model)) == true && c.get(capacityPrefix+scope(model)) != true) ||
+				(dateMs(c.get(ModelLockAll)) > now && c.get(modelLimitPrefix+"__all") == true && c.get(capacityPrefix+"__all") != true))
 		if !limitedLock {
 			out.AllLimitsExhausted = false
 		}

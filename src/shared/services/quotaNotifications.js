@@ -56,7 +56,7 @@ async function pollConnection(connection, deps, state) {
   if (!usage?.quotas || typeof usage.quotas !== "object") return;
 
   const previous = await deps.getQuotaNotificationState(current.id);
-  const { events, state: nextState } = detectQuotaTransitions(previous, usage);
+  const { events, state: nextState } = detectQuotaTransitions(previous, usage, current.provider);
   await deps.setQuotaNotificationState(current.id, nextState);
 
   for (const event of events) {
