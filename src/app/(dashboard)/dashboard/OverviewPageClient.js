@@ -75,8 +75,7 @@ function getRequestStatus(r) {
 function extractQuotaUsage(provider, quotaData) {
   const parsed = parseQuotaData(provider, quotaData);
   if (!Array.isArray(parsed) || parsed.length === 0) return null;
-  let maxUsed = null;
-  let resetLabel = null;
+  let best = null;
   for (const q of parsed) {
     if (q.unlimited) continue;
     let usedPct = null;
@@ -85,17 +84,18 @@ function extractQuotaUsage(provider, quotaData) {
     } else if (typeof q.used === "number" && typeof q.total === "number" && q.total > 0) {
       usedPct = (q.used / q.total) * 100;
     }
-    if (usedPct !== null && (maxUsed === null || usedPct > maxUsed)) {
-      maxUsed = Math.max(0, Math.min(100, Math.round(usedPct)));
-      resetLabel = q.resetAt || null;
+    if (usedPct !== null) {
+      const clamped = Math.max(0, Math.min(100, Math.round(usedPct)));
+      if (!best || clamped > best.used) {
+        best = { used: clamped, reset: q.resetAt || null, windowName: q.name || null };
+      }
     }
   }
-  if (maxUsed === null) return null;
-  return { used: maxUsed, reset: resetLabel };
+  return best;
 }
 
 function formatResetTime(reset) {
-  if (!reset) return "Active quota window";
+  if (!reset) return null;
   const d = new Date(reset);
   if (Number.isNaN(d.getTime())) return String(reset);
   const diffMs = d.getTime() - Date.now();
@@ -104,7 +104,18 @@ function formatResetTime(reset) {
   if (mins < 60) return `Resets in ${mins}m`;
   const hrs = Math.floor(mins / 60);
   const remMins = mins % 60;
+  if (hrs >= 24) {
+    const days = Math.floor(hrs / 24);
+    const remHrs = hrs % 24;
+    return remHrs > 0 ? `Resets in ${days}d ${remHrs}h` : `Resets in ${days}d`;
+  }
   return remMins > 0 ? `Resets in ${hrs}h ${remMins}m` : `Resets in ${hrs}h`;
+}
+
+function getProviderInitials(name) {
+  const words = String(name || "?").trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return String(name || "?").trim().slice(0, 2).toUpperCase();
 }
 
 function buildChartPaths(buckets) {
@@ -178,10 +189,16 @@ export default function OverviewPageClient() {
       setConnections(connList);
       setRequests(reqData?.details || reqData?.items || []);
 
-      // Fetch quota for up to 3 active OAuth connections
-      const oauthConns = connList
-        .filter((c) => c.isActive !== false && c.authType === "oauth")
-        .slice(0, 3);
+      // Fetch quota for up to 4 distinct active OAuth providers
+      const seenProviders = new Set();
+      const oauthConns = [];
+      for (const c of connList) {
+        if (c.isActive === false || c.authType !== "oauth") continue;
+        if (seenProviders.has(c.provider)) continue;
+        seenProviders.add(c.provider);
+        oauthConns.push(c);
+        if (oauthConns.length >= 4) break;
+      }
 
       if (oauthConns.length > 0) {
         const quotaResults = await Promise.all(
@@ -199,6 +216,7 @@ export default function OverviewPageClient() {
                 name: providerInfo?.name || conn.name || conn.provider,
                 account: conn.name || conn.email || "",
                 used: parsed.used,
+                windowName: parsed.windowName,
                 reset: formatResetTime(parsed.reset),
               };
             } catch {
@@ -479,19 +497,17 @@ export default function OverviewPageClient() {
             </div>
 
             {quotas.length > 0 ? (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3.5">
                 {quotas.map((q) => {
                   const isWarn = q.used >= 80;
                   return (
                     <div key={q.id} className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-text-main truncate">
-                          {q.name}
-                          {!blurEmails && q.account && q.account !== q.name ? (
-                            <span className="text-text-muted font-normal"> · {q.account}</span>
-                          ) : null}
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-2 font-medium text-text-main min-w-0">
+                          <ProviderIcon providerId={q.provider} size={18} />
+                          <span className="truncate">{q.name}</span>
                         </span>
-                        <span className="tabular-nums text-text-muted shrink-0 ml-2">
+                        <span className="tabular-nums text-text-muted shrink-0">
                           {q.used}% used
                         </span>
                       </div>
@@ -504,9 +520,11 @@ export default function OverviewPageClient() {
                         />
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-text-muted">
-                        <span>{q.reset}</span>
-                        <span className={isWarn ? "text-amber-400 font-medium" : ""}>
-                          {100 - q.used}% remaining
+                        <span className="truncate">
+                          {q.reset || (q.windowName ? `${q.windowName} window` : "Active window")}
+                        </span>
+                        <span className={isWarn ? "text-amber-500 font-medium shrink-0 ml-2" : "shrink-0 ml-2"}>
+                          {100 - q.used}% left
                         </span>
                       </div>
                     </div>
@@ -525,16 +543,6 @@ export default function OverviewPageClient() {
                 </p>
               </div>
             )}
-          </div>
-
-          <div className="flex items-center justify-between pt-3 border-t border-border-subtle text-xs text-text-muted">
-            <span>Account quota windows</span>
-            <Link
-              href="/dashboard/quota"
-              className="text-text-main hover:text-brand-400 transition-colors"
-            >
-              View details
-            </Link>
           </div>
         </section>
       </div>
@@ -557,19 +565,20 @@ export default function OverviewPageClient() {
         {groupedProviders.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {groupedProviders.slice(0, 8).map((p) => {
-              const authLabel = Array.from(p.authTypes)
-                .map((t) => (t === "oauth" ? "OAuth" : t === "apikey" ? "API key" : t))
-                .join(" + ");
+              const isCustom =
+                isOpenAICompatibleProvider(p.id) ||
+                isAnthropicCompatibleProvider(p.id) ||
+                !AI_PROVIDERS[p.id];
               return (
                 <Link
                   key={p.id}
                   href={`/dashboard/providers/${p.id}`}
-                  className="group rounded-xl border border-border-subtle bg-surface p-4 flex flex-col gap-2.5 transition-colors hover:border-brand-500/40"
+                  className="group rounded-xl border border-border-subtle bg-surface px-4 py-3.5 flex items-center justify-between gap-3 transition-colors hover:border-brand-500/40"
                 >
-                  <div className="flex items-center gap-2.5">
-                    {isOpenAICompatibleProvider(p.id) || isAnthropicCompatibleProvider(p.id) || !AI_PROVIDERS[p.id] ? (
-                      <span className="inline-flex size-6 items-center justify-center rounded-md bg-brand-500/10 text-brand-500 shrink-0">
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">api</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {isCustom ? (
+                      <span className="inline-flex size-6 items-center justify-center rounded-md bg-bg-subtle border border-border-subtle text-[10px] font-semibold text-text-muted shrink-0">
+                        {getProviderInitials(p.name)}
                       </span>
                     ) : (
                       <ProviderIcon providerId={p.id} size={24} />
@@ -578,21 +587,18 @@ export default function OverviewPageClient() {
                       {p.name}
                     </strong>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
-                      <span className="size-1.5 rounded-full bg-emerald-400" />
-                      {p.accounts} active
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-500">
+                      <span className="size-1.5 rounded-full bg-emerald-500" />
+                      {p.accounts}
                     </span>
                     <span
-                      className="material-symbols-outlined text-[18px] text-text-muted transition-transform group-hover:translate-x-0.5"
+                      className="material-symbols-outlined text-[16px] text-text-muted transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     >
                       chevron_right
                     </span>
                   </div>
-                  <small className="text-xs text-text-muted">
-                    {blurEmails ? "Details hidden" : authLabel || "Connected"}
-                  </small>
                 </Link>
               );
             })}
