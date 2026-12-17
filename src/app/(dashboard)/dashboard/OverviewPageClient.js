@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import ProviderIcon from "@/shared/components/ProviderIcon";
-import { AI_PROVIDERS } from "@/shared/constants/providers";
+import { AI_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
+import { parseQuotaData } from "./usage/components/ProviderLimits/utils";
 import usePrivacyStore from "@/store/privacyStore";
 
 function formatNumber(n) {
@@ -71,33 +72,26 @@ function getRequestStatus(r) {
   return { ok: true, label: "200 OK" };
 }
 
-function extractQuotaUsage(quotaData) {
-  if (!quotaData || typeof quotaData !== "object") return null;
-  const quotas = quotaData.quotas || quotaData.limits || quotaData.windows;
-  if (Array.isArray(quotas) && quotas.length > 0) {
-    let maxUsed = null;
-    let resetLabel = null;
-    for (const q of quotas) {
-      let usedPct = null;
-      if (typeof q.usedPercentage === "number") usedPct = q.usedPercentage;
-      else if (typeof q.remainingPercentage === "number") usedPct = 100 - q.remainingPercentage;
-      else if (typeof q.used === "number" && typeof q.limit === "number" && q.limit > 0) {
-        usedPct = (q.used / q.limit) * 100;
-      }
-      if (usedPct !== null && (maxUsed === null || usedPct > maxUsed)) {
-        maxUsed = Math.max(0, Math.min(100, Math.round(usedPct)));
-        resetLabel = q.resetAt || q.resetTime || q.resetsIn || null;
-      }
+function extractQuotaUsage(provider, quotaData) {
+  const parsed = parseQuotaData(provider, quotaData);
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+  let maxUsed = null;
+  let resetLabel = null;
+  for (const q of parsed) {
+    if (q.unlimited) continue;
+    let usedPct = null;
+    if (typeof q.remainingPercentage === "number") {
+      usedPct = 100 - q.remainingPercentage;
+    } else if (typeof q.used === "number" && typeof q.total === "number" && q.total > 0) {
+      usedPct = (q.used / q.total) * 100;
     }
-    if (maxUsed !== null) return { used: maxUsed, reset: resetLabel };
+    if (usedPct !== null && (maxUsed === null || usedPct > maxUsed)) {
+      maxUsed = Math.max(0, Math.min(100, Math.round(usedPct)));
+      resetLabel = q.resetAt || null;
+    }
   }
-  if (typeof quotaData.usedPercentage === "number") {
-    return {
-      used: Math.max(0, Math.min(100, Math.round(quotaData.usedPercentage))),
-      reset: quotaData.resetAt || quotaData.resetTime || null,
-    };
-  }
-  return null;
+  if (maxUsed === null) return null;
+  return { used: maxUsed, reset: resetLabel };
 }
 
 function formatResetTime(reset) {
@@ -159,6 +153,7 @@ export default function OverviewPageClient() {
   const [loading, setLoading] = useState(true);
   const [requestSearch, setRequestSearch] = useState("");
   const [requestFilter, setRequestFilter] = useState("all");
+  const [selectedRequest, setSelectedRequest] = useState(null);
 
   const fetchOverviewData = useCallback(async (selectedPeriod) => {
     setLoading(true);
@@ -195,7 +190,7 @@ export default function OverviewPageClient() {
               const res = await fetch(`/api/usage/${conn.id}`, { cache: "no-store" });
               if (!res.ok) return null;
               const data = await res.json();
-              const parsed = extractQuotaUsage(data);
+              const parsed = extractQuotaUsage(conn.provider, data);
               if (!parsed) return null;
               const providerInfo = AI_PROVIDERS[conn.provider];
               return {
@@ -252,6 +247,17 @@ export default function OverviewPageClient() {
     () => connections.filter((c) => c.isActive !== false).length,
     [connections]
   );
+
+  const providerNameMap = useMemo(() => {
+    const map = {};
+    for (const c of connections) {
+      if (c.provider && !map[c.provider]) {
+        const info = AI_PROVIDERS[c.provider];
+        map[c.provider] = info?.name || c.name || c.provider;
+      }
+    }
+    return map;
+  }, [connections]);
 
   const totalRequests = stats?.totalRequests || 0;
   const totalTokens =
@@ -352,7 +358,7 @@ export default function OverviewPageClient() {
           <div className="flex items-center justify-between text-xs font-medium text-text-muted">
             <span>Tokens</span>
             <span className="material-symbols-outlined text-[18px] text-text-muted" aria-hidden="true">
-              toll
+              token
             </span>
           </div>
           <div className="text-2xl font-semibold tracking-tight text-text-main tabular-nums truncate" title={formatNumber(totalTokens)}>
@@ -420,36 +426,27 @@ export default function OverviewPageClient() {
                 <span>{formatAxisVal(chartMax * 0.33)}</span>
                 <span>0</span>
               </div>
-              <div className="flex-1 relative">
-                <svg
-                  viewBox="0 0 590 150"
-                  preserveAspectRatio="none"
-                  className="w-full h-full overflow-visible"
-                  role="img"
-                  aria-label={`Token activity over ${period === "7d" ? "7 days" : "24 hours"}`}
-                >
-                  <defs>
-                    <linearGradient id="overview-chart-grad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#ec4899" stopOpacity="0.22" />
-                      <stop offset="100%" stopColor="#ec4899" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <g className="stroke-border-subtle" strokeWidth="1" strokeDasharray="3 3">
-                    <line x1="0" y1="10" x2="590" y2="10" />
-                    <line x1="0" y1="56" x2="590" y2="56" />
-                    <line x1="0" y1="102" x2="590" y2="102" />
-                    <line x1="0" y1="148" x2="590" y2="148" />
-                  </g>
-                  {chartArea && <path d={chartArea} fill="url(#overview-chart-grad)" />}
-                  <path
-                    d={chartLine}
-                    fill="none"
-                    stroke="#ec4899"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                  />
-                </svg>
+              <div className="flex-1 flex items-end gap-1.5 border-b border-border-subtle pb-0.5 pt-2">
+                {(chartBuckets.length > 0 ? chartBuckets : Array.from({ length: period === "7d" ? 7 : 24 }, () => ({ label: "", tokens: 0, cost: 0 }))).map((b, idx) => {
+                  const val = Number(b.tokens || 0);
+                  const pct = chartMax > 0 ? Math.max(val > 0 ? 4 : 0, Math.round((val / chartMax) * 100)) : 0;
+                  return (
+                    <div
+                      key={`${b.label}-${idx}`}
+                      className="group relative flex-1 h-full flex items-end justify-center"
+                    >
+                      <div
+                        className="w-full max-w-[26px] rounded-t-sm bg-brand-500/80 transition-colors group-hover:bg-brand-500"
+                        style={{ height: `${pct}%`, minHeight: val > 0 ? "4px" : "2px", opacity: val > 0 ? 1 : 0.15 }}
+                      />
+                      {b.label ? (
+                        <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded-md border border-border-subtle bg-surface px-2 py-1 text-[11px] font-mono text-text-main shadow-md z-10">
+                          {b.label} · {formatAxisVal(val)} tok
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <div className="flex items-center justify-between pl-12 text-[11px] text-text-muted tabular-nums">
@@ -570,7 +567,13 @@ export default function OverviewPageClient() {
                   className="group rounded-xl border border-border-subtle bg-surface p-4 flex flex-col gap-2.5 transition-colors hover:border-brand-500/40"
                 >
                   <div className="flex items-center gap-2.5">
-                    <ProviderIcon providerId={p.id} size={24} />
+                    {isOpenAICompatibleProvider(p.id) || isAnthropicCompatibleProvider(p.id) || !AI_PROVIDERS[p.id] ? (
+                      <span className="inline-flex size-6 items-center justify-center rounded-md bg-brand-500/10 text-brand-500 shrink-0">
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">api</span>
+                      </span>
+                    ) : (
+                      <ProviderIcon providerId={p.id} size={24} />
+                    )}
                     <strong className="text-sm font-semibold text-text-main truncate">
                       {p.name}
                     </strong>
@@ -660,12 +663,21 @@ export default function OverviewPageClient() {
               {filteredRequests.length > 0 ? (
                 filteredRequests.map((r, idx) => {
                   const { ok: isOk, label: statusLabel } = getRequestStatus(r);
-                  const providerInfo = AI_PROVIDERS[r.provider];
+                  const providerLabel = providerNameMap[r.provider] || AI_PROVIDERS[r.provider]?.name || r.provider || "—";
                   const reqTokens = getRequestTokens(r);
                   return (
                     <tr
                       key={r.id || `${r.timestamp}-${idx}`}
-                      className="hover:bg-bg-subtle/30 transition-colors"
+                      tabIndex={0}
+                      role="button"
+                      onClick={() => setSelectedRequest(r)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedRequest(r);
+                        }
+                      }}
+                      className="cursor-pointer hover:bg-bg-subtle/40 transition-colors"
                     >
                       <td className="py-3 px-5 font-mono text-text-muted whitespace-nowrap">
                         {formatTime(r.timestamp)}
@@ -673,8 +685,8 @@ export default function OverviewPageClient() {
                       <td className="py-3 px-4 font-medium text-text-main whitespace-nowrap">
                         {r.model || "—"}
                       </td>
-                      <td className="py-3 px-4 text-text-muted whitespace-nowrap">
-                        {providerInfo?.name || r.provider || "—"}
+                      <td className="py-3 px-4 text-text-muted whitespace-nowrap max-w-[200px] truncate" title={providerLabel}>
+                        {providerLabel}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span
@@ -723,6 +735,84 @@ export default function OverviewPageClient() {
           </Link>
         </div>
       </section>
+
+      {/* Request Detail Modal */}
+      {selectedRequest && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setSelectedRequest(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-border-subtle bg-surface p-5 shadow-xl flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-text-main">Request details</h3>
+              <button
+                type="button"
+                onClick={() => setSelectedRequest(null)}
+                className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted hover:bg-bg-subtle/50 hover:text-text-main"
+                aria-label="Close"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-border-subtle p-2.5">
+                <div className="text-text-muted">Time</div>
+                <div className="font-mono font-medium text-text-main mt-0.5">
+                  {selectedRequest.timestamp ? new Date(selectedRequest.timestamp).toLocaleString() : "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border-subtle p-2.5">
+                <div className="text-text-muted">Status</div>
+                <div className="font-mono font-medium text-text-main mt-0.5">
+                  {getRequestStatus(selectedRequest).label}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border-subtle p-2.5 col-span-2">
+                <div className="text-text-muted">Model</div>
+                <div className="font-mono font-medium text-text-main mt-0.5 break-all">
+                  {selectedRequest.model || "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border-subtle p-2.5 col-span-2">
+                <div className="text-text-muted">Provider</div>
+                <div className="font-medium text-text-main mt-0.5 break-all">
+                  {providerNameMap[selectedRequest.provider] || AI_PROVIDERS[selectedRequest.provider]?.name || selectedRequest.provider || "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border-subtle p-2.5">
+                <div className="text-text-muted">Tokens</div>
+                <div className="font-mono font-medium text-text-main mt-0.5">
+                  {formatNumber(getRequestTokens(selectedRequest))}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border-subtle p-2.5">
+                <div className="text-text-muted">Latency</div>
+                <div className="font-mono font-medium text-text-main mt-0.5">
+                  {formatLatency(selectedRequest.latency ?? selectedRequest.duration)}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Link
+                href="/dashboard/usage"
+                className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs font-medium text-text-main hover:border-brand-500/50 transition-colors"
+              >
+                Open in Usage
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSelectedRequest(null)}
+                className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-500 transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
