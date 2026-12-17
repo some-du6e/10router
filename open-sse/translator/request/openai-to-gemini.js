@@ -18,6 +18,7 @@ import {
 } from "../formats/gemini.js";
 import { deriveSessionId, toNumericSessionId } from "../../utils/sessionManager.js";
 import { ROLE, GEMINI_ROLE, OPENAI_BLOCK, CLAUDE_BLOCK, DEFAULT_IMAGE_MIME } from "../schema/index.js";
+import { SEARCH_TOOL_TYPES } from "../../config/appConstants.js";
 import { isDataUriImage, omittedText, scrubInlineBase64, splitToolContent } from "../concerns/toolContent.js";
 import { capChatImages } from "../concerns/toolImageCap.js";
 import { IMAGE_WINDOW, MEDIA_OMITTED_TEXT, imageAttachedBelowText, imageUrlText } from "../../config/mediaConfig.js";
@@ -221,7 +222,15 @@ function openaiToGeminiBase(model, body, stream, signature = DEFAULT_THINKING_AG
   // Convert tools
   if (body.tools && Array.isArray(body.tools) && body.tools.length > 0) {
     const functionDeclarations = [];
+    let googleSearchConfig = null;
     for (const t of body.tools) {
+      if (SEARCH_TOOL_TYPES.has(t?.type) || t?.type === CLAUDE_BLOCK.WEB_SEARCH_TOOL || t?.googleSearch !== undefined || t?.google_search !== undefined) {
+        if (googleSearchConfig === null) {
+          const cfg = t?.googleSearch ?? t?.google_search;
+          googleSearchConfig = (cfg && typeof cfg === "object") ? cfg : {};
+        }
+        continue;
+      }
       // Check if already in Anthropic/Claude format (no type field, direct name/description/input_schema)
       if (t.name && t.input_schema) {
         const cleanedSchema = cleanJSONSchemaForAntigravity(structuredClone(t.input_schema || { type: "object", properties: {} }));
@@ -243,8 +252,15 @@ function openaiToGeminiBase(model, body, stream, signature = DEFAULT_THINKING_AG
       }
     }
 
+    const tools = [];
     if (functionDeclarations.length > 0) {
-      result.tools = [{ functionDeclarations }];
+      tools.push({ functionDeclarations });
+    }
+    if (googleSearchConfig !== null) {
+      tools.push({ googleSearch: googleSearchConfig });
+    }
+    if (tools.length > 0) {
+      result.tools = tools;
     }
   }
 
@@ -307,7 +323,7 @@ function wrapInCloudCodeEnvelope(model, geminiCLI, credentials = null, isAntigra
     envelope.request.safetySettings = geminiCLI.safetySettings;
   }
 
-  if (geminiCLI.tools?.length > 0) {
+  if (geminiCLI.tools?.some((g) => g?.functionDeclarations?.length > 0)) {
     envelope.request.toolConfig = {
       functionCallingConfig: { mode: "VALIDATED" }
     };
@@ -411,10 +427,18 @@ function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = nu
     }
   }
 
-  // Convert Claude tools to Gemini functionDeclarations
+  // Convert Claude tools to Gemini functionDeclarations / googleSearch
   if (claudeRequest.tools && Array.isArray(claudeRequest.tools)) {
     const functionDeclarations = [];
+    let googleSearchConfig = null;
     for (const tool of claudeRequest.tools) {
+      if (SEARCH_TOOL_TYPES.has(tool?.type) || tool?.type === CLAUDE_BLOCK.WEB_SEARCH_TOOL || tool?.googleSearch !== undefined || tool?.google_search !== undefined) {
+        if (googleSearchConfig === null) {
+          const cfg = tool?.googleSearch ?? tool?.google_search;
+          googleSearchConfig = (cfg && typeof cfg === "object") ? cfg : {};
+        }
+        continue;
+      }
       if (tool.name && tool.input_schema) {
         const cleanedSchema = cleanJSONSchemaForAntigravity(structuredClone(tool.input_schema));
         functionDeclarations.push({
@@ -424,11 +448,18 @@ function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = nu
         });
       }
     }
+    const tools = [];
     if (functionDeclarations.length > 0) {
-      envelope.request.tools = [{ functionDeclarations }];
+      tools.push({ functionDeclarations });
       envelope.request.toolConfig = {
         functionCallingConfig: { mode: "VALIDATED" }
       };
+    }
+    if (googleSearchConfig !== null) {
+      tools.push({ googleSearch: googleSearchConfig });
+    }
+    if (tools.length > 0) {
+      envelope.request.tools = tools;
     }
   }
 
