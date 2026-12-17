@@ -17,14 +17,14 @@ an ai router forked from 9router that puts all your inference under one /v1 endp
     - it translates that to those other formats and stuff
     - it transforms `/v1/completions (openai) => /v1/messages (anthropic)` for example
 - sub multi account
-    - burn through mutliple accounts at once!
+    - burn through multiple accounts at once!
 - sub usage tracking
     - see how much you are burning
     - it also exposes a cliproxyapi endpoint so stuff like t3 code see ur usage
 
 ## what changed from 9router
 
-a lot of stuff has changed from 9router, including some big changes like removing useless providers that can be just a openai endpoint
+a lot of stuff has changed from 9router, including some big changes like removing useless providers that can be just an openai endpoint
 
 the full list is in [10router-vs-9router.md](10router-vs-9router.md).
 
@@ -46,7 +46,7 @@ npm install
 PORT=20128 NEXT_PUBLIC_BASE_URL=http://localhost:20128 npm run dev
 ```
 
-For client setup, see [CLIENT-CONFIGURATION.md](CLIENT-CONFIGURATION.md).
+for client setup and stuff, see [CLIENT-CONFIGURATION.md](CLIENT-CONFIGURATION.md).
 
 
 ## api
