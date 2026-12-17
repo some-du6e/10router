@@ -9,9 +9,9 @@ an ai router forked from 9router that puts all your inference under one /v1 endp
 [![npm](https://img.shields.io/npm/v/10router.svg)](https://www.npmjs.com/package/10router)
 [![License](https://img.shields.io/npm/l/10router.svg)](https://github.com/some-du6e/10router/blob/main/LICENSE)
 
-## What it does
+## what it does
 
-- One endpoint
+- one endpoint
     - point anything at your router's `/v1` and it will try its hardest to figure it out
 - format translation
     - it translates that to those other formats and stuff
@@ -59,7 +59,7 @@ GET http://localhost:20128/v1/key
 Authorization: Bearer your-api-key
 ```
 
-returns the key's budget, spend, whats left, allowed models and expiry. for more info see [docs/API_KEY_BUDGETS.md](docs/API_KEY_BUDGETS.md) 
+that returns the key's budget, spend, whats left, allowed models and expiry. for more info see [docs/API_KEY_BUDGETS.md](docs/API_KEY_BUDGETS.md) 
 
 ### managment api
 
