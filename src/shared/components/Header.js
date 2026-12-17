@@ -157,9 +157,9 @@ const getPageInfo = (pathname) => {
     };
   if (pathname === "/dashboard")
     return {
-      title: "Overview",
+      title: "Endpoint",
       description: "",
-      icon: "dashboard",
+      icon: "api",
       breadcrumbs: [],
     };
   return { title: "", description: "", breadcrumbs: [] };
