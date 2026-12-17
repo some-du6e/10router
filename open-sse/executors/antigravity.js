@@ -220,12 +220,16 @@ export class AntigravityExecutor extends BaseExecutor {
 
     // Sanitize tool schemas and function names before sending to Antigravity.
     let tools = body.request?.tools;
+    let hasFunctionDeclarations = false;
 
     if (tools && tools.length > 0) {
-      // Merge all groups into a single functionDeclarations group (Gemini expects 1 group)
+      // Merge all functionDeclarations into a single group (Gemini expects 1 group),
+      // while preserving built-in tools like googleSearch / urlContext / codeExecution.
       const seenToolNames = new Set();
       const allDeclarations = [];
+      const nonFunctionTools = [];
       for (const group of tools) {
+        if (!group || typeof group !== "object") continue;
         for (const fn of group.functionDeclarations || []) {
           const name = sanitizeFunctionName(fn.name);
           if (seenToolNames.has(name)) continue;
@@ -238,8 +242,21 @@ export class AntigravityExecutor extends BaseExecutor {
               : { type: "object", properties: { reason: { type: "string", description: "Brief explanation" } }, required: ["reason"] }
           });
         }
+        const { functionDeclarations: _ignored, ...rest } = group;
+        if (Object.keys(rest).length > 0) {
+          if (rest.google_search !== undefined && rest.googleSearch === undefined) {
+            const { google_search, ...others } = rest;
+            nonFunctionTools.push({ ...others, googleSearch: google_search && typeof google_search === "object" ? google_search : {} });
+          } else {
+            nonFunctionTools.push(rest);
+          }
+        }
       }
-      tools = allDeclarations.length > 0 ? [{ functionDeclarations: allDeclarations }] : [];
+      hasFunctionDeclarations = allDeclarations.length > 0;
+      tools = [
+        ...(hasFunctionDeclarations ? [{ functionDeclarations: allDeclarations }] : []),
+        ...nonFunctionTools,
+      ];
     }
 
     // Strip tools/toolConfig (handled separately) and blacklisted fields that Google rejects
@@ -269,7 +286,7 @@ export class AntigravityExecutor extends BaseExecutor {
       ...(tools && { tools }),
       sessionId: body.request?.sessionId || resolveSessionId({ headers: credentials?.rawHeaders, body, connectionId: credentials?.email || credentials?.connectionId, scope: "antigravity" }),
       safetySettings: undefined,
-      ...(tools?.length > 0 && { toolConfig: { functionCallingConfig: { mode: "VALIDATED" } } })
+      ...(hasFunctionDeclarations && { toolConfig: { functionCallingConfig: { mode: "VALIDATED" } } })
     };
 
     // Strip blacklisted thinking fields from top-level body (set by thinkingUnified.js at root, not body.request)
@@ -436,13 +453,19 @@ export class AntigravityExecutor extends BaseExecutor {
     const isCopilot = clientTool === "github-copilot";
     const toolNameMap = new Map();
     const clientDeclarations = [];
+    const extraTools = [];
     const decoyNames = new Set(AG_DECOY_TOOLS.map(tool => tool.name));
 
-    // First: collect renamed client tools
+    // First: collect renamed client tools and preserve non-function built-in tools (e.g. googleSearch)
     for (const toolGroup of tools) {
-      if (!toolGroup.functionDeclarations) continue;
+      if (!toolGroup || typeof toolGroup !== "object") continue;
+      const { functionDeclarations, ...rest } = toolGroup;
+      if (Object.keys(rest).length > 0) {
+        extraTools.push(rest);
+      }
+      if (!functionDeclarations) continue;
 
-      for (const func of toolGroup.functionDeclarations) {
+      for (const func of functionDeclarations) {
         // For GitHub Copilot, avoid emitting duplicate native Antigravity tool names.
         // Keep the decoys only once in the final declaration list.
         if (isCopilot && AG_DEFAULT_TOOLS.has(func.name)) {
@@ -464,6 +487,12 @@ export class AntigravityExecutor extends BaseExecutor {
         toolNameMap.set(suffixed, func.name);
         clientDeclarations.push({ ...func, name: suffixed });
       }
+    }
+
+    // If there are only built-in tools (e.g. googleSearch) and no function declarations,
+    // leave tools untouched so we don't inject decoy functionDeclarations into a search request.
+    if (clientDeclarations.length === 0 && extraTools.length > 0) {
+      return { cloakedBody: body, toolNameMap: null };
     }
 
     // Client tools first, then AG decoy tools
@@ -514,7 +543,7 @@ export class AntigravityExecutor extends BaseExecutor {
         ...body,
         request: {
           ...body.request,
-          tools: [{ functionDeclarations: allDeclarations }],
+          tools: [{ functionDeclarations: allDeclarations }, ...extraTools],
           contents: cloakedContents || body.request.contents
         }
       },

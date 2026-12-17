@@ -135,7 +135,12 @@ function translateToClientBody(responseBody, targetFormat, sourceFormat) {
       object: "chat.completion",
       created: Math.floor(new Date(response.createTime || Date.now()).getTime() / 1000),
       model: response.modelVersion || "gemini",
-      choices: [{ index: 0, message, finish_reason: finishReason }]
+      choices: [{
+        index: 0,
+        message,
+        finish_reason: finishReason,
+        ...(candidate.groundingMetadata ? { grounding_metadata: candidate.groundingMetadata } : {}),
+      }]
     };
 
     if (usage) {

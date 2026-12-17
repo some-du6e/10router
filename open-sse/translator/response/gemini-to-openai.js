@@ -117,6 +117,7 @@ export function geminiToOpenAIResponse(chunk, state) {
   const usageMeta = response.usageMetadata || chunk.usageMetadata;
   const geminiUsage = toOpenAIUsage(usageMeta, "gemini");
   if (geminiUsage) state.usage = geminiUsage;
+  if (candidate.groundingMetadata) state.groundingMetadata = candidate.groundingMetadata;
 
   // Finish reason - include usage in final chunk
   if (candidate.finishReason) {
@@ -130,6 +131,9 @@ export function geminiToOpenAIResponse(chunk, state) {
     // Include usage in final chunk for downstream translators
     if (state.usage) {
       finalChunk.usage = state.usage;
+    }
+    if (state.groundingMetadata && finalChunk.choices?.[0]) {
+      finalChunk.choices[0].grounding_metadata = state.groundingMetadata;
     }
     
     results.push(finalChunk);

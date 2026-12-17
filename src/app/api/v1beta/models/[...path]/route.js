@@ -398,6 +398,30 @@ function convertGeminiToInternal(geminiBody, model, stream) {
     }
   }
 
+  // Convert Gemini tools (googleSearch / functionDeclarations) to internal format
+  const tools = [];
+  if (Array.isArray(geminiBody.tools)) {
+    for (const group of geminiBody.tools) {
+      if (!group || typeof group !== "object") continue;
+      if (group.googleSearch !== undefined || group.google_search !== undefined) {
+        tools.push({ type: "google_search" });
+      }
+      if (Array.isArray(group.functionDeclarations)) {
+        for (const fn of group.functionDeclarations) {
+          if (!fn?.name) continue;
+          tools.push({
+            type: "function",
+            function: {
+              name: fn.name,
+              description: fn.description || "",
+              parameters: fn.parameters || fn.parametersJsonSchema || { type: "object", properties: {} },
+            },
+          });
+        }
+      }
+    }
+  }
+
   return {
     model,
     messages,
@@ -405,6 +429,7 @@ function convertGeminiToInternal(geminiBody, model, stream) {
     max_tokens: geminiBody.generationConfig?.maxOutputTokens,
     temperature: geminiBody.generationConfig?.temperature,
     top_p: geminiBody.generationConfig?.topP,
+    ...(tools.length > 0 ? { tools } : {}),
   };
 }
 
@@ -471,8 +496,8 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
           parts.push({ text: delta.content });
         }
 
-        // Skip pure role-only deltas with no content and no finish signal
-        if (parts.length === 0 && !choice.finish_reason) continue;
+        // Skip pure role-only deltas with no content, no grounding metadata, and no finish signal
+        if (parts.length === 0 && !choice.finish_reason && !choice.grounding_metadata) continue;
 
         const candidate = {
           content: {
@@ -481,6 +506,10 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
           },
           index: 0,
         };
+
+        if (choice.grounding_metadata) {
+          candidate.groundingMetadata = choice.grounding_metadata;
+        }
 
         if (choice.finish_reason) {
           candidate.finishReason = FINISH_REASON_MAP[choice.finish_reason] || "STOP";
@@ -567,6 +596,7 @@ async function convertOpenAIResponseToGemini(response, model) {
         content: { role: "model", parts },
         finishReason,
         index: 0,
+        ...(choice.grounding_metadata ? { groundingMetadata: choice.grounding_metadata } : {}),
       },
     ],
     modelVersion: body.model || model,
