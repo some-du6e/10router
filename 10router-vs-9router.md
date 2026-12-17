@@ -43,6 +43,16 @@
 - The IDE MITM traffic interception is gone, along with its startup code.
 - 9router loaded its own Google Analytics tag on every page, the OAuth callback page included, where some providers put tokens in the URL. 10router loads analytics only when built with `NEXT_PUBLIC_GA_ID`, and never on the callback page.
 
+## Keys, providers, and ops
+
+- Client API keys support spend budgets, model allowlists, and expiry dates. Key holders can check their own remaining budget and limits via `GET /v1/key` or the `/key` page.
+- Scoped management keys (`10r-mgmt-...`) can create and manage client or provider keys over `/api/management/v1` within their allowed providers, models, and budget cap.
+- Soonest-reset account routing now covers Antigravity and Grok CLI in addition to Claude and Codex, and auto-combos can route plain model ids to resellers' `:free` variants.
+- The dashboard includes a proxy routing graph for visualizing proxy pools and account assignments, plus dynamic model discovery instead of static lists.
+- Redundant single-vendor providers that are just standard OpenAI-compatible endpoints were removed in favor of custom endpoints; added Vercel Token Pass, Grexlabs Playground, and Edge TTS.
+- Claude requests forward Claude Code's own beta flags (such as 1M context and per-turn timing), and Codex keeps declared audio in model catalogs and tool results.
+- On `SIGTERM` or `SIGINT`, the server stops accepting new connections and drains in-flight model streams before flushing SQLite and exiting.
+
 ## Tests
 
 - The suite runs deterministic and live tests separately. A regression gate compares each run against a committed baseline, so known failures don't hide new ones.
