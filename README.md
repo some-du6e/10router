@@ -7,7 +7,7 @@
 an ai router forked from 9router that puts all your inference under one /v1 endpoint
 
 [![npm](https://img.shields.io/npm/v/10router.svg)](https://www.npmjs.com/package/10router)
-[![License](https://img.shields.io/npm/l/10router.svg)](https://github.com/some-du6e/10router/blob/main/LICENSE)
+[![License](https://img.shields.io/npm/l/10router.svg)](https://github.com/some-du6e/10router/blob/master/LICENSE)
 
 ## what it does
 
