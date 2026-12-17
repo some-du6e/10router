@@ -29,11 +29,46 @@ function formatTime(ts) {
   });
 }
 
-function formatLatency(ms) {
-  if (ms === undefined || ms === null || Number.isNaN(Number(ms))) return "—";
-  const num = Number(ms);
+function formatLatency(latency) {
+  const raw = latency && typeof latency === "object" ? (latency.total ?? latency.ttft) : latency;
+  if (raw === undefined || raw === null || Number.isNaN(Number(raw))) return "—";
+  const num = Number(raw);
   if (num < 1000) return `${Math.round(num)}ms`;
   return `${(num / 1000).toFixed(2)}s`;
+}
+
+function getRequestTokens(r) {
+  const t = r?.tokens;
+  if (t && typeof t === "object") {
+    if (typeof t.total === "number" && t.total > 0) return t.total;
+    if (typeof t.total_tokens === "number" && t.total_tokens > 0) return t.total_tokens;
+    const input =
+      (t.prompt_tokens || t.input_tokens || 0) +
+      (t.cached_tokens || t.cache_read_input_tokens || 0) +
+      (t.cache_creation_input_tokens || 0);
+    const output = t.completion_tokens || t.output_tokens || 0;
+    if (input + output > 0) return input + output;
+  }
+  return (r?.promptTokens || 0) + (r?.completionTokens || 0);
+}
+
+function getRequestStatus(r) {
+  const raw = r?.status;
+  if (typeof raw === "number") {
+    const ok = raw >= 200 && raw < 300;
+    return { ok, label: ok ? `${raw} OK` : `${raw} Error` };
+  }
+  if (typeof raw === "string") {
+    const num = Number(raw);
+    if (!Number.isNaN(num) && raw.trim() !== "") {
+      const ok = num >= 200 && num < 300;
+      return { ok, label: ok ? `${num} OK` : `${num} Error` };
+    }
+    const lower = raw.toLowerCase();
+    const ok = lower === "success" || lower === "ok" || lower === "completed";
+    return { ok, label: ok ? "200 OK" : raw };
+  }
+  return { ok: true, label: "200 OK" };
 }
 
 function extractQuotaUsage(quotaData) {
@@ -249,10 +284,9 @@ export default function OverviewPageClient() {
   const filteredRequests = useMemo(() => {
     const q = requestSearch.trim().toLowerCase();
     return requests.filter((r) => {
-      const statusNum = Number(r.status || 200);
-      const isOk = statusNum >= 200 && statusNum < 300;
-      if (requestFilter === "ok" && !isOk) return false;
-      if (requestFilter === "error" && isOk) return false;
+      const { ok } = getRequestStatus(r);
+      if (requestFilter === "ok" && !ok) return false;
+      if (requestFilter === "error" && ok) return false;
       if (!q) return true;
       const haystack = `${r.model || ""} ${r.provider || ""} ${r.status || ""}`.toLowerCase();
       return haystack.includes(q);
@@ -625,13 +659,9 @@ export default function OverviewPageClient() {
             <tbody className="divide-y divide-border-subtle">
               {filteredRequests.length > 0 ? (
                 filteredRequests.map((r, idx) => {
-                  const statusNum = Number(r.status || 200);
-                  const isOk = statusNum >= 200 && statusNum < 300;
+                  const { ok: isOk, label: statusLabel } = getRequestStatus(r);
                   const providerInfo = AI_PROVIDERS[r.provider];
-                  const reqTokens =
-                    r.tokens?.total ||
-                    (r.promptTokens || 0) + (r.completionTokens || 0) ||
-                    0;
+                  const reqTokens = getRequestTokens(r);
                   return (
                     <tr
                       key={r.id || `${r.timestamp}-${idx}`}
@@ -654,7 +684,7 @@ export default function OverviewPageClient() {
                               : "bg-amber-500/10 text-amber-400"
                           }`}
                         >
-                          {isOk ? `${statusNum} OK` : `${statusNum} Error`}
+                          {statusLabel}
                         </span>
                       </td>
                       <td className="py-3 px-4 font-mono text-text-main text-right whitespace-nowrap">
