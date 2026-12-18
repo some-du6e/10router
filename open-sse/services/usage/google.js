@@ -100,13 +100,17 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
     const summaryQuotas = await fetchAntigravityQuotaSummary(accessToken, projectId, proxyOptions);
     if (summaryQuotas && Object.keys(summaryQuotas).length > 0) {
       const mergedSummary = { ...summaryQuotas };
+      // At the weekly cap the per-model rows show the weekly, so they say
+      // nothing about the 5h window.
+      const weeklyExhausted = (q) => Boolean(q) && q.remainingPercentage <= 0
+        && !(q.resetAt && new Date(q.resetAt).getTime() <= Date.now());
       const modelEntries = Object.entries(quotas);
       const geminiModels = modelEntries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image"));
       const claudeGptModels = modelEntries.filter(([k]) => k.startsWith("claude-") || k.startsWith("gpt-"));
 
       if (mergedSummary.gemini_session && geminiModels.length > 0) {
         const allGeminiExhausted = geminiModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
-        if (allGeminiExhausted && mergedSummary.gemini_session.remainingPercentage > 0) {
+        if (allGeminiExhausted && mergedSummary.gemini_session.remainingPercentage > 0 && !weeklyExhausted(mergedSummary.gemini_weekly)) {
           const maxResetAt = geminiModels.reduce((max, [, q]) =>
             !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
           );
@@ -121,7 +125,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
 
       if (mergedSummary.claude_gpt_session && claudeGptModels.length > 0) {
         const allClaudeExhausted = claudeGptModels.every(([, q]) => (q.remainingPercentage ?? 0) === 0);
-        if (allClaudeExhausted && mergedSummary.claude_gpt_session.remainingPercentage > 0) {
+        if (allClaudeExhausted && mergedSummary.claude_gpt_session.remainingPercentage > 0 && !weeklyExhausted(mergedSummary.claude_gpt_weekly)) {
           const maxResetAt = claudeGptModels.reduce((max, [, q]) =>
             !max || (q.resetAt && new Date(q.resetAt) > new Date(max)) ? q.resetAt : max, null
           );

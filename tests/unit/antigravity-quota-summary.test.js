@@ -18,6 +18,7 @@ const {
   _clearAntigravitySummaryCache,
 } = await import("../../open-sse/services/usage/antigravityWeekly.js");
 const { getAntigravityUsage } = await import("../../open-sse/services/usage/google.js");
+const { getResetState } = await import("../../src/sse/services/soonestReset.js");
 
 describe("Antigravity quota summary and dashboard grouping", () => {
   beforeEach(() => {
@@ -112,6 +113,63 @@ describe("Antigravity quota summary and dashboard grouping", () => {
       total: 1000,
     });
     expect(parsed.claude_gpt_weekly).toBeUndefined();
+  });
+
+  it("reads both answers Google alternates between at the weekly cap as the same quotas", () => {
+    // Captured from one account on consecutive polls, seconds apart.
+    const capped = parseAntigravityQuotaSummary({
+      groups: [{
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-weekly", window: "weekly", resetTime: "2026-12-21T01:33:04Z", remainingFraction: 0 },
+          { bucketId: "gemini-5h", window: "5h", resetTime: "2026-12-18T23:58:22Z", disabled: true, remainingFraction: 0.9695946 },
+        ],
+      }],
+    });
+    const enabled = parseAntigravityQuotaSummary({
+      groups: [{
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-weekly", window: "weekly", resetTime: "2026-12-21T01:33:04Z", remainingFraction: 0.0016598 },
+          { bucketId: "gemini-5h", window: "5h", resetTime: "2026-12-18T23:58:22Z", remainingFraction: 0.97117233 },
+        ],
+      }],
+    });
+
+    expect(capped.gemini_session.remainingPercentage).toBeCloseTo(96.96, 1);
+    expect(enabled.gemini_session.remainingPercentage).toBeCloseTo(97.12, 1);
+    expect(capped.gemini_weekly).toMatchObject({ remainingPercentage: 0, used: 1000 });
+    expect(enabled.gemini_weekly).toMatchObject({ remainingPercentage: 0, used: 1000 });
+    // Routing blocks the account on both answers, until the weekly reset.
+    const now = Date.parse("2026-12-18T19:38:00Z");
+    expect(getResetState("antigravity", capped, "gemini-3-flash", now).blockedUntil).toBe(Date.parse("2026-12-21T01:33:04Z"));
+    expect(getResetState("antigravity", enabled, "gemini-3-flash", now).blockedUntil).toBe(Date.parse("2026-12-21T01:33:04Z"));
+  });
+
+  it("keeps a disabled 5h bucket at 0% when no weekly bucket carries the cap", () => {
+    const parsed = parseAntigravityQuotaSummary({
+      groups: [{
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-5h", window: "5h", disabled: true, remainingFraction: 0.97 },
+        ],
+      }],
+    });
+    expect(parsed.gemini_session.remainingPercentage).toBe(0);
+  });
+
+  it("keeps a disabled 5h row when it carries no fraction", () => {
+    const parsed = parseAntigravityQuotaSummary({
+      groups: [{
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-weekly", window: "weekly", remainingFraction: 0 },
+          { bucketId: "gemini-5h", window: "5h", disabled: true },
+        ],
+      }],
+    });
+    expect(parsed.gemini_session.remainingPercentage).toBe(0);
+    expect(parsed.gemini_weekly.remainingPercentage).toBe(0);
   });
 
   it("drops tab_* autocomplete rows and merges summary quotas in getAntigravityUsage", async () => {
