@@ -114,6 +114,33 @@ describe("Antigravity quota summary and dashboard grouping", () => {
     expect(parsed.claude_gpt_weekly).toBeUndefined();
   });
 
+  it("reads both answers Google alternates between at the weekly cap as the same quotas", () => {
+    // Captured from one account on consecutive polls, seconds apart.
+    const capped = parseAntigravityQuotaSummary({
+      groups: [{
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-weekly", window: "weekly", resetTime: "2026-12-21T01:33:04Z", remainingFraction: 0 },
+          { bucketId: "gemini-5h", window: "5h", resetTime: "2026-12-18T23:58:22Z", disabled: true, remainingFraction: 0.9695946 },
+        ],
+      }],
+    });
+    const enabled = parseAntigravityQuotaSummary({
+      groups: [{
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-weekly", window: "weekly", resetTime: "2026-12-21T01:33:04Z", remainingFraction: 0.0016598 },
+          { bucketId: "gemini-5h", window: "5h", resetTime: "2026-12-18T23:58:22Z", remainingFraction: 0.97117233 },
+        ],
+      }],
+    });
+
+    expect(capped.gemini_session.remainingPercentage).toBeCloseTo(96.96, 1);
+    expect(enabled.gemini_session.remainingPercentage).toBeCloseTo(97.12, 1);
+    expect(capped.gemini_weekly.remainingPercentage).toBe(0);
+    expect(Math.round(enabled.gemini_weekly.remainingPercentage)).toBe(0);
+  });
+
   it("drops tab_* autocomplete rows and merges summary quotas in getAntigravityUsage", async () => {
     proxyAwareFetch.mockImplementation(async (url) => {
       if (String(url).includes(":loadCodeAssist")) {

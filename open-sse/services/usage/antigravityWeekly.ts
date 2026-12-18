@@ -96,6 +96,20 @@ interface RawSummaryResponse {
   quotaSummary?: { groups?: RawGroup[] };
 }
 
+function bucketWindow(bucket: RawBucket): "weekly" | "session" | null {
+  const windowType = String(bucket.window || "").toLowerCase();
+  const bucketText = `${bucket.bucketId || ""} ${bucket.displayName || ""}`.toLowerCase();
+  if (windowType === "weekly" || bucketText.includes("weekly")) return "weekly";
+  if (
+    windowType === "5h" ||
+    windowType === "daily" ||
+    bucketText.includes("five hour") ||
+    bucketText.includes("5h") ||
+    bucketText.includes("daily")
+  ) return "session";
+  return null;
+}
+
 /**
  * Parse a retrieveUserQuotaSummary response into normalized 5h + weekly quotas.
  */
@@ -117,27 +131,27 @@ export function parseAntigravityQuotaSummary(data: unknown): Record<string, Anti
     if (!group || typeof group !== "object") continue;
     const displayName = String(group.displayName || "");
     const buckets = Array.isArray(group.buckets) ? group.buckets : [];
+    // Google disables a group's 5h bucket when the weekly limit is hit ("the
+    // 5-hour limit does not currently apply"). Its servers disagree poll to
+    // poll: some send that, others an enabled 5h bucket and a sliver of weekly.
+    // So a disabled 5h marks the weekly exhausted and keeps its own fraction,
+    // and the 5h row stops flipping between 0% and its real value.
+    const disabled = (kind: "weekly" | "session") =>
+      buckets.some((bucket) => bucket?.disabled === true && bucketWindow(bucket) === kind);
+    const weeklyCapped = disabled("session");
+    const groupClosed = disabled("weekly");
 
     for (const bucket of buckets) {
       if (!bucket || typeof bucket !== "object") continue;
 
-      const windowType = String(bucket.window || "").toLowerCase();
-      const bucketText = `${bucket.bucketId || ""} ${bucket.displayName || ""}`.toLowerCase();
-      const isWeekly = windowType === "weekly" || bucketText.includes("weekly");
-      const isSession =
-        windowType === "5h" ||
-        windowType === "daily" ||
-        bucketText.includes("five hour") ||
-        bucketText.includes("5h") ||
-        bucketText.includes("daily");
+      const windowKind = bucketWindow(bucket);
+      if (!windowKind) continue;
+      const isWeekly = windowKind === "weekly";
 
-      if (!isWeekly && !isSession) continue;
-
-      // Disabled weekly buckets are truly unavailable; disabled 5h buckets mean
-      // the weekly cap blocked the 5h window, so surface them at 0%.
+      // A disabled weekly bucket means the group is unavailable altogether.
       if (bucket.disabled === true && isWeekly) continue;
 
-      const rawFraction = bucket.disabled === true ? 0 : bucket.remainingFraction;
+      const rawFraction = (isWeekly && weeklyCapped) || (!isWeekly && groupClosed) ? 0 : bucket.remainingFraction;
       if (rawFraction === null || rawFraction === undefined || rawFraction === "") continue;
       const fraction = Number(rawFraction);
       if (!Number.isFinite(fraction)) continue;
