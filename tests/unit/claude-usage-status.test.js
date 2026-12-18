@@ -33,6 +33,15 @@ describe("Claude usage subscription status", () => {
     expect(proxyAwareFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("reads usage with Claude Code's usage User-Agent, which Anthropic does not 429", async () => {
+    proxyAwareFetch.mockResolvedValueOnce(response(200, { five_hour: { utilization: 24 } }));
+
+    await getClaudeUsage("claude-status-ua", null, { force: true });
+
+    const [, init] = proxyAwareFetch.mock.calls[0];
+    expect(init.headers["User-Agent"]).toMatch(/^claude-code\/\d+\.\d+\.\d+$/);
+  });
+
   it("keeps legacy permission failures as unavailable", async () => {
     proxyAwareFetch.mockResolvedValueOnce(response(500));
     proxyAwareFetch.mockResolvedValueOnce(response(403));
