@@ -5,7 +5,10 @@
 // class strings follow the approved mockup (mockups/provider-setup/src/app.js).
 
 import type { ReactNode, MouseEvent } from "react";
+import { prettyModel, sortModelIds } from "./modelNames";
 import type { Classification, DetectProgress, DetectStep, ModelCheck, Protocol, StopReason } from "@/lib/endpointDetect.js";
+
+export { prettyModel };
 
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const reduceMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -239,18 +242,9 @@ const MAKERS: [RegExp, string, string][] = [
 const MAKER_ORDER = ["Anthropic", "OpenAI", "Google", "xAI", "DeepSeek", "Moonshot", "Z.ai", "MiniMax", "Xiaomi", "Mistral", "Other"];
 const makerOf = (id: string) => MAKERS.find(([re]) => re.test(id.split("/").pop() || id) || re.test(id));
 
-// "claude-opus-4-6" -> "Claude Opus 4.6", "openai-gpt-6.1-sol" -> "GPT-6.1 Sol"
-export function prettyModel(id: string): string {
-  const bare = id.split("/").pop() || id;
-  const words = bare.replace(/^openai-/, "").replace(/(\d)-(\d)(?=$|-)/g, "$1.$2").split("-");
-  const BRANDS: Record<string, string> = { gpt: "GPT", glm: "GLM", deepseek: "DeepSeek", minimax: "MiniMax", mimo: "MiMo", qwen: "Qwen" };
-  return words.map((w) => BRANDS[w.toLowerCase()] || (/^v\d/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(" ").replace(/^GPT (\d)/, "GPT-$1");
-}
-
 export function ModelsByMaker({ ids }: { ids: string[] }) {
   const groups = new Map<string, { logo?: string; ids: string[] }>();
-  for (const m of ids) {
+  for (const m of sortModelIds(ids)) {
     const mk = makerOf(m);
     const k = mk?.[2] || "Other";
     if (!groups.has(k)) groups.set(k, { logo: mk?.[1], ids: [] });

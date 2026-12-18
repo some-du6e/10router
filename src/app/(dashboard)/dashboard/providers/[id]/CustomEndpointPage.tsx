@@ -19,7 +19,8 @@ import type { EndpointRequestEntry } from "@/lib/endpointRequestLog.js";
 import type { RedetectDiff, RedetectPart } from "@/app/api/providers/[id]/redetect/diff.js";
 import { defaultPick, failedText, fixesList, summaryText, titleText } from "./redetectText";
 import type { RedetectKeys } from "./redetectText";
-import { PROTOCOL_NAME, prettyModel, readNdjson } from "../components/AddEndpointParts";
+import { PROTOCOL_NAME, readNdjson } from "../components/AddEndpointParts";
+import { prettyModel, sortModelIds } from "../components/modelNames";
 import type { DetectProgress } from "@/lib/endpointDetect.js";
 import { shrinkIcon } from "../components/shrinkIcon.js";
 import { connectionsToTest } from "../utils.js";
@@ -514,7 +515,8 @@ function ModelsCard({ node, models, disabledIds, onToggleModel, onAddModel, onDe
   const disabled = new Set(disabledIds);
   const prefix = node.prefix || node.id;
   const groups = new Map<string, { logo?: string; ids: string[] }>();
-  for (const m of models) {
+  const sorted = sortModelIds(models);
+  for (const m of sorted) {
     const mk = makerOf(m);
     const k = mk?.[2] || "Other";
     if (!groups.has(k)) groups.set(k, { logo: mk?.[1], ids: [] });
@@ -566,7 +568,7 @@ function ModelsCard({ node, models, disabledIds, onToggleModel, onAddModel, onDe
         {models.length === 0
           ? <p className="text-sm text-text-muted">No models yet. Once the key works, press the refresh button above to find them, or add one by ID.</p>
           : groups.size < 2
-            ? models.map(row)
+            ? sorted.map(row)
             : [...groups].map(([maker, g]) => (
               <div key={maker} className="flex flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03]">
                 <p className="pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-text-subtle">{maker} · {g.ids.length}</p>
