@@ -14,10 +14,16 @@ const CLAUDE_CONFIG = {
   apiVersion: ANTHROPIC_API_VERSION,
 };
 
-// OAuth usage endpoint rate-limits (429); cool down per-token to stop hammering it.
+// The OAuth usage endpoint rate-limits (429) per token. A fixed 3-minute
+// cooldown kept the bucket empty forever, so back off exponentially to an hour.
 // Only the quota endpoint is affected — chat with the same token still works.
-const OAUTH_429_COOLDOWN_MS = 180000;
-const oauthCooldown = new Map();
+const OAUTH_429_BASE_COOLDOWN_MS = 300000;
+const OAUTH_429_MAX_COOLDOWN_MS = 3600000;
+const oauthCooldown = new Map(); // token -> { until, ms }
+
+export function oauthCooldownAfter429(previousMs) {
+  return Math.min(OAUTH_429_MAX_COOLDOWN_MS, previousMs ? previousMs * 2 : OAUTH_429_BASE_COOLDOWN_MS);
+}
 
 // Dedup + short TTL cache per access token. Many tabs / many accounts / auto-refresh
 // all funnel through here; without this each call hits Anthropic and triggers 429.
@@ -34,8 +40,15 @@ function usageUnavailable(message, status = CLAUDE_USAGE_STATUS.UNAVAILABLE) {
   return { status, message };
 }
 
-// Same fingerprint as this token's chat traffic, so usage reads look like the CLI's.
-export const CLAUDE_USAGE_USER_AGENT = `claude-cli/${CLAUDE_CLI_VERSION} (external, sdk-cli)`;
+// Headers the interactive `claude` CLI sends on its own GET /api/oauth/usage
+// (captured from 2.1.352). It sends no anthropic-version on this call.
+export const CLAUDE_USAGE_USER_AGENT = `claude-cli/${CLAUDE_CLI_VERSION} (external, cli)`;
+export const CLAUDE_USAGE_HEADERS = {
+  Accept: "application/json, text/plain, */*",
+  "Content-Type": "application/json",
+  "User-Agent": CLAUDE_USAGE_USER_AGENT,
+  "anthropic-beta": "oauth-2025-04-20",
+};
 
 export async function getClaudeUsage(accessToken, proxyOptions = null, options = {}) {
   const force = options?.force === true;
@@ -87,23 +100,19 @@ export async function getClaudeUsage(accessToken, proxyOptions = null, options =
 async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
   try {
     // Skip OAuth usage call while this token is cooling down from a recent 429
-    const cooldownUntil = oauthCooldown.get(accessToken);
-    if (cooldownUntil && Date.now() < cooldownUntil) {
-      return await getClaudeUsageLegacy(accessToken, proxyOptions);
+    const cooldown = oauthCooldown.get(accessToken);
+    if (cooldown && Date.now() < cooldown.until) {
+      return usageUnavailable("Claude usage is rate-limited by Anthropic; retrying later.");
     }
 
     // Primary: OAuth usage endpoint (Claude Code consumer OAuth tokens)
     const oauthResponse = await proxyAwareFetch(CLAUDE_CONFIG.oauthUsageUrl, {
       method: "GET",
-      headers: {
-        "Authorization": `Bearer ${accessToken}`,
-        "anthropic-beta": "oauth-2025-04-20",
-        "anthropic-version": CLAUDE_CONFIG.apiVersion,
-        "User-Agent": CLAUDE_USAGE_USER_AGENT,
-      },
+      headers: { ...CLAUDE_USAGE_HEADERS, Authorization: `Bearer ${accessToken}` },
     }, proxyOptions);
 
     if (oauthResponse.ok) {
+      oauthCooldown.delete(accessToken);
       const data = await oauthResponse.json();
       const quotas = {};
 
@@ -149,7 +158,9 @@ async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
 
     // Cool down OAuth usage polling after a 429 (quota endpoint only)
     if (oauthResponse.status === 429) {
-      oauthCooldown.set(accessToken, Date.now() + OAUTH_429_COOLDOWN_MS);
+      const ms = oauthCooldownAfter429(cooldown?.ms);
+      oauthCooldown.set(accessToken, { until: Date.now() + ms, ms });
+      return usageUnavailable("Claude usage is rate-limited by Anthropic; retrying later.");
     }
 
     // A rejected OAuth usage request is the strongest signal available that
