@@ -133,13 +133,16 @@ export function parseAntigravityQuotaSummary(data: unknown): Record<string, Anti
     const buckets = Array.isArray(group.buckets) ? group.buckets : [];
     // Google disables a group's 5h bucket when the weekly limit is hit ("the
     // 5-hour limit does not currently apply"). Its servers disagree poll to
-    // poll: some send that, others an enabled 5h bucket and a sliver of weekly.
-    // So a disabled 5h marks the weekly exhausted and keeps its own fraction,
-    // and the 5h row stops flipping between 0% and its real value.
+    // poll: some send that, others an enabled 5h bucket and a sliver of weekly
+    // (0.17%). So a disabled 5h marks the weekly exhausted and keeps its own
+    // fraction, and a weekly sliver that rounds to 0% counts as exhausted too.
+    // Both answers then read the same, and routing skips the account on both.
     const disabled = (kind: "weekly" | "session") =>
       buckets.some((bucket) => bucket?.disabled === true && bucketWindow(bucket) === kind);
     const weeklyCapped = disabled("session");
     const groupClosed = disabled("weekly");
+    // With no weekly bucket to carry the cap, the disabled 5h has to.
+    const hasWeekly = buckets.some((bucket) => bucket?.disabled !== true && bucketWindow(bucket) === "weekly");
 
     for (const bucket of buckets) {
       if (!bucket || typeof bucket !== "object") continue;
@@ -151,12 +154,15 @@ export function parseAntigravityQuotaSummary(data: unknown): Record<string, Anti
       // A disabled weekly bucket means the group is unavailable altogether.
       if (bucket.disabled === true && isWeekly) continue;
 
-      const rawFraction = (isWeekly && weeklyCapped) || (!isWeekly && groupClosed) ? 0 : bucket.remainingFraction;
+      const zeroed = (isWeekly && weeklyCapped) || (!isWeekly && (groupClosed || (bucket.disabled === true && !hasWeekly)));
+      let rawFraction = zeroed ? 0 : bucket.remainingFraction;
+      if (!isWeekly && bucket.disabled === true && !Number.isFinite(Number(rawFraction ?? NaN))) rawFraction = 0;
       if (rawFraction === null || rawFraction === undefined || rawFraction === "") continue;
       const fraction = Number(rawFraction);
       if (!Number.isFinite(fraction)) continue;
 
-      const remainingPercentage = Math.min(100, Math.max(0, fraction * 100));
+      let remainingPercentage = Math.min(100, Math.max(0, fraction * 100));
+      if (isWeekly && Math.round(remainingPercentage) <= 0) remainingPercentage = 0;
       const total = 1000;
       const remaining = Math.round((total * remainingPercentage) / 100);
       const used = Math.max(0, total - remaining);

@@ -102,7 +102,8 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
       const mergedSummary = { ...summaryQuotas };
       // At the weekly cap the per-model rows show the weekly, so they say
       // nothing about the 5h window.
-      const weeklyExhausted = (q) => Boolean(q) && Math.round(q.remainingPercentage) <= 0;
+      const weeklyExhausted = (q) => Boolean(q) && q.remainingPercentage <= 0
+        && !(q.resetAt && new Date(q.resetAt).getTime() <= Date.now());
       const modelEntries = Object.entries(quotas);
       const geminiModels = modelEntries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image"));
       const claudeGptModels = modelEntries.filter(([k]) => k.startsWith("claude-") || k.startsWith("gpt-"));
