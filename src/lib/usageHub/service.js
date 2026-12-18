@@ -1,6 +1,7 @@
 import { getProviderConnections, getProviderConnectionById, updateProviderConnection } from "@/lib/db/index.js";
 import { proxyAwareFetch } from "open-sse/utils/proxyFetch.js";
 import { U } from "open-sse/services/usage/shared.js";
+import { CLAUDE_USAGE_HEADERS, isClaudeUsageCoolingDown, recordClaudeUsageStatus } from "open-sse/services/usage/claude.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { refreshAndUpdateCredentials } from "@/app/api/usage/[connectionId]/route.js";
 import { demoAccounts, demoResponse } from "./demo.js";
@@ -84,18 +85,22 @@ export async function hubApiCall(body) {
         headers["OpenAI-Beta"] = "codex-1";
         headers.Originator = "Codex Desktop";
         if (metadata.id_token?.chatgpt_account_id) headers["ChatGPT-Account-ID"] = metadata.id_token.chatgpt_account_id;
-      } else headers["anthropic-beta"] = "oauth-2025-04-20";
+      } else Object.assign(headers, CLAUDE_USAGE_HEADERS);
       return proxyAwareFetch(body.url, {
         method: body.method, headers, ...(data ? { body: JSON.stringify(data) } : {}),
         redirect: "error", signal: AbortSignal.timeout(10000),
       }, proxyOptions);
     };
-    let response = await fetchUsage();
+    const isClaude = account.provider === "claude";
+    // Anthropic's usage endpoint 429s per token; skip the call while that token cools down.
+    const coolingDown = () => isClaude && isClaudeUsageCoolingDown(account.accessToken);
+    let response = coolingDown() ? new Response(null, { status: 429 }) : await fetchUsage();
     if (response.status === 401 && account.authType === "oauth" && account.refreshToken) {
       await response.body?.cancel();
       account = (await refreshAndUpdateCredentials(account, true, proxyOptions)).connection;
-      response = await fetchUsage();
+      response = coolingDown() ? new Response(null, { status: 429 }) : await fetchUsage();
     }
+    if (isClaude && !coolingDown()) recordClaudeUsageStatus(account.accessToken, response.status);
     status = response.status;
     try { result = await response.json(); } catch {
       if (response.ok) throw new HubError("Provider returned an invalid quota response", 502);

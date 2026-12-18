@@ -6,7 +6,7 @@ const { proxyAwareFetch } = vi.hoisted(() => ({
 
 vi.mock("../../open-sse/utils/proxyFetch.js", () => ({ proxyAwareFetch }));
 
-const { getClaudeUsage } = await import("../../open-sse/services/usage/claude.js");
+const { getClaudeUsage, oauthCooldownAfter429 } = await import("../../open-sse/services/usage/claude.js");
 
 function response(status, body = {}) {
   return {
@@ -31,6 +31,34 @@ describe("Claude usage subscription status", () => {
     expect(result.message).toContain("subscription is inactive");
     expect(result.message).not.toContain("Claude connected");
     expect(proxyAwareFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads usage with the headers the interactive Claude CLI sends", async () => {
+    proxyAwareFetch.mockResolvedValueOnce(response(200, { five_hour: { utilization: 24 } }));
+
+    await getClaudeUsage("claude-status-ua", null, { force: true });
+
+    const [, init] = proxyAwareFetch.mock.calls[0];
+    expect(init.headers["User-Agent"]).toMatch(/^claude-cli\/\d+\.\d+\.\d+ \(external, cli\)$/);
+    expect(init.headers["anthropic-beta"]).toBe("oauth-2025-04-20");
+    expect(init.headers).not.toHaveProperty("anthropic-version");
+  });
+
+  it("stops calling the usage endpoint after a 429 until the cooldown ends", async () => {
+    proxyAwareFetch.mockResolvedValueOnce(response(429));
+
+    const first = await getClaudeUsage("claude-status-429", null, { force: true });
+    const second = await getClaudeUsage("claude-status-429", null, { force: true });
+
+    expect(first.message).toContain("rate-limited");
+    expect(second.message).toContain("rate-limited");
+    expect(proxyAwareFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("doubles the 429 cooldown up to an hour", () => {
+    expect(oauthCooldownAfter429(undefined)).toBe(300000);
+    expect(oauthCooldownAfter429(300000)).toBe(600000);
+    expect(oauthCooldownAfter429(2400000)).toBe(3600000);
   });
 
   it("keeps legacy permission failures as unavailable", async () => {
