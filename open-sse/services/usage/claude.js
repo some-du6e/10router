@@ -34,9 +34,8 @@ function usageUnavailable(message, status = CLAUDE_USAGE_STATUS.UNAVAILABLE) {
   return { status, message };
 }
 
-// Anthropic answers /api/oauth/usage only for Claude Code's own usage-read
-// User-Agent; `claude-cli/...` (the chat UA) and generic UAs get a 429 every time.
-export const CLAUDE_USAGE_USER_AGENT = `claude-code/${CLAUDE_CLI_VERSION}`;
+// Same fingerprint as this token's chat traffic, so usage reads look like the CLI's.
+export const CLAUDE_USAGE_USER_AGENT = `claude-cli/${CLAUDE_CLI_VERSION} (external, sdk-cli)`;
 
 export async function getClaudeUsage(accessToken, proxyOptions = null, options = {}) {
   const force = options?.force === true;
