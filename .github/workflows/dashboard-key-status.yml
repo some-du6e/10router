@@ -47,6 +47,8 @@ jobs:
           "src/app/(dashboard)/dashboard/providers/utils.js"
           src/lib/db/repos/connectionsRepo.js
           tests/unit/demoted-label.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the changed .tsx file, so unrelated type errors
       # elsewhere don't block it.
       - name: Type check CustomEndpointPage.tsx

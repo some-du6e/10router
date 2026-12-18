@@ -183,6 +183,8 @@ jobs:
           open-sse/utils/proxyFetch.js
           open-sse/handlers/chatCore/sseToJsonHandler.js
           "src/app/api/v1beta/models/[...path]/route.js"
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the .ts files this change touches, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check chat.ts and the endpoint requests route

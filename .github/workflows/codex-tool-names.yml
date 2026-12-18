@@ -71,6 +71,8 @@ jobs:
           tests/unit/codex-tool-names-chatcore.test.js
           tests/unit/openai-responses-namespace-tools.test.js
           tests/unit/claude-custom-tool-type.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the .ts files this change touches, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check the .ts files this change touches

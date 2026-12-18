@@ -57,6 +57,8 @@ jobs:
           open-sse/config/errorConfig.js
           src/sse/services/auth.js
           tests/unit/same-request-error-routing.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the .ts files this change touches, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check chat.ts and sameRequestError.ts

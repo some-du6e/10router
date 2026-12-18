@@ -48,6 +48,8 @@ jobs:
           open-sse/utils/proxyFetch.js
           tests/unit/endpoint-request-log.test.js
           tests/unit/endpoint-request-log-memory.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the file this change touches, so unrelated type
       # errors elsewhere don't block it.
       - name: Type check the endpoint request log
