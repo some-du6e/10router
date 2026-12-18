@@ -78,6 +78,8 @@ jobs:
           tests/unit/request-details-backlog.test.js
           tests/unit/request-details-shutdown.test.js
           tests/unit/request-details-measure.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the new .ts files, so unrelated type errors
       # elsewhere don't block it.
       - name: Type check

@@ -60,6 +60,8 @@ jobs:
           src/sse/services/auth.js
           src/sse/handlers/chat.ts
           tests/unit/cache-affinity.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in chat.ts, so unrelated type errors elsewhere don't block it.
       - name: Type check chat.ts
         run: |

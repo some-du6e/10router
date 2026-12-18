@@ -68,6 +68,8 @@ jobs:
           tests/unit/endpoint-redetect-diff.test.js
           tests/unit/endpoint-detect-key-verdict.test.js
           tests/unit/endpoint-impersonate.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # The repo type-checks clean, so any error fails this.
       - name: Type check
         run: ./node_modules/.bin/tsc --noEmit -p .

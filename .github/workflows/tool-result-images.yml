@@ -138,6 +138,8 @@ jobs:
           src/app/api/v1/messages/count_tokens/route.js
           tests/unit/tool-result-images.test.js
           tests/scripts/tool-result-images-before-after.mjs
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the .ts file this change touches, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check the .ts files this change touches

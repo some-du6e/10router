@@ -116,6 +116,44 @@ describe("auto combos", () => {
     expect(ctx.getAutoComboCatalogMatches("glm-5.3").map((m) => m.id)).toEqual(["gl/zhipu/glm-5.3:free", "mine/glm-5.3", "mine/glm-5.3:free"]);
   });
 
+  it("treats a -free suffix like :free", async () => {
+    const ctx = await setup(["tr/z-ai/glm-5.3-free", "tr/z-ai/glm-5.3"], [...SUBS, { provider: "openai-compatible-chat-tr", prefix: "tr" }], { autoComboBlockedBilling: [] });
+
+    await expect(ctx.resolveAutoCombo("glm-5.3")).resolves.toEqual(["tr/z-ai/glm-5.3-free", "tr/z-ai/glm-5.3"]);
+    await expect(ctx.resolveAutoCombo("glm-5.3-free")).resolves.toEqual(["tr/z-ai/glm-5.3-free"]);
+    await expect(ctx.resolveAutoCombo("glm-5.3:free")).resolves.toEqual(["tr/z-ai/glm-5.3-free"]);
+  });
+
+  it("serves a bare id from each provider's latest dated snapshot, free first", async () => {
+    const ctx = await setup(
+      [
+        "tr/deepseek/deepseek-v4.1-flash",
+        "tr/deepseek/deepseek-v4.1-flash-1214-free",
+        "tr/deepseek/deepseek-v4.1-flash-1017",
+        "tr/deepseek/deepseek-v4.1-flash-1017-free",
+        "tr/deepseek/deepseek-v4.1-flash-1214",
+        "tr/deepseek/deepseek-v4.1-flash-vision-exp",
+        "ot/deepseek-v4.1-flash-1017",
+      ],
+      [...SUBS, { provider: "openai-compatible-chat-tr", prefix: "tr" }, { provider: "openai-compatible-chat-ot", prefix: "ot" }],
+      { autoComboBlockedBilling: [] },
+    );
+
+    await expect(ctx.resolveAutoCombo("deepseek-v4.1-flash")).resolves.toEqual([
+      "tr/deepseek/deepseek-v4.1-flash-1214-free",
+      "tr/deepseek/deepseek-v4.1-flash",
+      "tr/deepseek/deepseek-v4.1-flash-1214",
+      "ot/deepseek-v4.1-flash-1017",
+    ]);
+    await expect(ctx.resolveAutoCombo("deepseek-v4.1-flash:free")).resolves.toEqual(["tr/deepseek/deepseek-v4.1-flash-1214-free"]);
+    // Naming a snapshot pins it.
+    await expect(ctx.resolveAutoCombo("deepseek-v4.1-flash-1017")).resolves.toEqual([
+      "tr/deepseek/deepseek-v4.1-flash-1017-free",
+      "tr/deepseek/deepseek-v4.1-flash-1017",
+      "ot/deepseek-v4.1-flash-1017",
+    ]);
+  });
+
   it("keeps blocked billing sets blocked for :free variants", async () => {
     const ctx = await setup(["gl/glm-5.3:free", "kr/glm-5.3"], [...SUBS, { provider: "openai-compatible-chat-gl", prefix: "gl" }]);
 

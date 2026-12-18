@@ -61,6 +61,8 @@ jobs:
           open-sse/translator/formats/claude.js
           open-sse/translator/formats/gemini.js
           tests/unit/claude-tool-schema-combinators.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the .ts files this change adds, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check the new TypeScript modules

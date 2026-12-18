@@ -56,6 +56,8 @@ jobs:
           open-sse/translator/schema/blocks.js
           open-sse/translator/schema/index.js
           tests/unit/claude-tool-changes.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the .ts files this change touches, so unrelated
       # type errors elsewhere don't block it.
       - name: Type check anthropicBeta.ts and the translator entry

@@ -99,6 +99,8 @@ jobs:
           tests/unit/stream-early-headers.test.js
           tests/unit/stream-early-headers-routes.test.js
           tests/unit/chat-core-client-signal.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in chat.ts, so unrelated type errors elsewhere
       # don't block it.
       - name: Type check

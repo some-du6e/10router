@@ -72,6 +72,8 @@ jobs:
           tests/unit/proxy-fetch-headers-timeout.test.js
           tests/unit/undici-headers-timeout-real.test.js
           tests/unit/chat-core-failure-detail.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in chat.ts, so unrelated type errors elsewhere don't block it.
       - name: Type check chat.ts
         run: |

@@ -65,6 +65,8 @@ jobs:
           tests/unit/analytics-optin.test.js
           tests/unit/oauth-callback-ack.test.js
           tests/unit/oauth-callback-flow.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in the new .ts/.tsx files, so unrelated type errors
       # elsewhere don't block it.
       - name: Type check

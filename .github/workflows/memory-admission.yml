@@ -54,6 +54,8 @@ jobs:
           open-sse/config/runtimeConfig.js
           tests/unit/memory-admission.test.js
           tests/bench/admission-herd-benchmark.test.js
+      - name: Generate Next types
+        run: ./node_modules/.bin/next typegen
       # Fails only on errors in chat.ts, so unrelated type errors elsewhere don't block it.
       - name: Type check chat.ts
         run: |

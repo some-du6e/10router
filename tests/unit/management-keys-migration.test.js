@@ -53,7 +53,8 @@ describe("migration 006: management keys", () => {
     db.run("UPDATE _meta SET value = '5' WHERE key = 'schemaVersion'");
 
     const upgraded = await restart();
-    expect(upgraded.get("SELECT value FROM _meta WHERE key = 'schemaVersion'").value).toBe("6");
+    const { latestVersion } = await import("@/lib/db/migrations/index.js");
+    expect(upgraded.get("SELECT value FROM _meta WHERE key = 'schemaVersion'").value).toBe(String(latestVersion()));
     for (const table of ["apiKeys", "providerConnections"]) {
       expect(upgraded.all(`PRAGMA table_info(${table})`).map((c) => c.name)).toContain("ownerManagementKeyId");
     }

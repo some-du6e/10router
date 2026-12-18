@@ -337,25 +337,53 @@ export async function warmAutoComboCatalog(): Promise<void> {
 // Bare ids match catalog ids by their last path segment, with dots, case and a
 // leading "openai-" ignored, so "sfff/claude-opus-5.5" and
 // "or/anthropic/claude-opus-5-5" both serve "claude-opus-5-5", and
-// "ctso/openai-gpt-x" serves "gpt-x". See servesBareId for ":free" variants.
+// "ctso/openai-gpt-x" serves "gpt-x". See entriesServing for free twins and snapshots.
 function modelKey(modelId: string): string {
   return modelId.toLowerCase().replace(/\./g, "-").replace(/^openai-/, "");
 }
 
-const FREE_SUFFIX = ":free";
-const isFreeVariant = (e: CatalogEntry) => e.id.toLowerCase().endsWith(FREE_SUFFIX);
+// Resellers mark a free-tier twin with ":free" (OpenRouter) or "-free" (TokenRouter).
+const FREE_SUFFIX = /[:-]free$/;
+const isFreeVariant = (e: CatalogEntry) => FREE_SUFFIX.test(e.id.toLowerCase());
 
-// Whether a catalog entry serves a bare id. A reseller's ":free" variant
-// ("gl/zhipu/glm-5.3:free") also serves the plain id ("glm-5.3"); asking for
-// "glm-5.3:free" still gets only free variants.
-function servesBareId(e: CatalogEntry, key: string): boolean {
-  const entryKey = modelKey(e.id.slice(e.id.lastIndexOf("/") + 1));
-  return entryKey === key || (entryKey.endsWith(FREE_SUFFIX) && entryKey.slice(0, -FREE_SUFFIX.length) === key);
+// A dated snapshot ends in a 4, 6 or 8 digit date: "deepseek-v4-1-flash-1214",
+// "mistral-small-2603", "x-20260131".
+const SNAPSHOT_SUFFIX = /-(\d{4}|\d{6}|\d{8})$/;
+
+interface EntryName { name: string; base: string; snapshot: number | null; free: boolean }
+
+function entryName(e: CatalogEntry): EntryName {
+  const key = modelKey(e.id.slice(e.id.lastIndexOf("/") + 1));
+  const free = FREE_SUFFIX.test(key);
+  const name = key.replace(FREE_SUFFIX, "");
+  const m = name.match(SNAPSHOT_SUFFIX);
+  return { name, base: m ? name.slice(0, m.index) : name, snapshot: m ? Number(m[1]) : null, free };
+}
+
+// The catalog entries serving a bare id:
+// - the id itself and its free twins ("glm-5.3:free", "glm-5.3-free");
+// - when the id names no snapshot, each provider's latest dated snapshot of it,
+//   counted separately for free and paid ("x-1214-free" and "x-1214" both
+//   serve "x", "x-1017" doesn't once "x-1214" exists).
+// Asking for a free id ("glm-5.3:free") gets only free variants.
+function entriesServing(entries: CatalogEntry[], key: string): CatalogEntry[] {
+  const wantFree = FREE_SUFFIX.test(key);
+  const want = key.replace(FREE_SUFFIX, "");
+  const named = entries.map((e) => ({ e, n: entryName(e) })).filter(({ n }) => !wantFree || n.free);
+  const latest = new Map<string, number>();
+  for (const { e, n } of named) {
+    if (n.snapshot === null || n.base !== want) continue;
+    const group = `${e.prefix}|${n.free}`;
+    latest.set(group, Math.max(latest.get(group) ?? -1, n.snapshot));
+  }
+  return named
+    .filter(({ e, n }) => n.name === want || (n.snapshot !== null && n.base === want && latest.get(`${e.prefix}|${n.free}`) === n.snapshot))
+    .map(({ e }) => e);
 }
 
 function sortByBilling(entries: CatalogEntry[], blocked: Set<string>): CatalogEntry[] {
   const rank = (e: CatalogEntry) => Math.min(...e.billings.filter((b) => !blocked.has(b)).map((b) => BILLING_ORDER.indexOf(b)));
-  // Within a billing set a ":free" variant goes before the metered id; then
+  // Within a billing set a free variant goes before the metered id; then
   // /v1/models order breaks ties (Array.prototype.sort is stable).
   return [...entries].sort((a, b) => rank(a) - rank(b) || Number(isFreeVariant(b)) - Number(isFreeVariant(a)));
 }
@@ -416,7 +444,7 @@ export async function getAutoComboModels(modelStr: string, settingsIn?: AutoComb
 
   const settings = await loadSettings(settingsIn);
   const key = modelKey(bare);
-  const matching = allowedEntries(entries, settings).filter((e) => servesBareId(e, key));
+  const matching = entriesServing(allowedEntries(entries, settings), key);
   return sortByBilling(matching, blockedBillingSets(settings)).map((e) => e.id);
 }
 
@@ -425,8 +453,7 @@ export function getAutoComboCatalogMatches(modelStr: string): { id: string; prov
   const bare = stripContextWindowSuffix(modelStr).model;
   if (!bare || bare.includes("/")) return [];
   const key = modelKey(bare);
-  return currentCatalog()
-    .filter((e) => servesBareId(e, key))
+  return entriesServing(currentCatalog(), key)
     .map((e) => ({ id: e.id, provider: e.provider }));
 }
 
