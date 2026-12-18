@@ -25,6 +25,22 @@ export function oauthCooldownAfter429(previousMs) {
   return Math.min(OAUTH_429_MAX_COOLDOWN_MS, previousMs ? previousMs * 2 : OAUTH_429_BASE_COOLDOWN_MS);
 }
 
+// Shared with the usage hub so every caller of /api/oauth/usage honors one cooldown.
+export function isClaudeUsageCoolingDown(accessToken) {
+  const cooldown = oauthCooldown.get(accessToken);
+  return Boolean(cooldown && Date.now() < cooldown.until);
+}
+
+export function recordClaudeUsageStatus(accessToken, status) {
+  if (!accessToken) return;
+  if (status === 429) {
+    const ms = oauthCooldownAfter429(oauthCooldown.get(accessToken)?.ms);
+    oauthCooldown.set(accessToken, { until: Date.now() + ms, ms });
+  } else if (status >= 200 && status < 300) {
+    oauthCooldown.delete(accessToken);
+  }
+}
+
 // Dedup + short TTL cache per access token. Many tabs / many accounts / auto-refresh
 // all funnel through here; without this each call hits Anthropic and triggers 429.
 const USAGE_CACHE_TTL_MS = 300000;
@@ -100,8 +116,7 @@ export async function getClaudeUsage(accessToken, proxyOptions = null, options =
 async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
   try {
     // Skip OAuth usage call while this token is cooling down from a recent 429
-    const cooldown = oauthCooldown.get(accessToken);
-    if (cooldown && Date.now() < cooldown.until) {
+    if (isClaudeUsageCoolingDown(accessToken)) {
       return usageUnavailable("Claude usage is rate-limited by Anthropic; retrying later.");
     }
 
@@ -111,8 +126,8 @@ async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
       headers: { ...CLAUDE_USAGE_HEADERS, Authorization: `Bearer ${accessToken}` },
     }, proxyOptions);
 
+    recordClaudeUsageStatus(accessToken, oauthResponse.status);
     if (oauthResponse.ok) {
-      oauthCooldown.delete(accessToken);
       const data = await oauthResponse.json();
       const quotas = {};
 
@@ -158,8 +173,6 @@ async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
 
     // Cool down OAuth usage polling after a 429 (quota endpoint only)
     if (oauthResponse.status === 429) {
-      const ms = oauthCooldownAfter429(cooldown?.ms);
-      oauthCooldown.set(accessToken, { until: Date.now() + ms, ms });
       return usageUnavailable("Claude usage is rate-limited by Anthropic; retrying later.");
     }
 

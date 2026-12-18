@@ -88,6 +88,19 @@ describe("CLIProxyAPI contract", () => {
     expect(result).toEqual({ status_code: status, body: "null" });
   });
 
+  it("shares the Claude usage 429 cooldown instead of calling Anthropic again", async () => {
+    const claudeUrl = "https://api.anthropic.com/api/oauth/usage";
+    db.getProviderConnectionById.mockResolvedValue({ ...account, provider: "claude", accessToken: "claude-hub-cooldown" });
+    upstream.fetch.mockResolvedValueOnce(new Response("", { status: 429 }));
+
+    const first = await hubApiCall({ auth_index: account.id, method: "GET", url: claudeUrl });
+    const second = await hubApiCall({ auth_index: account.id, method: "GET", url: claudeUrl });
+
+    expect(first.status_code).toBe(429);
+    expect(second.status_code).toBe(429);
+    expect(upstream.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("still rejects malformed successful quota responses", async () => {
     upstream.fetch.mockResolvedValueOnce(new Response("not JSON", { status: 200 }));
     await expect(hubApiCall({ auth_index: account.id, method: "GET", url: usageUrl }))
