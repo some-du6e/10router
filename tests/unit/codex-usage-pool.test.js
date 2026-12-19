@@ -60,6 +60,18 @@ describe("poolWindow", () => {
     expect(pooled.usedPercent).toBeCloseTo(13.04, 1);
   });
 
+  it("keeps a Free account's 30-day window out of the 5-hour pool", () => {
+    // Live 2026-12-19: a Free account spent for the month and a Plus account
+    // spent for 5 hours read as 98% with the Free account's reset 7 hours away.
+    const free = { plan: "free", quotas: { session: { used: 100, windowMinutes: 43200, resetAt: "2026-12-19T16:27:20.000Z" } } };
+    const plus = { plan: "plus", quotas: { session: { used: 100, windowMinutes: 300, resetAt: "2026-12-19T09:42:00.000Z" } } };
+    const freeWithRoom = { plan: "free", quotas: { session: { used: 85, windowMinutes: 43200, resetAt: "2026-12-28T01:09:30.000Z" } } };
+    const pooled = poolWindow([free, freeWithRoom, plus], "primary");
+    expect(pooled.usedPercent).toBe(100);
+    expect(new Date(pooled.resetAt).toISOString()).toBe("2026-12-19T09:42:00.000Z");
+    expect(poolWindow([free, freeWithRoom], "primary")).toBeNull();
+  });
+
   it("ignores accounts that do not report the window", () => {
     const pooled = poolWindow([account("plus", 60, null), account("plus", null, 40)], "primary");
     expect(pooled.usedPercent).toBe(60);

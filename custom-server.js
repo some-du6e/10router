@@ -412,10 +412,9 @@ function bridgeForwardHeaders(handshakeHeaders, socketIp, payloadLength) {
  * frame as the HTTP error it stands for (show a 400, retry a 5xx); an error
  * frame without one is skipped as an unknown event, so the client only sees
  * the socket close and retries a turn that will fail the same way. A plain-text
- * body (the final "All your accounts have hit their limits…" refusal) is the
- * message itself.
+ * body is the message itself.
  */
-function bridgeErrorFrame(raw, statusCode) {
+function bridgeErrorFrame(raw, statusCode, responseHeaders = {}) {
   let error;
   try {
     error = JSON.parse(raw).error;
@@ -431,7 +430,14 @@ function bridgeErrorFrame(raw, statusCode) {
     const text = typeof raw === "string" ? Array.from(raw.trim().slice(0, MAX_ERROR_TEXT * 2)).slice(0, MAX_ERROR_TEXT).join("") : "";
     error = text ? { message: text, type } : { message: `Request failed with status ${statusCode}`, type: "server_error" };
   }
-  return JSON.stringify({ type: "error", status: statusCode, error });
+  // Codex reads a refusal's rate limits from the frame's `headers` as it does
+  // from an HTTP reply's (codex-rs responses_websocket.rs), so a usage-limit
+  // refusal keeps the reset of the window that ran out.
+  const headers = {};
+  for (const [name, value] of Object.entries(responseHeaders || {})) {
+    if (/^x-codex-/i.test(name) && typeof value === "string") headers[name.toLowerCase()] = value;
+  }
+  return JSON.stringify({ type: "error", status: statusCode, error, ...(Object.keys(headers).length ? { headers } : {}) });
 }
 
 // The bridge's own failures, in the same frame shape. `status` is required for
@@ -471,7 +477,7 @@ function bridgeCodexTurn(request, port, headers, peerIp, send, done, { errorFram
         let raw = "";
         res.on("data", (chunk) => { if (raw.length < MAX_ERROR_BODY) raw += chunk; });
         res.on("end", () => {
-          send(errorFrame(raw, res.statusCode));
+          send(errorFrame(raw, res.statusCode, res.headers));
           done(null, res.statusCode);
         });
         res.on("error", (error) => done(error));

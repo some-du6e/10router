@@ -4,12 +4,22 @@ Codex stops immediately when every usable account and fallback model has exhaust
 its limits. This is automatic and needs no dashboard toggle or Codex config change.
 The router tries account and model fallback before deciding that limits are exhausted.
 
-For confirmed limit exhaustion from Codex, the final response is HTTP 400 with
-`x-should-retry: false`. Codex displays the plain-text body:
+For confirmed limit exhaustion from Codex, the final response is the one ChatGPT
+sends for a spent account: HTTP 429 with `x-should-retry: false` and
 
-```text
-All your accounts have hit their limits. Next account resets in 2 hours.
+```json
+{"error":{"type":"usage_limit_reached","message":"All your accounts have hit their limits. Next account resets in 2 hours.","resets_at":1797673320,"resets_in_seconds":7200}}
 ```
+
+plus `x-codex-primary-used-percent: 100` and `x-codex-primary-reset-at`. Codex
+(codex-rs `codex-api/src/api_bridge.rs`) reads that as `UsageLimitReached`, which it
+never retries, shows "Try again at <time>", and reports the headers to app-server
+clients as the account's rate limits. So a client such as T3 Code resumes at the
+reset of the account that ran out, not at the reset of the ChatGPT account Codex
+is signed in to. Over Codex's WebSocket transport the bridge in `custom-server.js`
+puts the same `x-codex-*` headers in the error frame's `headers`, where Codex reads
+them (`codex-api/src/endpoint/responses_websocket.rs`). The `/backend-api/codex`
+ingress treats every client as Codex, whatever its user agent.
 
 The countdown uses the earliest actual provider reset across the exhausted accounts
 and fallback models. Provider resets are stored separately from router retry cooldowns.
@@ -34,7 +44,7 @@ terminal error. Combo routing retains its existing fallback behavior.
 ## After early stream headers
 
 A streaming request with no upstream answer after `STREAM_EARLY_HEADERS_MS` (30s)
-already has its 200 and SSE headers, so the final failure can't be an HTTP 400.
+already has its 200 and SSE headers, so the final failure can't be an HTTP 429.
 For a Responses stream it is a `response.failed` event whose error has code
 `invalid_prompt` and the same text as the body above:
 
@@ -64,7 +74,7 @@ which is retried only when the response carried `Retry-After`. Any other status
 without `Retry-After` is retried where over HTTP it would stop, and 401/403/404
 stop where over HTTP they would be retried.
 
-A limit exhaustion reached within the first 30s still gets the HTTP 400 above.
+A limit exhaustion reached within the first 30s still gets the HTTP 429 above.
 
 Codex counts only SSE events, not `: keepalive` comments, against its stream idle
 timeout (`stream_idle_timeout_ms` in the model provider config, default 300s;

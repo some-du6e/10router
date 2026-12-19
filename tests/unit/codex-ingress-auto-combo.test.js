@@ -295,9 +295,12 @@ describe("Codex ingress auto combo, end to end", () => {
       const res = await post(POST, "gpt-x", undefined, {}, { "user-agent": "codex-tui/0.1" });
       // Codex's own reply, not a second pass over Codex.
       expect(tried()).toEqual(["cx/gpt-x", "ctso/openai-gpt-x"]);
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(429);
+      expect(res.headers.get("x-should-retry")).toBe("false");
       expect(res.headers.get("x-10router-upstream-status")).toBe("429");
-      expect(await res.text()).toContain("All your accounts have hit their limits");
+      const { error } = await res.json();
+      expect(error.type).toBe("usage_limit_reached");
+      expect(error.message).toContain("All your accounts have hit their limits");
     });
 
     it("holds on the session's pinned Codex account, as the cx/ pin did, when the hold covers pinned accounts", async () => {
