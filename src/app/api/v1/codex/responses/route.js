@@ -26,6 +26,7 @@ async function codexPost(request) {
   const routed = await routeCodexRequest(request);
   const response = await handleChat(carryAdmission(request, routed.request), null, {
     earlyHeaders: true,
+    codexIngress: true,
     autoCombo: routed.autoCombo ?? undefined,
     autoComboHome: routed.autoCombo ? routed.autoComboHome : undefined,
   });
@@ -37,6 +38,10 @@ async function codexPost(request) {
   if (Object.keys(pooled).length === 0) return response;
 
   const headers = new Headers(response.headers);
+  // A terminal usage-limit refusal (finalRoutingError.js) names the window that
+  // ran out and its reset, or no reset when none is known; either way the
+  // pool's numbers would contradict it.
+  if (headers.get("x-should-retry") === "false") return response;
   for (const [name, value] of Object.entries(pooled)) headers.set(name, value);
 
   // Re-wrap rather than mutate: a streamed body must pass through untouched.
