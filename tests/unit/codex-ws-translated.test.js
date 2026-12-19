@@ -276,8 +276,11 @@ describe("Codex WebSocket turn on a translated endpoint", { timeout: 15_000 }, (
   it("hands Codex the gateway's usage-limit refusal with the reset it names", async () => {
     // What a bridged Codex turn gets when every account is out of limits.
     const resetAtMs = Date.now() + 90 * 60 * 1000;
-    reply = () => finalizeRoutingError(new Response("{}", { status: 429 }), { clientTool: "codex", routingFailures: [{ limited: true, resetAtMs }] });
-    const { error } = await reply().json();
+    // One refusal, replayed, so the countdown in its message can't tick between the two sides.
+    const refusal = finalizeRoutingError(new Response("{}", { status: 429 }), { clientTool: "codex", routingFailures: [{ limited: true, resetAtMs }] });
+    const refusalBody = await refusal.text();
+    reply = () => new Response(refusalBody, { status: refusal.status, headers: refusal.headers });
+    const { error } = JSON.parse(refusalBody);
     expect(error.message).toMatch(/^All your accounts have hit their limits\. Next account resets in /);
     const ws = await connect(VIA_PROXY);
     ws.send(TURN);

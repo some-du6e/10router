@@ -38,9 +38,10 @@ async function codexPost(request) {
   if (Object.keys(pooled).length === 0) return response;
 
   const headers = new Headers(response.headers);
-  // A usage-limit refusal already names the window that ran out and its reset
-  // (finalRoutingError.js); the pool's numbers would hide them.
-  if (headers.has("x-codex-primary-reset-at")) return response;
+  // A terminal usage-limit refusal (finalRoutingError.js) names the window that
+  // ran out and its reset, or no reset when none is known; either way the
+  // pool's numbers would contradict it.
+  if (headers.get("x-should-retry") === "false") return response;
   for (const [name, value] of Object.entries(pooled)) headers.set(name, value);
 
   // Re-wrap rather than mutate: a streamed body must pass through untouched.

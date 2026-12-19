@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { finalizeRoutingError } from "../../src/sse/services/finalRoutingError.js";
 
 const exhausted = { clientTool: "codex", routingFailures: [{ limited: true }] };
 
 describe("final Codex limit errors", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it("answers as ChatGPT does for a spent account, with upstream retry metadata", async () => {
     const response = finalizeRoutingError(new Response("quota exhausted", {
       status: 429, headers: { "retry-after": "30", "content-length": "15", "access-control-allow-origin": "*" },
@@ -22,6 +24,7 @@ describe("final Codex limit errors", () => {
   });
 
   it("names the reset of the account that ran out, for Codex's resume time", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-19T06:00:00.000Z") });
     const resetAtMs = Date.now() + 3 * 3600000 + 500;
     const response = finalizeRoutingError(new Response("limits", { status: 429 }), {
       clientTool: "codex", routingFailures: [{ limited: true, resetAtMs }],
@@ -33,7 +36,7 @@ describe("final Codex limit errors", () => {
     const { error } = await response.json();
     expect(error.type).toBe("usage_limit_reached");
     expect(error.resets_at).toBe(resetsAt);
-    expect(error.resets_in_seconds).toBeGreaterThan(3 * 3600 - 2);
+    expect(error.resets_in_seconds).toBe(3 * 3600 + 1);
     expect(error.message).toBe("All your accounts have hit their limits. Next account resets in 3 hours 1 minute.");
   });
 
