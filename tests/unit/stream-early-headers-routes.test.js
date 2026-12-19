@@ -98,6 +98,6 @@ describe("rebuilt requests keep the client's signal", () => {
     await POST(post("/backend-api/codex/responses", { model: "gpt-5", stream: true, input: "hi" }));
     expect(handleChatMock.mock.calls[0][0].url).toContain("/backend-api/codex/responses");
     expect(JSON.parse(await handleChatMock.mock.calls[0][0].text()).model).toBe("cx/gpt-5");
-    expect(earlyOpt()).toEqual({ earlyHeaders: true });
+    expect(earlyOpt()).toEqual({ earlyHeaders: true, codexIngress: true });
   });
 });
