@@ -15,6 +15,6 @@ export function POST(request) {
   return withMemoryAdmission(request, async () => {
     initTranslators();
     const routed = await routeCodexRequest(request, { compact: true });
-    return handleChat(carryAdmission(request, routed.request));
+    return handleChat(carryAdmission(request, routed.request), null, { codexIngress: true });
   });
 }

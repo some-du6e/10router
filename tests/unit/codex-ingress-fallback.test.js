@@ -145,7 +145,7 @@ describe("Codex ingress model fallback", () => {
     autoCombo.catalog = [{ id: "cc/claude-x", provider: "claude" }, { id: "kr/claude-x", provider: "kiro" }];
     await post({ model: "claude-x", input: [] });
     expect(seen.body.model).toBe("claude-x");
-    expect(seen.opts).toEqual({ earlyHeaders: true });
+    expect(seen.opts).toEqual({ earlyHeaders: true, codexIngress: true });
   });
 
   it("pins with the client's spelling when the key allows only that", async () => {

@@ -241,6 +241,9 @@ interface HandleChatOptions {
   // The members of autoCombo to wait on when they were rate-limited and
   // nothing behind them answered.
   autoComboHome?: string[];
+  // Set by the Codex-native ingress (/backend-api/codex): the client is Codex
+  // whatever it calls itself (T3 Code's app-server sends its own originator).
+  codexIngress?: boolean;
 }
 
 /**
@@ -261,7 +264,7 @@ export async function handleChat(
 async function admittedChat(
   request: Request,
   clientRawRequest: ClientRawRequest | null,
-  { earlyHeaders = false, autoCombo, autoComboHome = [] }: HandleChatOptions,
+  { earlyHeaders = false, autoCombo, autoComboHome = [], codexIngress = false }: HandleChatOptions,
   ticket: AdmissionTicket | null,
 ): Promise<Response> {
   const parsed = await readJsonObject(request, { ticket, logTag: "CHAT" });
@@ -338,7 +341,7 @@ async function admittedChat(
   if (bypassResponse) return bypassResponse.response || bypassResponse;
 
   const routingFailures: RoutingFailure[] = [];
-  const clientTool = detectClientTool(Object.fromEntries(request.headers.entries()), body);
+  const clientTool = codexIngress ? "codex" : detectClientTool(Object.fromEntries(request.headers.entries()), body);
   const rawRequest = clientRawRequest;
   const route = async (signal: AbortSignal | null = null): Promise<Response> => finalizeRoutingError(
     await handleRoutedChat({

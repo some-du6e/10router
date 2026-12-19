@@ -65,6 +65,9 @@ export function poolWindow(usages, window) {
   for (const usage of usages) {
     const quota = usage.quotas?.[key];
     if (!quota || !Number.isFinite(quota.used)) continue;
+    // A Free account's "primary" window is 30 days, not 5 hours. Pooled into
+    // the 5-hour bar it hides a spent Plus window and lends the bar its reset.
+    if (Number.isFinite(quota.windowMinutes) && quota.windowMinutes !== WINDOW_MINUTES[window]) continue;
 
     percents.push(quota.used);
     const capacity = capacityFor(usage.plan, window);

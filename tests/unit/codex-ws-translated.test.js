@@ -273,17 +273,24 @@ describe("Codex WebSocket turn on a translated endpoint", { timeout: 15_000 }, (
     expectFullTurn(events.slice(first));
   });
 
-  it("hands Codex the gateway's plain-text limit refusal word for word, as a 400", async () => {
+  it("hands Codex the gateway's usage-limit refusal with the reset it names", async () => {
     // What a bridged Codex turn gets when every account is out of limits.
     const resetAtMs = Date.now() + 90 * 60 * 1000;
-    reply = () => finalizeRoutingError(new Response("{}", { status: 429 }), { clientTool: "codex", routingFailures: [{ limited: true, resetAtMs }] });
-    const expected = await reply().text();
-    expect(expected).toMatch(/^All your accounts have hit their limits\. Next account resets in /);
+    // One refusal, replayed, so the countdown in its message can't tick between the two sides.
+    const refusal = finalizeRoutingError(new Response("{}", { status: 429 }), { clientTool: "codex", routingFailures: [{ limited: true, resetAtMs }] });
+    const refusalBody = await refusal.text();
+    reply = () => new Response(refusalBody, { status: refusal.status, headers: refusal.headers });
+    const { error } = JSON.parse(refusalBody);
+    expect(error.message).toMatch(/^All your accounts have hit their limits\. Next account resets in /);
     const ws = await connect(VIA_PROXY);
     ws.send(TURN);
     const events = await ws.until((e) => e.some((x) => "close" in x));
     ws.close();
-    expect(events[0]).toEqual({ type: "error", status: 400, error: { message: expected, type: "invalid_request_error" } });
+    // Codex reads the frame's headers as the reply's (codex-rs responses_websocket.rs).
+    expect(events[0]).toEqual({
+      type: "error", status: 429, error,
+      headers: { "x-codex-primary-used-percent": "100", "x-codex-primary-reset-at": String(Math.ceil(resetAtMs / 1000)) },
+    });
     expect(events.at(-1)).toMatchObject({ close: 1011 });
   });
 

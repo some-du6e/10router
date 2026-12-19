@@ -195,8 +195,9 @@ describe("chat account failure responses", () => {
       .mockResolvedValueOnce(null);
     mocks.handleChatCore.mockResolvedValue({ success: false, status: 429, error: "Quota exhausted" });
     const response = await handleChat(request("codex-tui"));
-    expect(response.status).toBe(400);
-    expect(await response.text()).toBe("All your accounts have hit their limits.");
+    expect(response.status).toBe(429);
+    expect(response.headers.get("x-should-retry")).toBe("false");
+    expect(await response.json()).toEqual({ error: { type: "usage_limit_reached", message: "All your accounts have hit their limits." } });
     expect(mocks.handleChatCore).toHaveBeenCalledTimes(2);
   });
 
@@ -243,7 +244,9 @@ describe("chat account failure responses", () => {
       allRateLimited: true, allLimitsExhausted: true, lastErrorCode: 429,
       retryAfter: "2026-08-23T12:05:00.000Z", retryAfterHuman: "reset after 5m",
     });
-    expect((await handleChat(request("codex-tui"))).status).toBe(400);
+    const response = await handleChat(request("codex-tui"));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("x-should-retry")).toBe("false");
     expect(mocks.handleChatCore).not.toHaveBeenCalled();
   });
 
@@ -252,7 +255,9 @@ describe("chat account failure responses", () => {
       allRateLimited: true, allLimitsExhausted: false, lastErrorCode: 429,
       retryAfter: "2026-08-23T12:05:00.000Z", retryAfterHuman: "reset after 5m",
     });
-    expect((await handleChat(request("codex-tui"))).status).toBe(429);
+    const response = await handleChat(request("codex-tui"));
+    expect(response.status).toBe(429);
+    expect(response.headers.has("x-should-retry")).toBe(false);
   });
 
   it.each([true, false])("checks all fallback models before stopping, all limited: %s", async (allLimited) => {
@@ -266,7 +271,7 @@ describe("chat account failure responses", () => {
       .mockResolvedValueOnce({ success: false, status: allLimited ? 429 : 500, error: allLimited ? "Quota exhausted" : "Unavailable" })
       .mockResolvedValueOnce({ success: false, status: 429, error: "Quota exhausted" });
     const response = await handleChat(request("codex-tui"));
-    expect(response.status).toBe(allLimited ? 400 : 500);
+    expect(response.status).toBe(allLimited ? 429 : 500);
     expect(response.headers.get("x-should-retry")).toBe(allLimited ? "false" : null);
     expect(mocks.handleChatCore).toHaveBeenCalledTimes(2);
   });
@@ -295,7 +300,7 @@ describe("chat account failure responses", () => {
     const pending = handleChat(request("codex-tui"));
     await vi.advanceTimersByTimeAsync(30);
     const response = await pending;
-    expect(response.status).toBe(secondOutcome === "limited" ? 400 : 503);
+    expect(response.status).toBe(secondOutcome === "limited" ? 429 : 503);
     expect(response.headers.get("x-should-retry")).toBe(secondOutcome === "limited" ? "false" : null);
   });
 

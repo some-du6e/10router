@@ -33,6 +33,7 @@ function getCodexRateLimitBody(snapshot) {
 }
 
 function formatCodexWindow(window) {
+  const windowSeconds = toFiniteNumber(window?.limit_window_seconds, 0);
   const used = Math.max(0, Math.min(100, toFiniteNumber(window?.used_percent ?? window?.percent_used, 0)));
   return {
     used,
@@ -40,6 +41,8 @@ function formatCodexWindow(window) {
     remaining: Math.max(0, 100 - used),
     resetAt: parseResetTime(window?.reset_at ?? window?.resets_at ?? window?.resetAt ?? null),
     unlimited: false,
+    // Free accounts report a 30-day "primary" window where paid plans have 5 hours.
+    ...(windowSeconds > 0 ? { windowMinutes: Math.round(windowSeconds / 60) } : {}),
   };
 }
 
