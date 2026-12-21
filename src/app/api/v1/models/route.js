@@ -225,12 +225,11 @@ async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skip
         console.log(`Live model fetch failed for ${providerId}: ${err?.message || err}`);
       }
     }
-    if (staleFallback) return staleFallback;
     if (timedOut) {
       anyBucketTimedOut = true;
       onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, primaryConn) });
     }
-    return [];
+    return staleFallback || [];
   }));
 
   const seenIds = new Set();
