@@ -63,6 +63,26 @@
       "contextWindow": 1050000,
       "maxOutput": 128000
     },
+    "claude-opus-5-6": {
+      "vision": true,
+      "reasoning": true,
+      "search": true,
+      "thinkingFormat": "claude-adaptive",
+      "thinkingCanDisable": false,
+      "forcedToolChoice": false,
+      "contextWindow": 1000000,
+      "maxOutput": 128000
+    },
+    "claude-sonnet-5-6": {
+      "vision": true,
+      "reasoning": true,
+      "search": true,
+      "thinkingFormat": "claude-adaptive",
+      "thinkingCanDisable": false,
+      "forcedToolChoice": false,
+      "contextWindow": 1000000,
+      "maxOutput": 128000
+    },
     "claude-opus-5-5": {
       "vision": true,
       "reasoning": true,
@@ -518,6 +538,32 @@
   },
   "patternCapabilities": [
     {
+      "pattern": "*claude*opus-5-6*",
+      "caps": {
+        "vision": true,
+        "reasoning": true,
+        "search": true,
+        "thinkingFormat": "claude-adaptive",
+        "thinkingCanDisable": false,
+        "forcedToolChoice": false,
+        "contextWindow": 1000000,
+        "maxOutput": 128000
+      }
+    },
+    {
+      "pattern": "*claude*opus-5.6*",
+      "caps": {
+        "vision": true,
+        "reasoning": true,
+        "search": true,
+        "thinkingFormat": "claude-adaptive",
+        "thinkingCanDisable": false,
+        "forcedToolChoice": false,
+        "contextWindow": 1000000,
+        "maxOutput": 128000
+      }
+    },
+    {
       "pattern": "*claude*opus-5-5*",
       "caps": {
         "vision": true,
@@ -583,6 +629,32 @@
         "search": true,
         "thinkingFormat": "claude-adaptive",
         "forcedToolChoiceWithThinking": false
+      }
+    },
+    {
+      "pattern": "*claude*sonnet-5-6*",
+      "caps": {
+        "vision": true,
+        "reasoning": true,
+        "search": true,
+        "thinkingFormat": "claude-adaptive",
+        "thinkingCanDisable": false,
+        "forcedToolChoice": false,
+        "contextWindow": 1000000,
+        "maxOutput": 128000
+      }
+    },
+    {
+      "pattern": "*claude*sonnet-5.6*",
+      "caps": {
+        "vision": true,
+        "reasoning": true,
+        "search": true,
+        "thinkingFormat": "claude-adaptive",
+        "thinkingCanDisable": false,
+        "forcedToolChoice": false,
+        "contextWindow": 1000000,
+        "maxOutput": 128000
       }
     },
     {

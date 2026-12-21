@@ -2965,3 +2965,25 @@ describe("a key's stored error", () => {
     expect((await load(key.id)).lastError).toBe(text);
   });
 });
+
+describe("accounts their upstream shuts out turn off at once", () => {
+  const OAUTH_BLOCKED_403 = '[403]: {"type":"error","error":{"type":"permission_error","message":"OAuth authentication is currently not allowed for this organization.","details":{"error_code":"oauth_not_allowed_for_organization"}}}';
+  const addOAuth = (name) => db.createProviderConnection({ provider, authType: "oauth", name, accessToken: `tok-${name}` });
+
+  it("turns off an OAuth account whose organization no longer allows OAuth, on the first refusal", async () => {
+    const blocked = await addOAuth("blocked");
+    const live = await addOAuth("live");
+    await failOnce(blocked.id, "claude-opus-5-6", 403, OAUTH_BLOCKED_403);
+
+    const conn = await load(blocked.id);
+    expect(conn.isActive).toBe(false);
+    expect(conn.autoDisabledReason).toBe('403 "OAuth authentication is currently not allowed for this organization."');
+    expect((await load(live.id)).isActive).toBe(true);
+  });
+
+  it("keeps the provider's last active account on", async () => {
+    const only = await addOAuth("only");
+    await failOnce(only.id, "claude-opus-5-6", 403, OAUTH_BLOCKED_403);
+    expect((await load(only.id)).isActive).toBe(true);
+  });
+});
