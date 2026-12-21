@@ -19,7 +19,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-inactive",
@@ -39,7 +40,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-expired",
@@ -59,7 +61,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-future",
@@ -79,7 +82,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-spent",
@@ -99,7 +103,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-budget",
@@ -119,7 +124,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-reset",
@@ -139,7 +145,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-zero-budget",
@@ -159,7 +166,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-combo",
@@ -179,7 +187,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-members",
@@ -199,7 +208,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-partial",
@@ -219,7 +229,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-bare",
@@ -239,7 +250,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-version",
@@ -259,7 +271,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-alias",
@@ -279,7 +292,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-alias-target",
@@ -299,7 +313,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-ctx",
@@ -319,7 +334,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-nested",
@@ -339,7 +355,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-nested-members",
@@ -359,7 +376,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-case",
@@ -379,7 +397,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-upper-members",
@@ -399,7 +418,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-deep",
@@ -419,7 +439,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-fusion",
@@ -439,7 +460,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-unicode",
@@ -459,7 +481,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-empty",
@@ -479,7 +502,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-budget-allow",
@@ -499,7 +523,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-padded",
@@ -519,7 +544,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-disabled-by-owner",
@@ -539,7 +565,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": "dashboard",
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-object-alias",
@@ -559,7 +586,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-object-alias-name",
@@ -579,7 +607,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allow-suffix-member",
@@ -599,7 +628,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allowlist-not-array",
@@ -619,7 +649,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-allowlist-non-strings",
@@ -639,7 +670,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    },
    {
     "id": "id-sk-text-spend",
@@ -659,7 +691,8 @@
     "lastUsedAt": null,
     "ownerManagementKeyId": null,
     "disabledBy": null,
-    "expiresAtSetBy": null
+    "expiresAtSetBy": null,
+    "holderView": null
    }
   ],
   "combos": [
