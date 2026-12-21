@@ -14,6 +14,7 @@ delete global._dbAdapter;
 const db = await import("@/lib/db/index.js");
 const { getAdapter } = await import("@/lib/db/driver.js");
 const { resetModelDiscoveryState } = await import("@/lib/modelDiscovery/service.js");
+const { writeDiscoveryCache, recordDiscoveryError, cacheKeyFor } = await import("@/lib/modelDiscovery/cache.js");
 const { buildModelsList } = await import("@/app/api/v1/models/route.js");
 
 function jsonResponse(body, status = 200) {
@@ -185,5 +186,44 @@ describe("buildModelsList multi-plan model discovery", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("skips an account whose cached list stopped refreshing for one that still answers", async () => {
+    const dead = await db.createProviderConnection({
+      provider: "claude",
+      authType: "oauth",
+      name: "lost-access",
+      priority: 1,
+      accessToken: "tok-dead",
+      isActive: true,
+    });
+    await db.createProviderConnection({
+      provider: "claude",
+      authType: "oauth",
+      name: "live",
+      priority: 2,
+      accessToken: "tok-live",
+      isActive: true,
+    });
+    const key = cacheKeyFor("claude", dead.id);
+    writeDiscoveryCache(key, {
+      provider: "claude",
+      connectionId: dead.id,
+      models: [{ id: "claude-opus-5-5" }],
+      source: "live",
+      fetchedAt: Date.now() - 24 * 60 * 60 * 1000,
+    });
+    recordDiscoveryError(key, "Failed to fetch models: 403");
+
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      if (init?.headers?.Authorization === "Bearer tok-live") {
+        return jsonResponse({ data: [{ id: "claude-new-model-9" }, { id: "claude-opus-5-5" }] });
+      }
+      return jsonResponse({ error: { type: "permission_error" } }, 403);
+    }));
+
+    const ids = (await buildModelsList(["llm"])).map((m) => m.id);
+
+    expect(ids).toContain("cc/claude-new-model-9");
+    expect(ids).toContain("cc/claude-opus-5-5");
   });
 });

@@ -199,6 +199,9 @@ async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skip
   let anyBucketTimedOut = false;
   const bucketResults = await Promise.allSettled(buckets.map(async (bucket) => {
     let timedOut = false;
+    // A cached list whose last refresh failed is a frozen snapshot: the account
+    // lost access, so the rest of the bucket gets a turn before we settle for it.
+    let staleFallback = null;
     for (const candidate of bucket) {
       const remainingMs = deadline - Date.now();
       if (remainingMs <= 0) {
@@ -213,7 +216,8 @@ async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skip
           onLiveTimeout: () => { candidateTimedOut = true; },
         });
         if (discovered.source !== "static" && discovered.models.length > 0) {
-          return discovered.models;
+          if (!discovered.error) return discovered.models;
+          staleFallback ??= discovered.models;
         }
         if (candidateTimedOut) timedOut = true;
       } catch (err) {
@@ -221,6 +225,7 @@ async function discoverAcrossConnections(providerId, conns, discoveryCfg, { skip
         console.log(`Live model fetch failed for ${providerId}: ${err?.message || err}`);
       }
     }
+    if (staleFallback) return staleFallback;
     if (timedOut) {
       anyBucketTimedOut = true;
       onLiveTimeout?.(providerId, { alias: outputAliasFor(providerId, primaryConn) });

@@ -866,6 +866,7 @@ export async function discoverProviderModels(
       source: "cache",
       fetchedAt: cached.fetchedAt,
       stale: true,
+      ...(cached.lastError ? { error: cached.lastError } : {}),
     };
   }
 

@@ -3,7 +3,7 @@ import { applyThinking } from "../../open-sse/translator/concerns/thinkingUnifie
 import { FORMATS } from "../../open-sse/translator/formats.js";
 
 describe("Claude adaptive thinking", () => {
-  it.each(["claude-opus-5-5", "claude-fable-5-1"])("uses low effort when disabling always-on thinking for %s", (model) => {
+  it.each(["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-1"])("uses low effort when disabling always-on thinking for %s", (model) => {
     const body = applyThinking(FORMATS.CLAUDE, model, { thinking: { type: "disabled" } }, "anthropic");
     expect(body.output_config).toEqual({ effort: "low" });
     expect(body).not.toHaveProperty("thinking");
