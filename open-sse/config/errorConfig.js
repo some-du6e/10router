@@ -187,6 +187,10 @@ export const CAPACITY_ERROR = /turn_rate_limit_exceeded|at capacity|server_is_ov
 // An error naming the account's own usage running out is never capacity, even
 // if its message also says "overloaded".
 export const USAGE_LIMIT_ERROR = /usage_limit_reached|insufficient_quota|usage limit/i;
+// A refusal that no retry, refresh or other model can fix: the account itself
+// is shut out (Anthropic: an organization that no longer allows OAuth logins).
+// Turns the account off at once, as long as the provider has another one.
+export const ACCOUNT_DEAD_REFUSAL = /oauth_not_allowed_for_organization|oauth authentication is currently not allowed for this organization/i;
 export const MODEL_REFUSAL = /does not have access to (?:the )?model|model_not_found|\bmodel\b.{0,60}?\bnot (?:available|allowed|enabled|permitted|supported)\b/i;
 export const OPERATION_REFUSAL = /insufficient (?:permissions?|scopes?|privileges?)|missing (?:required )?(?:scopes?|permissions?)|permission denied for this operation|not (?:allowed|permitted|authorized) to perform this operation/;
 

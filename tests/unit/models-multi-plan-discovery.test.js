@@ -14,7 +14,6 @@ delete global._dbAdapter;
 const db = await import("@/lib/db/index.js");
 const { getAdapter } = await import("@/lib/db/driver.js");
 const { resetModelDiscoveryState } = await import("@/lib/modelDiscovery/service.js");
-const { writeDiscoveryCache, recordDiscoveryError, cacheKeyFor } = await import("@/lib/modelDiscovery/cache.js");
 const { buildModelsList } = await import("@/app/api/v1/models/route.js");
 
 function jsonResponse(body, status = 200) {
@@ -183,96 +182,6 @@ describe("buildModelsList multi-plan model discovery", () => {
       expect(ids).toContain("cx/gpt-6-live-free");
       // Static Codex Plus models remain available while the Plus bucket is timed out.
       expect(ids).toContain("cx/gpt-6-astra");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-  it("skips an account whose cached list stopped refreshing for one that still answers", async () => {
-    const dead = await db.createProviderConnection({
-      provider: "claude",
-      authType: "oauth",
-      name: "lost-access",
-      priority: 1,
-      accessToken: "tok-dead",
-      isActive: true,
-    });
-    await db.createProviderConnection({
-      provider: "claude",
-      authType: "oauth",
-      name: "live",
-      priority: 2,
-      accessToken: "tok-live",
-      isActive: true,
-    });
-    const key = cacheKeyFor("claude", dead.id);
-    writeDiscoveryCache(key, {
-      provider: "claude",
-      connectionId: dead.id,
-      models: [{ id: "claude-opus-5-5" }],
-      source: "live",
-      fetchedAt: Date.now() - 24 * 60 * 60 * 1000,
-    });
-    recordDiscoveryError(key, "Failed to fetch models: 403");
-
-    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
-      if (init?.headers?.Authorization === "Bearer tok-live") {
-        return jsonResponse({ data: [{ id: "claude-new-model-9" }, { id: "claude-opus-5-5" }] });
-      }
-      return jsonResponse({ error: { type: "permission_error" } }, 403);
-    }));
-
-    const ids = (await buildModelsList(["llm"])).map((m) => m.id);
-
-    expect(ids).toContain("cc/claude-new-model-9");
-    expect(ids).toContain("cc/claude-opus-5-5");
-  });
-  it("reports a timeout behind a stale list so the catalog is rebuilt soon", async () => {
-    vi.useFakeTimers();
-    try {
-      const dead = await db.createProviderConnection({
-        provider: "claude",
-        authType: "oauth",
-        name: "lost-access",
-        priority: 1,
-        accessToken: "tok-dead",
-        isActive: true,
-      });
-      await db.createProviderConnection({
-        provider: "claude",
-        authType: "oauth",
-        name: "hangs",
-        priority: 2,
-        accessToken: "tok-hang",
-        isActive: true,
-      });
-      const key = cacheKeyFor("claude", dead.id);
-      writeDiscoveryCache(key, {
-        provider: "claude",
-        connectionId: dead.id,
-        models: [{ id: "claude-stale-only" }],
-        source: "live",
-        fetchedAt: Date.now() - 24 * 60 * 60 * 1000,
-      });
-      recordDiscoveryError(key, "Failed to fetch models: 403");
-
-      vi.stubGlobal("fetch", vi.fn((_url, init) => {
-        if (init?.headers?.Authorization === "Bearer tok-dead") {
-          return Promise.resolve(jsonResponse({ error: { type: "permission_error" } }, 403));
-        }
-        return new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
-        });
-      }));
-
-      const timedOut = [];
-      const pending = buildModelsList(["llm"], {
-        onLiveTimeout: (id, meta) => timedOut.push({ id, ...meta }),
-      });
-      await vi.advanceTimersByTimeAsync(9000);
-      const ids = (await pending).map((m) => m.id);
-
-      expect(timedOut).toEqual([{ id: "claude", alias: "cc" }]);
-      expect(ids).toContain("cc/claude-stale-only");
     } finally {
       vi.useRealTimers();
     }

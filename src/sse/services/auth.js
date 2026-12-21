@@ -6,7 +6,7 @@ import { AUTH_DEMOTE_PREFIX, getAuthDemoteKey } from "@/lib/db/index.js";
 import { resolveConnectionProxyConfig, pickProxyPoolId } from "@/lib/network/connectionProxy";
 import { toProxyOptions } from "@/lib/network/proxyRouting.js";
 import { formatRetryAfter, checkFallbackError, getQuotaCooldown, isModelLockActive, getModelLockUntil, buildModelLockUpdate, getEarliestModelLockUntil, getModelLockKey, MODEL_LOCK_ALL, isHeadersTimeout } from "open-sse/services/accountFallback.js";
-import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, HEADERS_TIMEOUT, LAST_ERROR_MAX_TEXT } from "open-sse/config/errorConfig.js";
+import { MAX_RATE_LIMIT_COOLDOWN_MS, AUTH_DEAD_CONFIG, AUTH_DEMOTE_CONFIG, LIMIT_REFUSAL, MODEL_REFUSAL, OPERATION_REFUSAL, ACCOUNT_DEAD_REFUSAL, HEADERS_TIMEOUT, LAST_ERROR_MAX_TEXT } from "open-sse/config/errorConfig.js";
 import { isBackoffText } from "open-sse/utils/errorClass.js";
 import { resolveProviderId, FREE_PROVIDERS } from "@/shared/constants/providers.js";
 import { isRemovedProvider } from "./removedProviders.js";
@@ -965,7 +965,12 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     autoDisabledAt: new Date().toISOString(),
     autoDisabledReason: `${refusalText(status, errorText)} on ${deadWith}, ${model}`,
   } : null;
-  const disabling = autoDisable || deadOnTwo;
+  const accountDead = (Number(status) === 401 || Number(status) === 403) && ACCOUNT_DEAD_REFUSAL.test(String(errorText || "")) ? {
+    isActive: false,
+    autoDisabledAt: new Date().toISOString(),
+    autoDisabledReason: refusalText(status, errorText),
+  } : null;
+  const disabling = accountDead || autoDisable || deadOnTwo;
 
   const limitFlag = (inOwnLock && conn[limitKey] === true) || isLimitError(status, errorText);
   const update = {
@@ -995,7 +1000,7 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     ...authFailStreak,
   };
   // A key pasted in while this request was on its way isn't blamed for it.
-  const options = authFailStreak || demote ? [{ autoDisable: disabling, demote, apiKeyUsed: requestApiKey ?? conn.apiKey }] : [];
+  const options = authFailStreak || demote || accountDead ? [{ autoDisable: disabling, demote, apiKeyUsed: requestApiKey ?? conn.apiKey }] : [];
   const saved = await updateProviderConnection(connectionId, update, ...options);
   const turnedOff = disabling && saved?.isActive === false && saved.autoDisabledAt === disabling.autoDisabledAt;
   const recorded = demote && JSON.stringify(saved?.[getAuthDemoteKey(model)]) === JSON.stringify(demote.to);
