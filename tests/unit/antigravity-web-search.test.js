@@ -57,6 +57,16 @@ describe("Antigravity web search through the gateway", () => {
     expect(sent[0].body.request.tools).toEqual([{ googleSearch: {} }]);
   });
 
+  // What a fusion combo sends each panel model: tools stripped, stream: false.
+  it.each([
+    ["a fusion panel call", { stream: false, stream_options: undefined }],
+    ["a caller that said tool_choice none", { tool_choice: "none" }],
+  ])("adds no search tool for %s", async (_name, extra) => {
+    const { sent, response } = await send({ ...searchBody(), ...extra });
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(sent[0].body.request.tools).toBeUndefined();
+  });
+
   it("leaves an ordinary Antigravity turn streaming, without a search tool", async () => {
     const body = { ...searchBody(), stream: true, messages: [{ role: "user", content: "hi" }] };
     const { sent, response } = await send(body);

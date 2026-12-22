@@ -23,6 +23,9 @@ function firstText(content: unknown): string {
 export function withAntigravitySearchTool<T extends Body>(body: T, headers: Record<string, string> | null | undefined, targetFormat: string): T {
   if (!GEMINI_TARGETS.has(targetFormat) || !Array.isArray(body.messages)) return body;
   if (Array.isArray(body.tools) && body.tools.length > 0) return body;
+  // Antigravity leaves both out. A set `stream` is a fusion panel call, which
+  // must run without tools; `tool_choice: "none"` is the caller saying no.
+  if (body.stream !== undefined || body.tool_choice === "none") return body;
   if (detectClientTool(headers || {}, body) !== "antigravity") return body;
   const system = (body.messages as Message[]).find((m) => m?.role === "system");
   if (!firstText(system?.content).startsWith(SEARCH_PROMPT)) return body;

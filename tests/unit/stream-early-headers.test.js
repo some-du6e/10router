@@ -888,6 +888,7 @@ describe("handleChat early headers for a non-streaming request", () => {
     [{}, { accept: "Application/JSON" }, true],
     // A raw v1internal body has no `messages` and always streams.
     [{ userAgent: "antigravity", request: { contents: [] } }, { "user-agent": "antigravity/hub/2.25.0" }, false],
+    [{ userAgent: "antigravity", request: { contents: [] } }, { accept: "Application/JSON" }, false],
   ])("clientDemandsJson(%j, %j) is %s", (body, headers, want) => {
     expect(clientDemandsJson(body, headers)).toBe(want);
   });

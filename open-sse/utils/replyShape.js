@@ -8,15 +8,16 @@ import { detectClientTool } from "./clientDetector.js";
  * search call and sends no Accept at all, but reads only JSON. When true,
  * chatCore's clientReceivesStream is false for every provider.
  *
- * @param {{ stream?: unknown, messages?: unknown }} body
+ * @param {{ stream?: unknown, messages?: unknown, userAgent?: unknown, request?: unknown }} body
  * @param {Record<string, string> | null} [headers] - the client's request headers, lowercase names
  * @returns {boolean}
  */
 export function clientDemandsJson(body, headers = null) {
   if (body.stream === false) return true;
   if (body.stream === true) return false;
+  // A raw v1internal body always streams, whatever its Accept says.
+  if (body.userAgent === "antigravity" && body.request) return false;
   const accept = (headers?.accept || "").toLowerCase();
-  // `messages` keeps this off raw v1internal bodies, which always stream.
   if (!accept.includes("text/event-stream") && Array.isArray(body.messages)
     && detectClientTool(headers || {}, body) === "antigravity") return true;
   return accept.includes("application/json") && !accept.includes("text/event-stream");
