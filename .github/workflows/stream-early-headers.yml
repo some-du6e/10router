@@ -5,6 +5,8 @@ on:
     paths:
       - "open-sse/utils/earlyHeaders.js"
       - "open-sse/utils/replyShape.js"
+      - "open-sse/utils/antigravitySearch.ts"
+      - "tests/unit/antigravity-web-search.test.js"
       - "open-sse/utils/streamHandler.js"
       - "open-sse/utils/streamHelpers.js"
       - "open-sse/utils/responsesStreamHelpers.js"
@@ -72,6 +74,7 @@ jobs:
           unit/chat-core-transport-selection.test.js
           unit/force-stream-config.test.js
           unit/client-receives-stream.test.js
+          unit/antigravity-web-search.test.js
       - name: Lint
         run: >
           ./node_modules/.bin/eslint
