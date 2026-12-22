@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { clientDemandsJson } from "../utils/replyShape.js";
+import { withAntigravitySearchTool } from "../utils/antigravitySearch.js";
 import { detectFormat, getTargetFormat, resolveTransport, resolveCompatibleRoute } from "../services/provider.js";
 import { translateRequest } from "../translator/index.js";
 import { applyThinking, extractThinking, stripThinkingSuffix } from "../translator/concerns/thinkingUnified.js";
@@ -329,6 +330,8 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
       if (n > 0) log?.debug?.("MODALITY", `prefetched ${n} remote image(s) for ${targetFormat}`);
     } catch (e) { log?.warn?.("MODALITY", `image prefetch failed: ${e.message}`); }
   }
+
+  if (!passthrough) body = withAntigravitySearchTool(body, clientRawRequest?.headers, targetFormat);
 
   let translatedBody;
   let toolNameMap;
