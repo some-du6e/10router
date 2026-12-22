@@ -63,7 +63,9 @@ describe("Antigravity web search through the gateway", () => {
     ["a caller that said tool_choice none", { tool_choice: "none" }],
   ])("adds no search tool for %s", async (_name, extra) => {
     const { sent, response } = await send({ ...searchBody(), ...extra });
+    expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
+    expect((await response.json()).choices[0].message.content).toBe("found it");
     expect(sent[0].body.request.tools).toBeUndefined();
   });
 
