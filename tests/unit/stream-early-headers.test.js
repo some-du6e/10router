@@ -884,6 +884,8 @@ describe("handleChat early headers for a non-streaming request", () => {
     [{ messages: [] }, { "user-agent": "antigravity/cli/1.5.25 (auth_method=gateway)" }, true],
     [{ messages: [], stream: true }, { "user-agent": "antigravity/cli/1.5.25 (auth_method=gateway)" }, false],
     [{ messages: [] }, { "user-agent": "antigravity/cli/1.5.25", accept: "text/event-stream" }, false],
+    [{ messages: [] }, { "user-agent": "antigravity/cli/1.5.25", accept: "Text/Event-Stream" }, false],
+    [{}, { accept: "Application/JSON" }, true],
     // A raw v1internal body has no `messages` and always streams.
     [{ userAgent: "antigravity", request: { contents: [] } }, { "user-agent": "antigravity/hub/2.25.0" }, false],
   ])("clientDemandsJson(%j, %j) is %s", (body, headers, want) => {
