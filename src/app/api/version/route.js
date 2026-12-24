@@ -1,4 +1,5 @@
 import https from "https";
+import { isNpmInstall } from "@/lib/appProcesses.js";
 import pkg from "../../../../package.json" with { type: "json" };
 
 const NPM_PACKAGE_NAME = "10router";
@@ -53,8 +54,11 @@ async function getLatestVersionCached() {
 }
 
 export async function GET() {
-  const latestVersion = await getLatestVersionCached();
   const currentVersion = pkg.version;
+  // The npm release says nothing about a Docker image or a source checkout.
+  if (!isNpmInstall()) return Response.json({ currentVersion, latestVersion: null, hasUpdate: false });
+
+  const latestVersion = await getLatestVersionCached();
   const hasUpdate = latestVersion ? compareVersions(latestVersion, currentVersion) > 0 : false;
 
   return Response.json({ currentVersion, latestVersion, hasUpdate });

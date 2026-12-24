@@ -42,6 +42,7 @@ on:
       - "src/lib/tunnel/cloudflare/pid.js"
       - "src/lib/mcp/**"
       - "src/app/api/mcp/**"
+      - "src/app/api/version/route.js"
       - "src/app/api/version/shutdown/route.js"
       - "src/app/api/version/update/route.js"
       - "src/shared/services/initializeApp.js"

@@ -6,13 +6,18 @@ const updater = vi.hoisted(() => ({
   killAppProcesses: vi.fn(async () => {}),
   spawnUpdaterAndExit: vi.fn(),
 }));
-vi.mock("@/lib/appUpdater", () => ({
+vi.mock("@/lib/appUpdater", async () => ({
+  isNpmInstall: (await import("@/lib/appProcesses.js")).isNpmInstall,
   busyInstallPids: (...args) => updater.busyInstallPids(...args),
   busyInstallMessage: (pids) => `Another 10router from this install is running (PID ${pids.join(", ")}); stop it, then update.`,
   killAppProcesses: (...args) => updater.killAppProcesses(...args),
   spawnUpdaterAndExit: (...args) => updater.spawnUpdaterAndExit(...args),
 }));
 
+const https = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock("https", () => ({ default: https }));
+
+const { GET: version } = await import("../../src/app/api/version/route.js");
 const { POST: update } = await import("../../src/app/api/version/update/route.js");
 const { POST: shutdown } = await import("../../src/app/api/version/shutdown/route.js");
 
@@ -32,7 +37,41 @@ afterEach(() => {
   updater.busy = [];
 });
 
+describe("GET /api/version", () => {
+  beforeEach(() => {
+    global.__npmVersionCache.value = null;
+    https.get.mockReset().mockImplementation((_url, _options, onResponse) => {
+      const handlers = {};
+      onResponse({ on: (event, handler) => { handlers[event] = handler; } });
+      handlers.data(JSON.stringify({ version: "999.0.0" }));
+      handlers.end();
+      return { on: () => {} };
+    });
+  });
+
+  it("offers the newer npm release to an npm install", async () => {
+    vi.stubEnv("TENROUTER_LAUNCHER_PID", "42");
+    expect(await (await version()).json()).toMatchObject({ latestVersion: "999.0.0", hasUpdate: true });
+  });
+
+  it("offers nothing and doesn't ask npm when the npm launcher didn't start the server", async () => {
+    vi.stubEnv("TENROUTER_LAUNCHER_PID", "");
+    expect(await (await version()).json()).toMatchObject({ latestVersion: null, hasUpdate: false });
+    expect(https.get).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/version/update", () => {
+  beforeEach(() => vi.stubEnv("TENROUTER_LAUNCHER_PID", "42"));
+
+  it("refuses on a server npm didn't install, before stopping anything", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TENROUTER_LAUNCHER_PID", "");
+    expect((await update()).status).toBe(409);
+    expect(updater.killAppProcesses).not.toHaveBeenCalled();
+    expect(updater.spawnUpdaterAndExit).not.toHaveBeenCalled();
+  });
+
   it("refuses with 409 while another copy of this install runs, before stopping anything", async () => {
     vi.stubEnv("NODE_ENV", "production");
     updater.busy = [7100];
