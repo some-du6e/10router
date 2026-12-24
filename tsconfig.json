@@ -50,6 +50,7 @@
   "exclude": [
     "node_modules",
     ".next",
+    ".next-cli-build",
     "out",
     "cli",
     "tests",
