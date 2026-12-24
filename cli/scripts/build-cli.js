@@ -149,6 +149,18 @@ function assertRequiredApiArtifacts(cliAppDir) {
   }
 }
 
+const REPO_URL = "https://github.com/some-du6e/10router";
+const RAW_URL = "https://raw.githubusercontent.com/some-du6e/10router/master";
+
+// npm shows cli/README.md, where paths relative to the repo root don't resolve.
+function toNpmReadme(markdown) {
+  const relative = "(?![a-z][a-z0-9+.-]*:|#|/)(?:\\./)?";
+  return markdown
+    .replace(new RegExp(`(<img\\b[^>]*?\\bsrc=")${relative}`, "gi"), `$1${RAW_URL}/`)
+    .replace(new RegExp(`(!\\[[^\\]]*\\]\\()${relative}`, "gi"), `$1${RAW_URL}/`)
+    .replace(new RegExp(`(\\]\\()${relative}`, "gi"), `$1${REPO_URL}/blob/master/`);
+}
+
 function buildCliPackage() {
   console.log("📦 Building 10router CLI package with Next.js...\n");
 
@@ -168,6 +180,11 @@ function buildCliPackage() {
   } else {
     console.log(`✅ Version already synced: ${cliPkg.version}\n`);
   }
+
+  // The root README is the only copy to edit; cli/README.md is generated and gitignored.
+  const rootReadme = fs.readFileSync(path.join(appDir, "README.md"), "utf8");
+  fs.writeFileSync(path.join(cliDir, "README.md"), toNpmReadme(rootReadme));
+  console.log("✅ Copied README.md from the repo root\n");
 
   // Step 1: Build app with Next.js (workspace tracing root → traced node_modules in standalone).
   console.log("1️⃣  Building Next.js app...");
@@ -340,6 +357,7 @@ module.exports = {
   copyStandaloneBuild,
   mergeServerArtifacts,
   shouldExclude,
+  toNpmReadme,
 };
 
 if (require.main === module) {

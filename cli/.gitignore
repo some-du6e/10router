@@ -1,2 +1,4 @@
 app/*
 node_modules/*
+# copied from the root README by scripts/build-cli.js
+/README.md
