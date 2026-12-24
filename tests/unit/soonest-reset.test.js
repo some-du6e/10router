@@ -23,6 +23,7 @@ let routing;
 
 beforeEach(async () => {
   vi.resetModules();
+  globalThis[Symbol.for("10router.routingQuotas")]?.clear();
   vi.resetAllMocks();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);

@@ -16,7 +16,12 @@ export const SOONEST_RESET_PROVIDERS = Object.keys(FETCHERS);
 const REFRESH_MS = 60_000;
 const MAX_AGE_MS = 300_000;
 const TIMEOUT_MS = 15_000;
-const cache = new Map();
+// On globalThis: the reset routes are bundled apart from the request path.
+const cache = globalThis[Symbol.for("10router.routingQuotas")] ||= new Map();
+
+export function invalidateRoutingQuotas(connectionId) {
+  for (const provider of SOONEST_RESET_PROVIDERS) cache.delete(`${provider}:${connectionId}`);
+}
 
 // Requests use the last snapshot, including on a cold start. Quota endpoints
 // must never hold up account selection or its per-provider mutex.

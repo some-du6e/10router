@@ -19,6 +19,10 @@ on:
       - "src/app/(dashboard)/dashboard/providers/*/page.js"
       - "src/app/(dashboard)/dashboard/cli-tools/components/CoworkToolCard.js"
       - "src/app/dashboard/settings/pricing/page.js"
+      - "src/app/(dashboard)/dashboard/accounts/**"
+      - "src/app/api/usage/**"
+      - "src/sse/services/clearResetCooldowns.ts"
+      - "open-sse/services/usage/claude*"
       - "src/app/api/oauth/gitlab/pat/route.js"
       - "tests/package.json"
       - "tests/vitest.config.js"
@@ -58,6 +62,8 @@ jobs:
           unit/dashboard-combo-form.test.js
           unit/dashboard-save-and-reauth.test.js
           unit/dashboard-proxy-routing-card.test.js
+          unit/dashboard-claude-limit-reset.test.js
+          unit/codex-reset-credits.test.js
 
   # The suite is not all-green on master (see AGENTS.md), so this runs it on
   # both the base and this branch and fails only on tests that pass on the base
