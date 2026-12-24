@@ -24,7 +24,7 @@ an ai router forked from 9router that puts all your inference under one /v1 endp
 
 ## what changed from 9router
 
-a lot of stuff has changed from 9router, including some big changes like removing useless providers that can be just an openai endpoint
+a lot of stuff has changed from 9router, including some big changes like removing useless providers that can be just an openai endpoint since now theres this really fancy thing that allows even quirky endpoints to be added
 
 the full list is in [10router-vs-9router.md](10router-vs-9router.md).
 
