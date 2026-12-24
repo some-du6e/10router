@@ -22,6 +22,7 @@ function isAuthExpiredMessage(usage) {
 /**
  * Refresh credentials using executor and update database
  * @param {boolean} force - Skip needsRefresh check and always attempt refresh
+ * @param {any} [proxyOptions] - from toProxyOptions()
  * @returns Promise<{ connection, refreshed: boolean }>
  */
 export async function refreshAndUpdateCredentials(connection, force = false, proxyOptions = null) {
