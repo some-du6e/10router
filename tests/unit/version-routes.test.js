@@ -6,8 +6,8 @@ const updater = vi.hoisted(() => ({
   killAppProcesses: vi.fn(async () => {}),
   spawnUpdaterAndExit: vi.fn(),
 }));
-vi.mock("@/lib/appUpdater", () => ({
-  isNpmInstall: () => Boolean(process.env.TENROUTER_LAUNCHER_PID),
+vi.mock("@/lib/appUpdater", async () => ({
+  isNpmInstall: (await import("@/lib/appProcesses.js")).isNpmInstall,
   busyInstallPids: (...args) => updater.busyInstallPids(...args),
   busyInstallMessage: (pids) => `Another 10router from this install is running (PID ${pids.join(", ")}); stop it, then update.`,
   killAppProcesses: (...args) => updater.killAppProcesses(...args),
