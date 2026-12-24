@@ -37,7 +37,6 @@ jobs:
         run: >
           ./node_modules/.bin/vitest run
           unit/audio-generation.test.js
-          unit/icon-font-subset.test.js
           unit/provider-discovery-coverage.test.js
       - name: Lint
         run: >
