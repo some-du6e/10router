@@ -25,12 +25,12 @@ Requires a connected **OpenAI Codex** account on a paid ChatGPT plan.
 | `caption_only_speech` | no | `true` to speak a transcript with no `voice_id` |
 | `response_format` | no | `wav` (default, raw bytes) or `json` (`data[0].b64_json`) |
 
-No singing, voice cloning, artist imitation or audio input. The request stays open until the clip is ready, which can take minutes, so give the client a long timeout. Don't retry a 502 or 504: the clip may already have been made.
+No singing, voice cloning, artist imitation or audio input. The request stays open until the clip is ready, which can take minutes, so give the client a long timeout. Turn off automatic retries. After a 502, a 504, a timeout or a dropped connection, the clip may already have been made, and sending again can make a second one. A 401 or 429 means nothing was started.
 
 ## Example
 
 ```bash
-curl -X POST "$TENROUTER_URL/v1/audio/generations" \
+curl --fail -X POST "$TENROUTER_URL/v1/audio/generations" \
   -H "Authorization: Bearer $TENROUTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"cx/sound","prompt":"Soft rain on a tin roof, one distant thunder roll at 4 seconds","seconds":8}' \

@@ -137,6 +137,7 @@ export function unavailableResponse(statusCode, message, retryAfter, retryAfterH
       status: statusCode,
       headers: {
         "Content-Type": "application/json",
+        "Access-Control-Allow-Origin": "*",
         "Retry-After": String(retryAfterSec)
       }
     }

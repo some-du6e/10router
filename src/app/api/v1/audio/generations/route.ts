@@ -5,7 +5,8 @@ export async function OPTIONS() {
     headers: {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "*",
+      // "*" alone doesn't cover Authorization.
+      "Access-Control-Allow-Headers": "*, Authorization",
     },
   });
 }

@@ -33,6 +33,8 @@ curl $TENROUTER_URL/v1/models/stt              # speech-to-text
 curl $TENROUTER_URL/v1/models/image-to-text    # vision
 ```
 
+With auth enabled, add `-H "Authorization: Bearer $TENROUTER_KEY"` to list only the models your key may use.
+
 Use `data[].id` as `model` field in requests. Combos appear with `owned_by:"combo"`.
 
 Response shape:

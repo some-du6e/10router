@@ -4,6 +4,7 @@ import {
   extractApiKey, isValidApiKey,
 } from "../services/auth.js";
 import { getSettings } from "@/lib/localDb";
+import { getModelKind, getModelsByProviderId } from "@/shared/constants/models";
 import { getModelInfo } from "../services/model.js";
 import { updateProviderCredentials, checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { checkApiKeyLimits } from "../services/keyLimits.js";
@@ -11,7 +12,6 @@ import { handleAudioGenerationCore, supportsAudioGeneration } from "open-sse/han
 import type { AudioCredentials } from "open-sse/handlers/audioProviders/types.js";
 import { allLockedError } from "open-sse/utils/limitHold.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
-import { modelIdProblem } from "open-sse/utils/modelPath.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import * as log from "../utils/logger.js";
 
@@ -43,11 +43,12 @@ export async function handleAudioGeneration(request: Request): Promise<Response>
 
   const { provider, model } = await getModelInfo(modelStr);
   if (!provider) return errorResponse(HTTP_STATUS.BAD_REQUEST, "Invalid model format");
-  if (!supportsAudioGeneration(provider)) {
-    return errorResponse(HTTP_STATUS.BAD_REQUEST, `Provider '${provider}' does not support audio generation`);
+  // The adapter runs Sound whatever the id says, so only an audio model may reach
+  // it: a key allowed another of the provider's models isn't allowed this one.
+  const isAudioModel = getModelsByProviderId(provider).some((m: { id: string }) => m.id === model && getModelKind(m) === "audio");
+  if (!supportsAudioGeneration(provider) || !isAudioModel) {
+    return errorResponse(HTTP_STATUS.BAD_REQUEST, `'${modelStr}' is not an audio generation model`);
   }
-  const badModel = modelIdProblem(model, { segments: true });
-  if (badModel) return errorResponse(HTTP_STATUS.BAD_REQUEST, badModel);
   log.request("POST", `/v1/audio/generations | ${modelStr}`);
 
   const preferredConnectionId = request.headers.get("x-connection-id") || null;

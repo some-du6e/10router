@@ -49,13 +49,13 @@ const status = (value, extra) => ({ content: [], structuredContent: { status: va
 let calls;
 // Each reply answers one MCP call: a tool result, { rpcError }, or { http }.
 function upstream(...replies) {
-  mocks.fetch.mockImplementation(async (url, init) => {
+  mocks.fetch.mockImplementation(async (url, init, proxy) => {
     if (!url.startsWith("https://chatgpt.com/")) {
       calls.push({ url, headers: init.headers });
       return new Response(WAV);
     }
     const rpc = JSON.parse(init.body);
-    calls.push({ url, headers: init.headers, ...rpc.params });
+    calls.push({ url, headers: init.headers, strictProxy: proxy.strictProxy, ...rpc.params });
     const reply = replies.shift();
     if (reply instanceof Error) throw reply;
     if (reply.http) return Response.json({ error: { message: "nope" } }, { status: reply.http });
@@ -86,6 +86,8 @@ describe("POST /v1/audio/generations", () => {
     expect(Buffer.from(await res.arrayBuffer()).equals(WAV)).toBe(true);
     expect(calls[0]).toMatchObject({ name: "sound.generate_audio", arguments: { seconds: 4, seed: 7, caption: { description: "rain" } } });
     expect(calls[0].headers).toMatchObject({ "Authorization": "Bearer token-a", "ChatGPT-Account-ID": "acct-a", "X-OpenAI-Product-Sku": "codex" });
+    // A dropped proxy connection must not be replayed directly.
+    expect(calls[0].strictProxy).toBe(true);
     expect(calls[1]).toEqual({ url: LINK, headers: undefined });
     expect(mocks.clearAccountError).toHaveBeenCalled();
   });
@@ -121,8 +123,8 @@ describe("POST /v1/audio/generations", () => {
     ["a dropped connection", [new Error("socket hang up")], 502, 1],
     ["a failed task", [status("failed")], 502, 1],
     ["a task whose outcome stays unknown", [status("unknown"), status("unknown")], 502, 2],
-    ["a rate limit while polling", [status("pending"), { http: 429 }], 429, 2],
-    ["a rejected token while polling", [status("pending"), { http: 401 }], 401, 2],
+    ["a rate limit while polling", [status("pending"), { http: 429 }], 502, 2],
+    ["a rejected token while polling", [status("pending"), { http: 401 }], 502, 2],
     ["a content block", [status("blocked")], 400, 1],
   ])("never starts a second clip after %s", async (_name, replies, expected, count) => {
     upstream(...replies);
@@ -163,10 +165,17 @@ describe("POST /v1/audio/generations", () => {
   });
 
   it.each([
-    [{ prompt: " " }], [{ seconds: 181 }], [{ seconds: "5" }], [{ response_format: "mp3" }], [{ model: "openai/x" }], [{ voice_id: 5 }],
+    [{ prompt: " " }], [{ seconds: 181 }], [{ seconds: "5" }], [{ response_format: "mp3" }], [{ model: "openai/x" }], [{ model: "cx/gpt-5.5" }], [{ voice_id: 5 }],
   ])("refuses %j before reaching ChatGPT", async (body) => {
     expect((await post(body)).status).toBe(400);
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a download longer than Sound declared", async () => {
+    const short = structuredClone(ready);
+    short.content[1].size = WAV.length - 4;
+    upstream(short);
+    expect((await post()).status).toBe(502);
   });
 
   it("refuses a download link outside OpenAI's file hosts", async () => {

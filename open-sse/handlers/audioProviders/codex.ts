@@ -114,9 +114,9 @@ function readClip(block: Json): Clip | null {
   return { url, size: block.size };
 }
 
-async function callTool(name: string, args: Json, credentials: AudioCredentials, signal?: AbortSignal | null): Promise<Outcome> {
+async function callTool(name: string, args: Json, credentials: AudioCredentials, deadline: number, signal?: AbortSignal | null): Promise<Outcome> {
   const id = randomUUID();
-  const timeout = AbortSignal.timeout(CALL_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(Math.max(1, Math.min(CALL_TIMEOUT_MS, deadline - Date.now())));
   const response = await proxyAwareFetch(CONFIG.baseUrl, {
     method: "POST",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -130,7 +130,9 @@ async function callTool(name: string, args: Json, credentials: AudioCredentials,
       "Accept": "application/json, text/event-stream",
     },
     body: JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }),
-  }, proxyOptions(credentials));
+    // strictProxy: when a proxy drops the connection, the fetch would otherwise
+    // send the call again directly, which could start a second clip.
+  }, proxyOptions({ providerSpecificData: { ...credentials.providerSpecificData, strictProxy: true } }));
 
   if (!response.ok) {
     const { statusCode, message } = await parseUpstreamError(response);
@@ -162,8 +164,15 @@ async function download(clip: Clip, { credentials, signal }: AudioContext): Prom
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   }, proxyOptions(credentials));
   if (!response.ok) throw new AudioError(HTTP_STATUS.BAD_GATEWAY, `Sound download failed (${response.status})`, "upstream");
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength !== clip.size || Buffer.from(bytes.buffer, 0, 4).toString("latin1") !== "RIFF") {
+  // Never buffers more than the size Sound declared.
+  const bytes = new Uint8Array(clip.size);
+  let received = 0;
+  for await (const chunk of response.body ?? []) {
+    if (received + chunk.byteLength <= clip.size) bytes.set(chunk, received);
+    received += chunk.byteLength;
+    if (received > clip.size) break;
+  }
+  if (received !== clip.size || Buffer.from(bytes.buffer, 0, 4).toString("latin1") !== "RIFF") {
     throw new AudioError(HTTP_STATUS.BAD_GATEWAY, "Sound download was incomplete", "upstream");
   }
   return bytes;
@@ -174,7 +183,7 @@ const adapter: AudioAdapter = {
     const { credentials, signal } = context;
     const { name, args } = buildToolCall(body);
     const deadline = Date.now() + CONFIG.pollTimeoutMs;
-    let outcome = await callTool(name, args, credentials, signal);
+    let outcome = await callTool(name, args, credentials, deadline, signal);
     let taskId = outcome.taskId;
     let checkedUnknown = false;
     let resumed = false;
@@ -190,14 +199,14 @@ const adapter: AudioAdapter = {
         }
         if (outcome.state === "pending" && taskId && Date.now() + outcome.waitMs < deadline) {
           await sleep(outcome.waitMs, undefined, { signal: signal ?? undefined });
-          outcome = await callTool(POLL_TOOL, { task_id: taskId }, credentials, signal);
+          outcome = await callTool(POLL_TOOL, { task_id: taskId }, credentials, deadline, signal);
         } else if (outcome.state === "unknown" && taskId && !checkedUnknown) {
           checkedUnknown = true;
-          outcome = await callTool(POLL_TOOL, { task_id: taskId }, credentials, signal);
+          outcome = await callTool(POLL_TOOL, { task_id: taskId }, credentials, deadline, signal);
         } else if (outcome.state === "unconfirmed" && taskId && !resumed) {
           // Saved but not started: the same call with its id resumes that task.
           resumed = true;
-          outcome = await callTool(name, { ...args, retry_task_id: taskId }, credentials, signal);
+          outcome = await callTool(name, { ...args, retry_task_id: taskId }, credentials, deadline, signal);
         } else if (outcome.state === "pending") {
           throw new AudioError(HTTP_STATUS.GATEWAY_TIMEOUT, "Sound is still generating", "upstream");
         } else {
@@ -207,8 +216,9 @@ const adapter: AudioAdapter = {
       return { bytes: await download(outcome.clip!, context), format: "wav" };
     } catch (error) {
       if (!taskId || signal?.aborted || (error instanceof AudioError && error.blame === "request")) throw error;
-      // The clip belongs to this account, so another one can't finish it.
-      const status = error instanceof AudioError ? error.status : HTTP_STATUS.BAD_GATEWAY;
+      // The clip belongs to this account, so another one can't finish it. A 401
+      // or 429 would tell the client that nothing was started.
+      const status = error instanceof AudioError && error.status === HTTP_STATUS.GATEWAY_TIMEOUT ? error.status : HTTP_STATUS.BAD_GATEWAY;
       const message = error instanceof Error ? error.message : String(error);
       throw new AudioError(status, `${message} (Sound task ${taskId})`, "upstream");
     }

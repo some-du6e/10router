@@ -92,6 +92,11 @@ export function GenericExampleCard({ providerId, kind }) {
       .catch(() => {});
   }, [providerId]);
 
+  // Frees the clip when another replaces it or the card unmounts.
+  useEffect(() => {
+    if (audioUrl) return () => URL.revokeObjectURL(audioUrl);
+  }, [audioUrl]);
+
   // Safe to early-return now that all hooks are declared
   if (!kindConfig || !exConfig) return null;
 
@@ -149,7 +154,7 @@ export function GenericExampleCard({ providerId, kind }) {
     setProgress(null);
     setPartialImage(null);
     if (binaryImageUrl) { try { URL.revokeObjectURL(binaryImageUrl); } catch {} setBinaryImageUrl(""); }
-    if (audioUrl) { URL.revokeObjectURL(audioUrl); setAudioUrl(""); }
+    setAudioUrl("");
     const start = Date.now();
     try {
       const headers = { "Content-Type": "application/json" };
