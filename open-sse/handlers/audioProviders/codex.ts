@@ -22,7 +22,14 @@ interface Outcome {
   message: string;
 }
 
-const CONFIG = PROVIDER_MEDIA["codex"].audioConfig;
+interface SoundConfig {
+  baseUrl: string;
+  headers: Record<string, string>;
+  defaultSeconds: number;
+  maxSeconds: number;
+  pollTimeoutMs: number;
+}
+const CONFIG = (PROVIDER_MEDIA as Record<string, { audioConfig: SoundConfig }>)["codex"].audioConfig;
 const POLL_TOOL = "sound.get_audio_result";
 const UNKNOWN_TOOL_CODE = -32001;
 const CALL_TIMEOUT_MS = 5 * 60_000;
@@ -36,6 +43,8 @@ const PASSTHROUGH = ["seed", "sections", "transcript", "transcript_mode", "sampl
 const CAPTION_FIELDS = ["language", "keywords", "genres", "instruments"];
 
 const isObject = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
+// proxyFetch.js is JavaScript, so its `= null` default reads as "only null".
+const proxyOptions = (credentials: AudioCredentials) => credentials.providerSpecificData as unknown as null;
 const bad = (message: string) => new AudioError(HTTP_STATUS.BAD_REQUEST, message, "request");
 
 export function buildToolCall(body: Json): { name: string; args: Json } {
@@ -121,7 +130,7 @@ async function callTool(name: string, args: Json, credentials: AudioCredentials,
       "Accept": "application/json, text/event-stream",
     },
     body: JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }),
-  }, credentials.providerSpecificData);
+  }, proxyOptions(credentials));
 
   if (!response.ok) {
     const { statusCode, message } = await parseUpstreamError(response);
@@ -151,7 +160,7 @@ async function download(clip: Clip, { credentials, signal }: AudioContext): Prom
   const response = await proxyAwareFetch(clip.url, {
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  }, credentials.providerSpecificData);
+  }, proxyOptions(credentials));
   if (!response.ok) throw new AudioError(HTTP_STATUS.BAD_GATEWAY, `Sound download failed (${response.status})`, "upstream");
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength !== clip.size || Buffer.from(bytes.buffer, 0, 4).toString("latin1") !== "RIFF") {

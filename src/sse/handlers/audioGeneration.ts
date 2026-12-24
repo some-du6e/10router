@@ -8,6 +8,7 @@ import { getModelInfo } from "../services/model.js";
 import { updateProviderCredentials, checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { checkApiKeyLimits } from "../services/keyLimits.js";
 import { handleAudioGenerationCore, supportsAudioGeneration } from "open-sse/handlers/audioGenerationCore.js";
+import type { AudioCredentials } from "open-sse/handlers/audioProviders/types.js";
 import { allLockedError } from "open-sse/utils/limitHold.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
 import { modelIdProblem } from "open-sse/utils/modelPath.js";
@@ -68,7 +69,7 @@ export async function handleAudioGeneration(request: Request): Promise<Response>
     const result = await handleAudioGenerationCore({
       provider,
       body,
-      credentials: await checkAndRefreshToken(provider, credentials),
+      credentials: await checkAndRefreshToken(provider, credentials) as AudioCredentials,
       json: format === "json",
       signal: request.signal,
       onCredentialsRefreshed: (refreshed) => updateProviderCredentials(credentials.connectionId, refreshed),
