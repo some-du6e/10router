@@ -60,7 +60,10 @@ export async function handleAudioGeneration(request: Request): Promise<Response>
     const credentials = await getProviderCredentials(provider, excluded, model, { preferredConnectionId });
     if (credentials?.allRateLimited) {
       const locked = allLockedError(lastStatus, lastError, credentials);
-      return unavailableResponse(locked.status, `[${provider}/${model}] ${locked.error || "Unavailable"}`, credentials.retryAfter, credentials.retryAfterHuman);
+      const response = unavailableResponse(locked.status, `[${provider}/${model}] ${locked.error || "Unavailable"}`, credentials.retryAfter, credentials.retryAfterHuman);
+      // Set here, not in the shared helper: the Go gateway mirrors that one's headers.
+      response.headers.set("Access-Control-Allow-Origin", "*");
+      return response;
     }
     if (!credentials) {
       if (lastStatus) return errorResponse(lastStatus, lastError || "All accounts unavailable");

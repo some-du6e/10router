@@ -168,6 +168,14 @@ describe("POST /v1/audio/generations", () => {
     expect(mocks.markAccountUnavailable).toHaveBeenCalledWith("a", 429, "nope", "codex", "sound");
   });
 
+  it("lets a browser read the reply when every account is locked", async () => {
+    mocks.getProviderCredentials.mockResolvedValue({ allRateLimited: true, retryAfter: new Date(Date.now() + 60_000).toISOString(), retryAfterHuman: "reset after 1m" });
+    const res = await post();
+    expect(res.ok).toBe(false);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
   it("refreshes a rejected token, saves it, and sends again", async () => {
     mocks.refreshCredentials.mockResolvedValue({ accessToken: "fresh" });
     upstream({ http: 401 }, ready);
