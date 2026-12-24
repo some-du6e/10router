@@ -17,6 +17,12 @@ import { getDataDir } from "@/lib/dataDir";
 // env names below; tests/unit/app-updater-kill-sweep.test.js checks they agree.
 export const LAUNCHER_PID_ENV = "TENROUTER_LAUNCHER_PID";
 export const LAUNCHER_STATE_ENV = "TENROUTER_LAUNCHER_STATE";
+
+// Only the npm package's launcher sets this. Docker, source and hosted servers
+// don't have it, and `npm i -g` can't update them.
+export function isNpmInstall(env = process.env) {
+  return Boolean(env[LAUNCHER_PID_ENV]);
+}
 export const UPDATER_PID_ENV = "TENROUTER_UPDATER_PID";
 
 const LIST_TIMEOUT_MS = 5000;

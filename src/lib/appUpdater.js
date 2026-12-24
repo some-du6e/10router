@@ -5,7 +5,7 @@ import { isIP } from "net";
 import { UPDATER_CONFIG } from "@/shared/constants/config";
 import { runtimeUpdaterPath } from "./appProcesses.js";
 
-export { collectAppPids, killAppProcesses, busyInstallPids, busyInstallMessage } from "./appProcesses.js";
+export { isNpmInstall, collectAppPids, killAppProcesses, busyInstallPids, busyInstallMessage } from "./appProcesses.js";
 
 function resolveBundledUpdaterPath() {
   if (process.env.UPDATER_SCRIPT_PATH && fs.existsSync(process.env.UPDATER_SCRIPT_PATH)) {

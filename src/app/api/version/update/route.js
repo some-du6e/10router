@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
-import { busyInstallMessage, busyInstallPids, killAppProcesses, spawnUpdaterAndExit } from "@/lib/appUpdater";
+import { busyInstallMessage, busyInstallPids, isNpmInstall, killAppProcesses, spawnUpdaterAndExit } from "@/lib/appUpdater";
 
 export async function POST() {
   if (process.env.NODE_ENV !== "production") {
     return NextResponse.json(
       { success: false, message: "Update is only available in production build (10router CLI)" },
       { status: 403 }
+    );
+  }
+
+  if (!isNpmInstall()) {
+    return NextResponse.json(
+      { success: false, message: "This server wasn't installed with npm. Update it the way it was deployed, such as by pulling a new Docker image." },
+      { status: 409 }
     );
   }
 
