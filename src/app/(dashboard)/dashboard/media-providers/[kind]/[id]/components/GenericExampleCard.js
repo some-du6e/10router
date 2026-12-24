@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card } from "@/shared/components";
 import { MEDIA_PROVIDER_KINDS, getProviderAlias, resolveProviderId } from "@/shared/constants/providers";
 import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
@@ -91,6 +91,13 @@ export function GenericExampleCard({ providerId, kind }) {
       })
       .catch(() => {});
   }, [providerId]);
+
+  // A clip can take minutes, so the card may be gone when it arrives.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   // Frees the clip when another replaces it or the card unmounts.
   useEffect(() => {
@@ -183,6 +190,7 @@ export function GenericExampleCard({ providerId, kind }) {
       }
       if (ctype.startsWith("audio/")) {
         const blob = await res.blob();
+        if (!mounted.current) return;
         setAudioUrl(URL.createObjectURL(blob));
         setResult({ data: { binary: true, mime: ctype, size: blob.size }, latencyMs: Date.now() - start });
         return;
