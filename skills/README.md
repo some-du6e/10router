@@ -13,6 +13,7 @@ Drop-in skills for any AI agent (Claude, Cursor, ChatGPT, custom SDK). Just **co
 | Image generation | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-image/SKILL.md |
 | Video generation (xAI Grok Imagine) | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-video/SKILL.md |
 | Text-to-speech | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-tts/SKILL.md |
+| Audio generation (sound effects, music) | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-audio/SKILL.md |
 | Speech-to-text | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-stt/SKILL.md |
 | Embeddings | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-embeddings/SKILL.md |
 | Web search | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-web-search/SKILL.md |

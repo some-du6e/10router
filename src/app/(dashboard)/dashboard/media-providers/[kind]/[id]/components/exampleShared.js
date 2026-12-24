@@ -66,6 +66,17 @@ export const KIND_EXAMPLE_CONFIG = {
     bodyKey: "prompt",
     defaultResponse: `{\n  "data": [\n    { "url": "..." }\n  ]\n}`,
   },
+  audio: {
+    inputLabel: "Prompt",
+    inputPlaceholder: "Soft rain on a tin roof with one distant thunder roll",
+    defaultInput: "Soft rain on a tin roof with one distant thunder roll",
+    bodyKey: "prompt",
+    defaultResponse: "// The WAV will play here after running.",
+    extraFields: [
+      { key: "seconds", label: "Seconds", type: "number", default: 5, min: 0.1, max: 180 },
+      { key: "seed", label: "Seed", type: "number", default: "", min: 0 },
+    ],
+  },
   music: {
     inputLabel: "Prompt",
     inputPlaceholder: "A calm piano melody",

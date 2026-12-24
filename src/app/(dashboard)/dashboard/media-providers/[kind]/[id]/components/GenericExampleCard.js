@@ -40,7 +40,7 @@ export function GenericExampleCard({ providerId, kind }) {
   // Get models for this kind (e.g., type="image")
   const kindModels = getModelsByProviderId(providerId).filter((m) => getModelKind(m) === kind);
   // Kinds that need a model identifier in the request (image/video/music/systemone)
-  const KIND_NEEDS_MODEL = new Set(["image", "video", "music", "imageToText", "systemone"]);
+  const KIND_NEEDS_MODEL = new Set(["image", "video", "audio", "music", "imageToText", "systemone"]);
   const needsModel = KIND_NEEDS_MODEL.has(kind);
   const allowManualModel = needsModel && kindModels.length === 0;
   const [selectedModel, setSelectedModel] = useState(kindModels[0]?.id ?? "");
@@ -64,6 +64,7 @@ export function GenericExampleCard({ providerId, kind }) {
   const [partialImage, setPartialImage] = useState(null);
   const [imageOutputFormat, setImageOutputFormat] = useState("json"); // json | binary
   const [binaryImageUrl, setBinaryImageUrl] = useState("");
+  const [audioUrl, setAudioUrl] = useState("");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [connections, setConnections] = useState([]);
@@ -138,7 +139,7 @@ export function GenericExampleCard({ providerId, kind }) {
   const headersPreview = `-H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${apiKey || "YOUR_KEY"}"${pinnedConnectionId ? ` \\\n  -H "x-connection-id: ${pinnedConnectionId}"` : ""}${useStreaming ? ` \\\n  -H "Accept: text/event-stream"` : ""}`;
   const curlSnippet = `curl -X ${kindConfig.endpoint.method} ${endpoint}${apiPathWithQuery} \\
   ${headersPreview.replace(/\\\n  /g, "\\\n  ")} \\
-  -d '${JSON.stringify(requestBody)}'${wantBinary ? " \\\n  --output image.png" : ""}`;
+  -d '${JSON.stringify(requestBody)}'${wantBinary ? " \\\n  --output image.png" : kind === "audio" ? " \\\n  --output sound.wav" : ""}`;
 
   const handleRun = async () => {
     if (!input.trim() || !modelFull) return;
@@ -148,6 +149,7 @@ export function GenericExampleCard({ providerId, kind }) {
     setProgress(null);
     setPartialImage(null);
     if (binaryImageUrl) { try { URL.revokeObjectURL(binaryImageUrl); } catch {} setBinaryImageUrl(""); }
+    if (audioUrl) { URL.revokeObjectURL(audioUrl); setAudioUrl(""); }
     const start = Date.now();
     try {
       const headers = { "Content-Type": "application/json" };
@@ -171,6 +173,12 @@ export function GenericExampleCard({ providerId, kind }) {
         const blob = await res.blob();
         const objUrl = URL.createObjectURL(blob);
         setBinaryImageUrl(objUrl);
+        setResult({ data: { binary: true, mime: ctype, size: blob.size }, latencyMs: Date.now() - start });
+        return;
+      }
+      if (ctype.startsWith("audio/")) {
+        const blob = await res.blob();
+        setAudioUrl(URL.createObjectURL(blob));
         setResult({ data: { binary: true, mime: ctype, size: blob.size }, latencyMs: Date.now() - start });
         return;
       }
@@ -555,6 +563,7 @@ export function GenericExampleCard({ providerId, kind }) {
           <pre className="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all opacity-70">
             {result ? resultJson : exConfig.defaultResponse}
           </pre>
+          {audioUrl && <audio controls src={audioUrl} className="mt-2 w-full" />}
           {kind === "image" && (binaryImageUrl || result?.data?.data?.[0]) && (
             <div className="mt-2">
               <div className="flex items-center justify-end mb-1.5">

@@ -40,6 +40,13 @@ export const SKILLS = [
     icon: "record_voice_over",
   },
   {
+    id: "10router-audio",
+    name: "Audio Generation",
+    description: "Sound effects, ambience and music via ChatGPT Sound.",
+    endpoint: "/v1/audio/generations",
+    icon: "graphic_eq",
+  },
+  {
     id: "10router-stt",
     name: "Speech-to-Text",
     description: "Transcribe audio via OpenAI Whisper, Groq, Gemini, Deepgram, AssemblyAI…",

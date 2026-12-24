@@ -42,6 +42,7 @@ const MODEL_TYPE_TO_KIND = {
   stt: "stt",
   imageToText: "imageToText",
   video: "video",
+  audio: "audio",
 };
 
 function modelKind(model) {
