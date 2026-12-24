@@ -2,7 +2,7 @@
 import "open-sse/index.js";
 
 import { getProviderConnectionById } from "@/lib/localDb";
-import { updateProviderConnection } from "@/lib/db/index.js";
+import { clearResetCooldowns } from "@/sse/services/clearResetCooldowns.js";
 import { invalidatePooledCodexUsage } from "@/sse/services/codexPooledUsage.js";
 import { consumeCodexRateLimitResetCredit, getCodexRateLimitResetCredits } from "open-sse/services/usage.js";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
@@ -148,21 +148,7 @@ export async function POST(request, { params }) {
     let warning = null;
     if (consumeResult.ok) {
       try {
-        const current = await getProviderConnectionById(connection.id);
-        if (!current) throw new Error("Connection no longer exists");
-        // Upstream reset restores quota; allow routing to retry this account now.
-        const locks = Object.fromEntries(
-          Object.keys(current).filter((key) => key.startsWith("modelLock_")).map((key) => [key, null]),
-        );
-        await updateProviderConnection(connection.id, {
-          ...locks,
-          testStatus: "active",
-          lastError: null,
-          errorCode: null,
-          lastErrorAt: null,
-          backoffLevel: 0,
-          rateLimitedUntil: null,
-        });
+        await clearResetCooldowns(connection.id);
         console.info(`[Codex Reset Credits] ${connection.id}: reset succeeded; routing cooldowns cleared`);
       } catch (error) {
         // The credit is already spent. Never report redemption as failed here.

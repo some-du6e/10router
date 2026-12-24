@@ -17,9 +17,14 @@ const AUTO_PING_TOOLTIPS = {
   codex: "Auto-starts the next 5h Codex window after reset by sending a tiny gpt-5.5 request. Consumes a small amount of quota.",
 };
 
+// With the time: a reset can expire within hours.
+const formatExpiry = (iso) => iso
+  ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  : null;
+
 /**
  * The actions that used to crowd the quota card: edit, delete, auto-ping and
- * the Codex reset-credit controls. The card keeps only refresh and enable.
+ * the usage-reset controls (Codex reset credits, Claude banked limit resets). The card keeps only refresh and enable.
  */
 export default function AccountActions({ connection, resetCredits, onChanged }) {
   const router = useRouter();
@@ -35,7 +40,7 @@ export default function AccountActions({ connection, resetCredits, onChanged }) 
   // fetch resolves for 4xx/5xx, so without this every failed action
   // would look like it succeeded.
   const [actionError, setActionError] = useState(null);
-  const [nextExpiry, setNextExpiry] = useState(null);
+  const [codexExpiry, setCodexExpiry] = useState(null);
   const resetInFlight = useRef(false);
 
   useEffect(() => {
@@ -60,8 +65,14 @@ export default function AccountActions({ connection, resetCredits, onChanged }) 
   }, [settingsKey, connection.id]);
 
   const creditCount = resetCredits?.available ?? 0;
+  const isClaude = provider === "claude";
+  const hasResets = provider === "codex" || (isClaude && connection.authType === "oauth");
+  // Claude names the reset it will accept next; Codex takes any.
+  const nextGrant = resetCredits?.nextGrant ?? null;
+  const canReset = creditCount > 0 && (!isClaude || Boolean(nextGrant));
+  const nextExpiry = formatExpiry(isClaude ? resetCredits?.nextExpiresAt : codexExpiry);
 
-  // Expiry lives only on the detailed reset-credit endpoint, so it is fetched
+  // Codex expiry lives only on the detailed reset-credit endpoint, so it is fetched
   // lazily — and only when there is actually a credit to expire.
   useEffect(() => {
     if (provider !== "codex" || creditCount <= 0) return undefined;
@@ -74,9 +85,7 @@ export default function AccountActions({ connection, resetCredits, onChanged }) 
           .map((c) => c?.expiresAt)
           .filter(Boolean)
           .sort()[0];
-        if (soonest) {
-          setNextExpiry(new Date(soonest).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
-        }
+        if (soonest) setCodexExpiry(soonest);
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -161,10 +170,18 @@ export default function AccountActions({ connection, resetCredits, onChanged }) 
     setBusy("reset");
     setActionError(null);
     try {
-      const res = await fetch(`/api/usage/${connection.id}/codex-reset-credits`, { method: "POST" });
+      const res = isClaude
+        ? await fetch(`/api/usage/${connection.id}/claude-limit-reset`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grantId: nextGrant.id }),
+        })
+        : await fetch(`/api/usage/${connection.id}/codex-reset-credits`, { method: "POST" });
       const detail = await res.json().catch(() => ({}));
       if (!res.ok || detail.reset !== true) {
-        setActionError(detail.error || detail.message || `Could not use a reset credit (${res.status}).`);
+        setActionError(detail.error || detail.message || `Could not use a reset (${res.status}).`);
+        // The refusal may mean the reset is gone, so re-read what is left.
+        if (isClaude) await onChanged?.({ forceQuota: true });
         return;
       }
       if (detail.warning) setActionError(detail.warning);
@@ -218,20 +235,20 @@ export default function AccountActions({ connection, resetCredits, onChanged }) 
           </div>
         )}
 
-        {provider === "codex" && (
+        {hasResets && (
           <div className="flex items-center justify-between gap-4 border-t border-border-subtle pt-3">
             <div className="min-w-0">
               <p className="text-[13px] font-medium">Usage resets</p>
               <p className="text-[11.5px] text-text-muted">
                 {creditCount > 0
-                  ? `${creditCount} available${nextExpiry ? ` · next expires ${nextExpiry}` : ""}`
+                  ? `${creditCount} available${nextExpiry ? ` · next expires ${nextExpiry}` : ""}${canReset ? "" : " · can't be used right now"}`
                   : "None available"}
               </p>
             </div>
             <Button
               variant="secondary"
               size="sm"
-              disabled={creditCount <= 0 || busy === "reset"}
+              disabled={!canReset || busy === "reset"}
               onClick={() => setConfirmReset(true)}
             >
               {busy === "reset" ? "Using…" : "Use one"}
@@ -280,9 +297,11 @@ export default function AccountActions({ connection, resetCredits, onChanged }) 
 
       <ConfirmModal
         isOpen={confirmReset}
-        title="Use a reset credit"
-        message={`Use 1 Codex reset credit for this account. This cannot be undone. Remaining: ${creditCount}.`}
-        confirmText="Use credit"
+        title={isClaude ? "Use a limit reset" : "Use a reset credit"}
+        message={isClaude
+          ? `Use "${nextGrant?.label}" to refill this account's limits now. This cannot be undone. Remaining: ${creditCount}.`
+          : `Use 1 Codex reset credit for this account. This cannot be undone. Remaining: ${creditCount}.`}
+        confirmText={isClaude ? "Use reset" : "Use credit"}
         loading={busy === "reset"}
         onConfirm={handleUseResetCredit}
         onClose={() => setConfirmReset(false)}
@@ -295,10 +314,13 @@ AccountActions.propTypes = {
   connection: PropTypes.shape({
     id: PropTypes.string,
     provider: PropTypes.string,
+    authType: PropTypes.string,
     isActive: PropTypes.bool,
   }).isRequired,
   resetCredits: PropTypes.shape({
     available: PropTypes.number,
+    nextExpiresAt: PropTypes.string,
+    nextGrant: PropTypes.shape({ id: PropTypes.string, label: PropTypes.string }),
   }),
   onChanged: PropTypes.func,
 };

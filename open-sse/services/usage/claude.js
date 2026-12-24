@@ -5,6 +5,7 @@
 import { proxyAwareFetch } from "../../utils/proxyFetch.js";
 import { ANTHROPIC_API_VERSION, CLAUDE_CLI_VERSION } from "../../providers/shared.js";
 import { U, parseResetTime } from "./shared.js";
+import { parseClaudeResetCredits } from "./claudeLimitReset.js";
 
 // Claude API config (urls from registry, apiVersion is header logic kept here)
 const CLAUDE_CONFIG = {
@@ -45,7 +46,13 @@ export function recordClaudeUsageStatus(accessToken, status) {
 // all funnel through here; without this each call hits Anthropic and triggers 429.
 const USAGE_CACHE_TTL_MS = 300000;
 const USAGE_STATUS_CACHE_TTL_MS = 30000;
-const usageCache = new Map(); // token -> { promise } | { result, expiresAt }
+// On globalThis: Next bundles each route separately, and a limit reset must clear
+// the copy that routing reads.
+const usageCache = globalThis[Symbol.for("10router.claudeUsageCache")] ||= new Map(); // token -> { promise } | { result, expiresAt }
+
+export function clearClaudeUsageCache(accessToken) {
+  usageCache.delete(accessToken);
+}
 
 const CLAUDE_USAGE_STATUS = {
   SUBSCRIPTION_INACTIVE: "subscription_inactive",
@@ -120,8 +127,9 @@ async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
       return usageUnavailable("Claude usage is rate-limited by Anthropic; retrying later.");
     }
 
-    // Primary: OAuth usage endpoint (Claude Code consumer OAuth tokens)
-    const oauthResponse = await proxyAwareFetch(CLAUDE_CONFIG.oauthUsageUrl, {
+    // Primary: OAuth usage endpoint (Claude Code consumer OAuth tokens).
+    // cedar_ember=1 adds the banked limit resets; without it they come back null.
+    const oauthResponse = await proxyAwareFetch(`${CLAUDE_CONFIG.oauthUsageUrl}?cedar_ember=1`, {
       method: "GET",
       headers: { ...CLAUDE_USAGE_HEADERS, Authorization: `Bearer ${accessToken}` },
     }, proxyOptions);
@@ -167,6 +175,7 @@ async function fetchClaudeUsageRaw(accessToken, proxyOptions = null) {
       return {
         plan: "Claude Code",
         extraUsage: data.extra_usage ?? null,
+        resetCredits: parseClaudeResetCredits(data.cedar_ember),
         quotas,
       };
     }

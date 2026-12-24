@@ -259,7 +259,11 @@ export default function AccountDetailPage({ params }) {
             <SectionHeading title="Manage" subtitle="Actions that used to sit on the quota card." />
             <AccountActions
               connection={conn}
-              resetCredits={{ available: creditCount }}
+              resetCredits={{
+                available: creditCount,
+                nextExpiresAt: quota?.raw?.resetCredits?.nextExpiresAt,
+                nextGrant: quota?.raw?.resetCredits?.nextGrant,
+              }}
               onChanged={reload}
             />
           </div>
