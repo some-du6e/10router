@@ -78,7 +78,7 @@ export async function resolveClaudeOrganization(
   const response = await proxyAwareFetch(`${API_ORIGIN}/api/oauth/profile`, {
     method: "GET", headers: authHeaders(accessToken), redirect: "error",
     signal: AbortSignal.timeout(PROFILE_TIMEOUT_MS),
-  }, proxyOptions);
+  }, proxyOptions as null);
   if (!response.ok) return null;
   const uuid = (await response.json())?.organization?.uuid;
   return typeof uuid === "string" && ORGANIZATION_ID.test(uuid) ? uuid : null;
@@ -99,7 +99,7 @@ export async function redeemClaudeReset(
       body: JSON.stringify({ program: PROGRAM, grant_id: grantId, request_id: requestId }),
       redirect: "error",
       signal: AbortSignal.timeout(REDEEM_TIMEOUT_MS),
-    }, proxyOptions);
+    }, proxyOptions as null);
     if (response.status === 401 || response.status === 403) return refused("auth_error");
     if (response.status === 429) return refused("rate_limited");
     if (response.status >= 400 && response.status < 500) return refused("rejected");

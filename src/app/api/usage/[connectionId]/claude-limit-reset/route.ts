@@ -42,7 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     const proxyOptions = toProxyOptions(
       await resolveConnectionProxyConfig(connection.providerSpecificData, connection.provider),
     );
-    connection = (await refreshAndUpdateCredentials(connection, false, proxyOptions)).connection;
+    connection = (await refreshAndUpdateCredentials(connection, false, proxyOptions as null)).connection;
 
     const key = `${connectionId}:${grantId}`;
     const requestId = requestIds.get(key) || crypto.randomUUID();
@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     };
     let result = await redeem();
     if (result.code === "auth_error" && connection.refreshToken) {
-      connection = (await refreshAndUpdateCredentials(connection, true, proxyOptions)).connection;
+      connection = (await refreshAndUpdateCredentials(connection, true, proxyOptions as null)).connection;
       result = await redeem();
     }
     if (result.settled) requestIds.delete(key);
