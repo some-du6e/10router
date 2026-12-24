@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - "cli/**"
+      - "README.md"
       - ".github/workflows/npm-package.yml"
   workflow_dispatch:
 
@@ -38,6 +39,15 @@ jobs:
           tar -tzf "$RUNNER_TEMP"/pack/*.tgz > "$RUNNER_TEMP/files.txt"
           wc -l "$RUNNER_TEMP/files.txt"
           ! grep -E '(^|/)\.env(\.|$)|\.sqlite$|\.npmrc$' "$RUNNER_TEMP/files.txt"
+      - name: Check the package has the root README
+        run: |
+          tar -xzOf "$RUNNER_TEMP"/pack/*.tgz package/README.md > "$RUNNER_TEMP/README.md"
+          node -e '
+            const fs = require("fs");
+            const { toNpmReadme } = require("./cli/scripts/build-cli.js");
+            const want = toNpmReadme(fs.readFileSync("README.md", "utf8"));
+            if (fs.readFileSync(process.argv[1], "utf8") !== want) throw new Error("packed README differs from the root README");
+          ' "$RUNNER_TEMP/README.md"
       - name: Install the tarball and boot it
         env:
           DATA_DIR: ${{ runner.temp }}/data
