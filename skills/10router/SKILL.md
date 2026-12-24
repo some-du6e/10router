@@ -28,9 +28,12 @@ curl $TENROUTER_URL/v1/models/image            # image-gen
 curl $TENROUTER_URL/v1/models/tts              # text-to-speech
 curl $TENROUTER_URL/v1/models/embedding        # embeddings
 curl $TENROUTER_URL/v1/models/web              # web search + fetch (entries have `kind` field)
+curl $TENROUTER_URL/v1/models/audio            # sound effects, music
 curl $TENROUTER_URL/v1/models/stt              # speech-to-text
 curl $TENROUTER_URL/v1/models/image-to-text    # vision
 ```
+
+With auth enabled, add `-H "Authorization: Bearer $TENROUTER_KEY"` to list only the models your key may use.
 
 Use `data[].id` as `model` field in requests. Combos appear with `owned_by:"combo"`.
 
@@ -51,6 +54,7 @@ When the user needs a specific capability, fetch that skill's `SKILL.md` from it
 | Chat / code-gen | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-chat/SKILL.md |
 | Image generation | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-image/SKILL.md |
 | Text-to-speech | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-tts/SKILL.md |
+| Audio generation (sound effects, music) | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-audio/SKILL.md |
 | Speech-to-text | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-stt/SKILL.md |
 | Embeddings | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-embeddings/SKILL.md |
 | Web search | https://raw.githubusercontent.com/some-du6e/10router/refs/heads/master/skills/10router-web-search/SKILL.md |

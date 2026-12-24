@@ -207,6 +207,7 @@ describe("budget", () => {
   });
   it.each([
     ["images", async () => (await import("@/sse/handlers/imageGeneration.js")).handleImageGeneration, (k) => json(k, "/v1/images/generations", { model: "openai/img", prompt: "a cat" })],
+    ["audio", async () => (await import("@/sse/handlers/audioGeneration.js")).handleAudioGeneration, (k) => json(k, "/v1/audio/generations", { model: "cx/sound", prompt: "rain" })],
     ["speech", async () => (await import("@/sse/handlers/tts.js")).handleTts, (k) => json(k, "/v1/audio/speech", { model: "openai/tts-1", input: "hi" })],
     ["transcriptions", async () => (await import("@/sse/handlers/stt.js")).handleStt, (k) => {
       const form = new FormData();

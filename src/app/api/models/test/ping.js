@@ -100,6 +100,30 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
     return { ok: true, latencyMs, error: null, status: res.status };
   }
 
+  if (kind === "audio") {
+    // Renders a real one-second clip, which can take minutes. Node's fetch gives
+    // up on headers at 5 minutes, so stop just before with a clear message.
+    const res = await fetch(`${baseUrl}/api/v1/audio/generations`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model, prompt: "A single soft bell chime", seconds: 1 }),
+      signal: AbortSignal.timeout(290000),
+    }).catch((error) => {
+      if (error?.name === "TimeoutError") return null;
+      throw error;
+    });
+    if (!res) return { ok: false, latencyMs: Date.now() - start, error: "Still generating after 290 seconds" };
+    const latencyMs = Date.now() - start;
+    if (!res.ok) {
+      const parsed = await res.json().catch(() => null);
+      const detail = parsed?.error?.message;
+      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+    }
+    const { byteLength } = await res.arrayBuffer();
+    if (!byteLength) return { ok: false, latencyMs, status: res.status, error: "Provider returned no audio for this model" };
+    return { ok: true, latencyMs, error: null, status: res.status };
+  }
+
   if (kind === "stt") {
     const form = new FormData();
     const sampleAudio = createSilentWavFile();

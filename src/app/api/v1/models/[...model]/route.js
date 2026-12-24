@@ -6,6 +6,7 @@ const KIND_SLUG_MAP = {
   "image": ["image"],
   "tts": ["tts"],
   "stt": ["stt"],
+  "audio": ["audio"],
   "embedding": ["embedding"],
   "image-to-text": ["imageToText"],
   "web": ["webSearch", "webFetch"],
@@ -36,7 +37,7 @@ function json(data, options = {}) {
 /**
  * GET /v1/models/{kind} - OpenAI-compatible models list filtered by capability.
  * GET /v1/models/{provider}/{model} - OpenAI-compatible single model lookup.
- * Supported kinds: image, tts, stt, embedding, image-to-text, web.
+ * Supported kinds: image, tts, stt, audio, embedding, image-to-text, web.
  */
 export async function GET(request, { params }) {
   try {

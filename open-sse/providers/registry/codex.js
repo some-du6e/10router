@@ -17,6 +17,7 @@ export default {
     deprecationNotice: "RISK_NOTICE",
     kindNotice: {
       image: "Requires a ChatGPT Plus (or higher) account. Free accounts are not supported for image generation.",
+      audio: "Requires a paid ChatGPT plan (Go or higher). Free accounts don't have Sound.",
     },
   },
   category: "oauth",
@@ -66,8 +67,22 @@ export default {
     { id: "gpt-5.5-image", name: "GPT 5.5 Image", capabilities: ["text2img","edit"], params: ["size","quality","background","image_detail","output_format"], kind: "image" },
     { id: "gpt-5.4-image", name: "GPT 5.4 Image", capabilities: ["text2img","edit"], params: ["size","quality","background","image_detail","output_format"], kind: "image" },
     { id: "gpt-5.3-image", name: "GPT 5.3 Image", capabilities: ["text2img","edit"], params: ["size","quality","background","image_detail","output_format"], kind: "image" },
+    { id: "sound", name: "ChatGPT Sound", params: ["seconds","seed"], kind: "audio" },
   ],
-  serviceKinds: ["llm","image"],
+  serviceKinds: ["llm","image","audio"],
+  // ChatGPT's hosted MCP server, where the Codex Sound plugin's tools live.
+  audioConfig: {
+    baseUrl: "https://chatgpt.com/backend-api/ps/mcp",
+    headers: {
+      originator: "codex_cli_rs",
+      "User-Agent": "codex_cli_rs/0.180.0",
+      "X-OpenAI-Product-Sku": "codex",
+      "MCP-Protocol-Version": "2025-06-18",
+    },
+    defaultSeconds: 10,
+    maxSeconds: 180,
+    pollTimeoutMs: 960000,
+  },
   oauth: {
     clientId: "app_EMoamEEZ73f0CkXaXp7hrann",
     authorizeUrl: "https://auth.openai.com/oauth/authorize",

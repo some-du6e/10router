@@ -31,7 +31,7 @@ const MODELS_DEV_NON_CHAT = /embed|tts|asr|transcri|realtime|audio|image|moderat
 // The kinds 10router files models under. An upstream's own `type` ("model" from
 // Anthropic, "language" from Vercel) means something else, and read through
 // `kind || type` it would hide chat models from the dashboard and pickers.
-const MODEL_KINDS = new Set(["llm", "image", "tts", "stt", "embedding", "imageToText", "video", "systemone"]);
+const MODEL_KINDS = new Set(["llm", "image", "tts", "stt", "embedding", "imageToText", "video", "audio", "systemone"]);
 
 export function withModelKind(model: DiscoveredModel): DiscoveredModel {
   const declared = model.kind || model.type;

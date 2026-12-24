@@ -22,7 +22,9 @@ export async function POST(request, { params }) {
     const isCompatible = isOpenAICompatibleProvider(providerId) || isAnthropicCompatibleProvider(providerId);
     const alias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
 
-    let models = getProviderModels(alias).filter((model) => !model?.hidden);
+    let models = getProviderModels(alias)
+      // Testing an audio model renders a real clip and can take minutes: one at a time only.
+      .filter((model) => !model?.hidden && model?.kind !== "audio");
 
     const baseUrl = `http://127.0.0.1:${process.env.PORT || UPDATER_CONFIG.appPort}`;
 
