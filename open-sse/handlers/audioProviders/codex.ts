@@ -115,8 +115,10 @@ function readClip(block: Json): Clip | null {
 }
 
 async function callTool(name: string, args: Json, credentials: AudioCredentials, deadline: number, signal?: AbortSignal | null): Promise<Outcome> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw new AudioError(HTTP_STATUS.GATEWAY_TIMEOUT, "Sound is still generating", "upstream");
   const id = randomUUID();
-  const timeout = AbortSignal.timeout(Math.max(1, Math.min(CALL_TIMEOUT_MS, deadline - Date.now())));
+  const timeout = AbortSignal.timeout(Math.min(CALL_TIMEOUT_MS, remaining));
   const response = await proxyAwareFetch(CONFIG.baseUrl, {
     method: "POST",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,

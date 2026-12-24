@@ -135,6 +135,18 @@ describe("POST /v1/audio/generations", () => {
     expect(mocks.refreshCredentials).not.toHaveBeenCalled();
   });
 
+  it.each(["pending", "unknown", "unconfirmed"])("sends nothing more for a task left %s at the deadline", async (state) => {
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => start + (calls.length ? 960_001 : 0));
+    try {
+      upstream(status(state), ready);
+      expect((await post()).status).toBe(504);
+      expect(toolNames()).toEqual(["sound.generate_audio"]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("skips an account without Sound, without locking it", async () => {
     upstream({ rpcError: { code: -32001, message: "Unknown tool" } }, ready);
     expect((await post()).status).toBe(200);
