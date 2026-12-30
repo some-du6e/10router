@@ -144,12 +144,16 @@ describe("opt-in drain on the real chat path", () => {
     const start = { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 10, output_tokens: 1 } } };
     const key = await newKey("pending-once", { budgetUsd: 1000 });
 
+    // A reply starts once its upstream's first content is in, so that is sent first.
+    const first = { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "first" } };
     const pushA = open();
+    pushA("message_start", start);
+    pushA("content_block_delta", first);
     const resA = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     const pushB = open();
-    const resB = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
-    pushA("message_start", start);
     pushB("message_start", start);
+    pushB("content_block_delta", first);
+    const resB = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     const readerA = resA.body.getReader();
     await readUntil(readerA, "message_start");
     expect(pendingFor()).toBe(2);
@@ -174,12 +178,12 @@ describe("opt-in drain on the real chat path", () => {
     fetchMock.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }));
     const push = (event, data) => ctrl.enqueue(sseEvent(event, data));
 
-    const res = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
-    const reader = res.body.getReader();
+    const replied = handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     push("message_start", { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 1_000_000, output_tokens: 1 } } });
     push("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } });
     push("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "EqQBCgIYAhIM" } });
     push("content_block_delta", { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "short visible" } });
+    const reader = (await replied).body.getReader();
     await readUntil(reader, "short visible");
     await reader.cancel();
     await new Promise((r) => setTimeout(r, 50));

@@ -16,7 +16,9 @@ import { PROVIDERS } from "../config/providers.js";
 import { createErrorResult, parseUpstreamError, formatProviderError, isClientAbort, clientAbortResult } from "../utils/error.js";
 import { isUpstreamHeadersTimeout } from "../utils/headersTimeout.js";
 import { classifyError, classifyThrownError } from "../utils/errorClass.js";
-import { HTTP_STATUS, STREAM_DRAIN_MAX_MS } from "../config/runtimeConfig.js";
+import { readStreamOpening } from "../utils/streamOpening.js";
+import { getsEarlyHeaders } from "../utils/earlyHeaders.js";
+import { HTTP_STATUS, STREAM_DRAIN_MAX_MS, STREAM_OPENING_HOLD_MS, STREAM_STALL_TIMEOUT_MS } from "../config/runtimeConfig.js";
 import { handleBypassRequest } from "../utils/bypassHandler.js";
 import { injectLimitHoldNotice } from "../utils/limitHoldNotice.js";
 import { trackPendingRequest, appendRequestLog, saveRequestDetail } from "@/lib/usageDb.js";
@@ -458,20 +460,34 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
   // is the one being read, whatever an executor does inside the body.
   let executing = false;
   const onUpstreamAttempt = (ts) => { if (executing) attemptStart = ts; };
+  // When a stream's response arrived and its opening began to be read.
+  let openedAt = null;
   const runAttempt = async (args) => {
     attemptStart = clientSignal?.aborted ? 0 : Date.now();
+    openedAt = null;
     executing = true;
+    let result;
     try {
-      return await executor.execute({ ...args, onUpstreamAttempt });
+      result = await executor.execute({ ...args, onUpstreamAttempt });
     } finally {
       executing = false;
     }
+    if (!stream || !result.response?.ok) return result;
+    // A 200 whose stream opens with an error event is a failed attempt: it
+    // comes back as that error's response, so everything below treats it as one.
+    openedAt = Date.now();
+    const response = await readStreamOpening(result.response, {
+      holdMs: getsEarlyHeaders(clientSignal) ? 0 : STREAM_OPENING_HOLD_MS,
+      stallMs: PROVIDERS[provider]?.stallTimeoutMs || STREAM_STALL_TIMEOUT_MS,
+      signal: streamController.signal,
+    });
+    return { ...result, response };
   };
   // A hang-up while an attempt is in flight still costs the owner, so it is
   // charged like a cut-short stream: input, plus the time floor from floorFrom.
   // By default a JSON upstream's floor starts with the attempt (it generates
-  // before it answers); a stream's starts at its first byte, which never came.
-  const chargeHangUp = (floorFrom = stream ? null : attemptStart) => {
+  // before it answers); a stream's starts once it answered, if it did.
+  const chargeHangUp = (floorFrom = stream ? openedAt : attemptStart) => {
     if (!attemptStart) return;
     const tokens = hangUpUsage({ body, sentBody: finalBody || translatedBody, floorFrom });
     saveUsageStats({ provider, model, tokens, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, silent: true });
@@ -676,7 +692,11 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
   // Provider returned error
   if (!providerResponse.ok) {
     trackPendingRequest(model, provider, connectionId, false, true);
-    const { statusCode, message, resetsAtMs } = await parseUpstreamError(providerResponse, executor);
+    const { streamError } = providerResponse;
+    const parsedError = await parseUpstreamError(providerResponse, executor);
+    const { statusCode } = parsedError;
+    const message = streamError?.message || parsedError.message;
+    const resetsAtMs = parsedError.resetsAtMs || streamError?.resetsAtMs;
     appendRequestLog({ model, provider, connectionId, status: `FAILED ${statusCode}` }).catch(() => { });
     saveRequestDetail(buildRequestDetail({
       provider, model, connectionId,

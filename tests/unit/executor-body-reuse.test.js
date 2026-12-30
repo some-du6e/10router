@@ -343,8 +343,8 @@ describe("chatCore", () => {
     })}\n\n`;
     let pulls = 0;
     let heldWhileStreaming = "never read";
-    // The first chunk is queued as the response is made; the second is pulled
-    // only once something reads the stream, which chatCore does after its sends.
+    // The first chunk is read to judge the attempt; the second is pulled only
+    // once the reply is read (no read-ahead), which is after chatCore's sends.
     const upstream = new ReadableStream({
       pull(controller) {
         pulls++;
@@ -353,7 +353,7 @@ describe("chatCore", () => {
         controller.enqueue(encoder.encode(`${chunk("lo", "stop")}data: [DONE]\n\n`));
         controller.close();
       },
-    });
+    }, { highWaterMark: 0 });
     fetchMock.mockResolvedValueOnce(new Response(upstream, { status: 200, headers: { "content-type": "text/event-stream" } }));
 
     const result = await chat({ accessToken: "t", providerSpecificData: { baseUrl: A } }, { stream: true });

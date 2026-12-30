@@ -247,6 +247,27 @@ export const SAME_REQUEST_ERROR_KEY_LIMIT = /per (?:min(?:ute)?|hour|day|month)|
 // Only this much of an error body is read when matching those, parse included.
 export const SAME_REQUEST_ERROR_MAX_TEXT = 64 * 1024;
 
+// The HTTP status an error event inside a 200 stream stands for, by its `code`,
+// `type` or Gemini `status` (lowercased).
+export const STREAM_ERROR_STATUS = {
+  invalid_request_error: 400, invalid_argument: 400, context_length_exceeded: 400, invalid_prompt: 400,
+  authentication_error: 401, invalid_api_key: 401, unauthenticated: 401,
+  billing_error: 402, payment_required: 402,
+  permission_error: 403, permission_denied: 403,
+  not_found_error: 404, model_not_found: 404, not_found: 404,
+  request_too_large: 413,
+  rate_limit_error: 429, rate_limit_exceeded: 429, too_many_requests: 429, resource_exhausted: 429,
+  insufficient_quota: 429, usage_limit_reached: 429, usage_not_included: 429,
+  overloaded_error: 503, server_is_overloaded: 503, slow_down: 503, service_unavailable: 503, unavailable: 503,
+  timeout_error: 504, deadline_exceeded: 504,
+};
+// Wording of a used-up allowance in such an error, whatever type it claims
+// ("Daily IP request limit reached (10/day)" sent as invalid_request_error).
+export const LIMIT_REFUSAL_TEXT = /too many requests|\b(?:requests?|daily|hourly|weekly|monthly|credits?)\b.{0,30}\blimit\b.{0,20}\b(?:reached|exceeded|hit)\b|\blimit (?:reached|exceeded)\b.{0,20}\bper (?:min(?:ute)?|hour|day|month)\b/i;
+// Responses error codes about the request itself, which a Responses client
+// handles in the stream (Codex compacts on context_length_exceeded).
+export const RESPONSES_REQUEST_ERROR_CODES = new Set(["context_length_exceeded", "invalid_prompt", "cyber_policy", "bio_policy"]);
+
 // A final error a client must not retry: header and value (Codex and the
 // Anthropic/OpenAI SDKs honour it).
 export const SHOULD_RETRY_HEADER = "x-should-retry";
