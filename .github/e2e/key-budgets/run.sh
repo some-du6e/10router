@@ -241,7 +241,9 @@ done
 sleep 2
 key_info KEY_E "$OUT/keyE-final.json"
 final=$(jget "$OUT/keyE-final.json" data.usage)
-requests=$(jget "$OUT/keyE-final.json" data.requests)
+# From the owner's list: a new key hides its request count from its holder.
+curl -s -b "$JAR" "$BASE/api/keys" -o "$OUT/keys-final.json"
+requests=$(node -e 'const k = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).keys.find((k) => k.id === process.argv[2]); console.log(k ? k.requestCount : "missing")' "$OUT/keys-final.json" "$KEY_E_ID")
 elapsed=$(jget "$OUT/abort.out" elapsedMs)
 delta=$(node -e 'console.log((Number(process.argv[2]) - Number(process.argv[1])).toFixed(6))' "$pre" "$post")
 # The client's elapsed time is a lower bound for the server's (the server's
