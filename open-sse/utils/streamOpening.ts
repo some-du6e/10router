@@ -10,6 +10,7 @@ import { HTTP_STATUS, STREAM_OPENING_MAX_BYTES } from "../config/runtimeConfig.j
 import {
   LIMIT_REFUSAL_TEXT, RESPONSES_REQUEST_ERROR_CODES, SAME_REQUEST_ERROR_LIMIT_PATTERNS, STREAM_ERROR_STATUS,
 } from "../config/errorConfig.js";
+import { RESPONSES_ITEM } from "../translator/schema/index.js";
 import { isLimitError } from "./limitHold.js";
 
 type Json = Record<string, any>;
@@ -88,6 +89,12 @@ function isOpener(event: Json, name: string): boolean {
       && Object.entries(choice?.delta || {}).every(([key, value]) => key === "role" || isBlank(value)));
   }
   if (["message_start", "ping", "response.created", "response.queued", "response.in_progress"].includes(name)) return true;
+  if (name === "response.output_item.added") {
+    const { type, content, summary, encrypted_content } = event.item || {};
+    return (type === RESPONSES_ITEM.MESSAGE && isBlank(content))
+      || (type === RESPONSES_ITEM.REASONING && isBlank(summary) && isBlank(content) && isBlank(encrypted_content));
+  }
+  if (name === "response.content_part.added") return event.part?.type === RESPONSES_ITEM.OUTPUT_TEXT && !event.part.text;
   if (name === "content_block_start") {
     const block = event.content_block;
     return (block?.type === "text" && !block.text) || (block?.type === "thinking" && !block.thinking);
@@ -124,17 +131,18 @@ const isEventStream = (response: Response): boolean => {
  * Read `response` up to its first content. Resolves to a response that streams
  * exactly what the upstream sent or, when the upstream reported an error first,
  * to an error response with the status it stands for and the parsed error as
- * `streamError`. Rejects when the connection fails or stalls first, as a fetch
- * that never answered does.
+ * `streamError`. Rejects when the connection fails, stalls or ends first, as a
+ * fetch that never answered does.
  *
  * @param holdMs - pass the stream on after this long even without content, for
  *   a client whose response headers wait on it. 0: no limit.
  * @param stallMs - fail after this long without a byte
+ * @param passOn - pass the stream on as it is once this aborts, content or not
  * @param signal - ends the read with an AbortError when the attempt is dropped
  */
 export async function readStreamOpening(
   response: Response,
-  { holdMs = 0, stallMs = 0, signal = null }: { holdMs?: number; stallMs?: number; signal?: AbortSignal | null } = {},
+  { holdMs = 0, stallMs = 0, passOn = null, signal = null }: { holdMs?: number; stallMs?: number; passOn?: AbortSignal | null; signal?: AbortSignal | null } = {},
 ): Promise<Response> {
   if (!response?.ok || !response.body || !isEventStream(response)) return response;
 
@@ -149,6 +157,7 @@ export async function readStreamOpening(
   let pending: ReturnType<typeof reader.read> | null = null;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   const holdOver = new Promise<"hold">((resolve) => {
+    passOn?.addEventListener("abort", () => resolve("hold"), { once: true });
     if (holdMs > 0) holdTimer = setTimeout(resolve, holdMs, "hold");
   });
   let onAbort = () => {};
@@ -186,6 +195,7 @@ export async function readStreamOpening(
       pending = null;
       if (next.done) {
         verdict = scan(decoder.decode(), true);
+        if (verdict === "wait") throw new Error("upstream stream ended before any content");
         break;
       }
       firstByteAt ||= Date.now();

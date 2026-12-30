@@ -198,4 +198,29 @@ describe("opt-in drain on the real chat path", () => {
     expect(stored.spentUsd).toBeCloseTo(1.75, 6);
   });
 
+  it("a client that leaves before the first content is still charged the final usage", async () => {
+    const key = await newKey("budgeted-early-leave", { budgetUsd: 1000 });
+    let ctrl;
+    let upstreamCancelled = false;
+    const body = new ReadableStream({ start(c) { ctrl = c; }, cancel() { upstreamCancelled = true; } });
+    fetchMock.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const push = (event, data) => ctrl.enqueue(sseEvent(event, data));
+    const client = new AbortController();
+    const req = new Request(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }), { signal: client.signal });
+
+    const replied = handleChat(req);
+    push("message_start", { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 1000, output_tokens: 1 } } });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    client.abort();
+    await replied;
+    push("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "late" } });
+    push("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 777 } });
+    push("message_stop", { type: "message_stop" });
+    await keyAfterUsage(key, (k) => k.requestCount === 1);
+    expect(await usageRow(key)).toMatchObject({ promptTokens: 1000, completionTokens: 777 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(upstreamCancelled).toBe(true));
+  });
+
 });

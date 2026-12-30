@@ -183,6 +183,8 @@ export async function handleChatCore(args) {
     return result;
   } finally {
     hangUp.streaming = !!result?.success && (result.response?.headers?.get?.("content-type") || "").includes("text/event-stream");
+    // The client left while the opening was read: the stream's drain starts now.
+    if (hangUp.drain && hangUp.streaming) hangUp.onAbort();
     if (hangUp.onAbort && !hangUp.streaming) args.clientSignal?.removeEventListener?.("abort", hangUp.onAbort);
   }
 }
@@ -462,6 +464,9 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
   const onUpstreamAttempt = (ts) => { if (executing) attemptStart = ts; };
   // When a stream's response arrived and its opening began to be read.
   let openedAt = null;
+  // Aborted by a hang-up while an opening is read for a key whose reply is
+  // drained: the stream is passed on and read to its final usage.
+  let drainOpening = null;
   const runAttempt = async (args) => {
     attemptStart = clientSignal?.aborted ? 0 : Date.now();
     openedAt = null;
@@ -476,11 +481,13 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
     // A 200 whose stream opens with an error event is a failed attempt: it
     // comes back as that error's response, so everything below treats it as one.
     openedAt = Date.now();
+    drainOpening = streamController.drainsOnDisconnect ? new AbortController() : null;
     const response = await readStreamOpening(result.response, {
+      passOn: drainOpening?.signal,
       holdMs: getsEarlyHeaders(clientSignal) ? 0 : STREAM_OPENING_HOLD_MS,
       stallMs: PROVIDERS[provider]?.stallTimeoutMs || STREAM_STALL_TIMEOUT_MS,
       signal: streamController.signal,
-    });
+    }).finally(() => { drainOpening = null; });
     return { ...result, response };
   };
   // A hang-up while an attempt is in flight still costs the owner, so it is
@@ -495,7 +502,11 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
   // The client hung up: drop the upstream call.
   if (clientSignal?.aborted) streamController.abort();
   else if (clientSignal) {
-    hangUp.onAbort = () => (hangUp.streaming ? streamController.handleDisconnect("client_closed") : streamController.abort());
+    hangUp.onAbort = () => {
+      if (hangUp.streaming) streamController.handleDisconnect("client_closed");
+      else if (drainOpening) { hangUp.drain = true; drainOpening.abort(); }
+      else streamController.abort();
+    };
     clientSignal.addEventListener("abort", hangUp.onAbort, { once: true });
   }
 
@@ -651,12 +662,14 @@ async function runChatCore({ body, modelInfo, credentials, log, onCredentialsRef
           // onBetasRejected as well: a flag learned on this second attempt must
           // be saved, or the next request sends it again.
           const retryResult = await runAttempt({ model, body: translatedBody, stream, credentials, signal: streamController.signal, log, proxyOptions, onBetasRejected, onHeadersBudget, imageCacheKey, bodyCache });
-          if (retryResult.response.ok) {
+          // An error the retry streamed is the newer answer: keep it, not the 401.
+          if (retryResult.response.ok || retryResult.response.streamError) {
             upstreamRespondedAt = Date.now();
             providerResponse = retryResult.response;
             providerUrl = retryResult.url;
             providerResponseFormat = retryResult.responseFormat || targetFormat;
-          } else if (!clientSignal?.aborted) {
+          }
+          if (!retryResult.response.ok && !clientSignal?.aborted) {
             attemptStart = 0;
           }
         } catch (error) {

@@ -130,6 +130,32 @@ describe("an error streamed before any content", () => {
   });
 });
 
+describe("a stream that ends without content", () => {
+  it("falls back", async () => {
+    upstreams(() => sse(`: connected\n\n${chunk({ role: "assistant" })}`), () => sse(HEALTHY), () => sse(HEALTHY));
+    expect(await (await chat()).text()).toContain("hello");
+    expect(called()).toEqual(["up1", "up2"]);
+  });
+});
+
+describe("a retry after a token refresh", () => {
+  it("reports the error the retry streamed, not the 401 before it", async () => {
+    const { handleChatCore } = await import("open-sse/handlers/chatCore.js");
+    const { getExecutor } = await import("open-sse/executors/index.js");
+    const refresh = vi.spyOn(getExecutor(providers[0]), "refreshCredentials").mockResolvedValue({ accessToken: "new" });
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 401 })).mockResolvedValueOnce(sse(LIMIT_BODY));
+    const result = await handleChatCore({
+      body: { model: "m", stream: true, messages: [{ role: "user", content: "hi" }] },
+      modelInfo: { provider: providers[0], model: "m" },
+      credentials: { accessToken: "old", providerSpecificData: { baseUrl: "https://up1.example.test/v1" } },
+    });
+    refresh.mockRestore();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ success: false, status: 429 });
+    expect(result.error).toContain(LIMIT);
+  });
+});
+
 describe("a stream whose content has started", () => {
   it("reaches the client before the upstream finishes, and an error then is not retried", async () => {
     const up = openSse();
@@ -173,6 +199,10 @@ describe("readStreamOpening", () => {
     ["Gemini", data({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "Out of quota" } }), 429],
     ["Responses", data({ type: "response.created", response: {} }) + data({ type: "response.failed", response: { error: { code: "server_error", message: "x" } } }), 502],
     ["a role-only chunk first", chunk({ role: "assistant", content: "" }) + data({ error: { message: "bad key", code: "invalid_api_key" } }), 401],
+    ["Responses, after empty items", data({ type: "response.output_item.added", item: { type: "reasoning", summary: [] } })
+      + data({ type: "response.output_item.added", item: { type: "message", content: [] } })
+      + data({ type: "response.content_part.added", part: { type: "output_text", text: "" } })
+      + data({ type: "response.failed", response: { error: { code: "rate_limit_exceeded", message: "x" } } }), 429],
     ["a prompt too long", data({ error: { type: "invalid_request_error", message: "input tokens exceed the context window" } }), 400],
     ["a bare string", data({ error: "nope" }), 502],
   ])("knows the error of %s", async (_name, text, status) => {
@@ -182,6 +212,7 @@ describe("readStreamOpening", () => {
   it.each([
     ["reasoning", chunk({ reasoning_content: "hm" })],
     ["a tool call", chunk({ tool_calls: [{ index: 0, function: { name: "f" } }] })],
+    ["a Responses function call", data({ type: "response.output_item.added", item: { type: "function_call", name: "f" } })],
     ["an unfamiliar event", data({ something: 1 })],
     ["Codex's own context_length_exceeded", data({ type: "response.failed", response: { error: { code: "context_length_exceeded" } } })],
   ])("takes %s as content", async (_name, text) => {
