@@ -144,12 +144,16 @@ describe("opt-in drain on the real chat path", () => {
     const start = { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 10, output_tokens: 1 } } };
     const key = await newKey("pending-once", { budgetUsd: 1000 });
 
+    // A reply starts once its upstream's first content is in, so that is sent first.
+    const first = { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "first" } };
     const pushA = open();
+    pushA("message_start", start);
+    pushA("content_block_delta", first);
     const resA = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     const pushB = open();
-    const resB = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
-    pushA("message_start", start);
     pushB("message_start", start);
+    pushB("content_block_delta", first);
+    const resB = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     const readerA = resA.body.getReader();
     await readUntil(readerA, "message_start");
     expect(pendingFor()).toBe(2);
@@ -174,12 +178,12 @@ describe("opt-in drain on the real chat path", () => {
     fetchMock.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }));
     const push = (event, data) => ctrl.enqueue(sseEvent(event, data));
 
-    const res = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
-    const reader = res.body.getReader();
+    const replied = handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     push("message_start", { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 1_000_000, output_tokens: 1 } } });
     push("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } });
     push("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "EqQBCgIYAhIM" } });
     push("content_block_delta", { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "short visible" } });
+    const reader = (await replied).body.getReader();
     await readUntil(reader, "short visible");
     await reader.cancel();
     await new Promise((r) => setTimeout(r, 50));
@@ -192,6 +196,31 @@ describe("opt-in drain on the real chat path", () => {
     expect(row.promptTokens).toBe(1_000_000);
     expect(row.completionTokens).toBe(750_000);
     expect(stored.spentUsd).toBeCloseTo(1.75, 6);
+  });
+
+  it("a client that leaves before the first content is still charged the final usage", async () => {
+    const key = await newKey("budgeted-early-leave", { budgetUsd: 1000 });
+    let ctrl;
+    let upstreamCancelled = false;
+    const body = new ReadableStream({ start(c) { ctrl = c; }, cancel() { upstreamCancelled = true; } });
+    fetchMock.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const push = (event, data) => ctrl.enqueue(sseEvent(event, data));
+    const client = new AbortController();
+    const req = new Request(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }), { signal: client.signal });
+
+    const replied = handleChat(req);
+    push("message_start", { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 1000, output_tokens: 1 } } });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    client.abort();
+    await replied;
+    push("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "late" } });
+    push("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 777 } });
+    push("message_stop", { type: "message_stop" });
+    await keyAfterUsage(key, (k) => k.requestCount === 1);
+    expect(await usageRow(key)).toMatchObject({ promptTokens: 1000, completionTokens: 777 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(upstreamCancelled).toBe(true));
   });
 
 });

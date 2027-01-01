@@ -196,6 +196,14 @@ export const STREAM_STALL_TIMEOUT_MS = envMs("STREAM_STALL_TIMEOUT_MS", 360 * 10
 // Env: STREAM_KEEPALIVE_MS (0 disables).
 export const STREAM_KEEPALIVE_MS = envMs("STREAM_KEEPALIVE_MS", 15 * 1000, 0);
 
+// A reply is read up to its first content before it counts as a success
+// (utils/streamOpening.ts), so an error event sent first can still fall back.
+// A client whose headers wait on that and that gets no early headers is held
+// back at most STREAM_OPENING_HOLD_MS; the opening is kept in memory up to
+// STREAM_OPENING_MAX_BYTES (a Responses opener repeats the request's tools).
+export const STREAM_OPENING_HOLD_MS = 15 * 1000;
+export const STREAM_OPENING_MAX_BYTES = 256 * 1024;
+
 // Opt-in: a key with a spend budget whose client hangs up mid-stream keeps
 // reading the upstream (discarding it) until the final usage arrives, for at
 // most this long, so the key is charged what the provider reports. Off by

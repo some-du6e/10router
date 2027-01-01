@@ -237,10 +237,11 @@ describe("spend on the real chat path", () => {
     let upstreamCancelledAt = null;
     const body = new ReadableStream({ start(c) { ctrl = c; }, cancel() { upstreamCancelledAt = Date.now(); } });
     fetchMock.mockResolvedValueOnce(new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }));
-    const res = await handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
-    const reader = res.body.getReader();
+    // The reply starts once the upstream's first content is in, so it is sent first.
+    const replied = handleChat(request(key, { stream: true }, { endpoint: "/v1/messages", model: "anthropic/claude-spend" }));
     ctrl.enqueue(sseEvent("message_start", { type: "message_start", message: { id: "m1", type: "message", role: "assistant", model: "claude-spend", content: [], usage: { input_tokens: 1000, output_tokens: 1 } } }));
     ctrl.enqueue(sseEvent("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "visible" } }));
+    const reader = (await replied).body.getReader();
     await readUntil(reader, "visible");
     const hungUpAt = Date.now();
     await reader.cancel();

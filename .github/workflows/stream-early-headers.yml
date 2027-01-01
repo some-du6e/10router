@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "open-sse/utils/earlyHeaders.js"
+      - "open-sse/utils/streamOpening.ts"
+      - "tests/unit/stream-opening-error.test.js"
+      - "tests/unit/api-key-budgets*.test.js"
+      - "tests/unit/executor-body-reuse.test.js"
       - "open-sse/utils/replyShape.js"
       - "open-sse/utils/antigravitySearch.ts"
       - "tests/unit/antigravity-web-search.test.js"
@@ -60,6 +64,11 @@ jobs:
         working-directory: tests
         run: >
           ./node_modules/.bin/vitest run
+          unit/stream-opening-error.test.js
+          unit/api-key-budgets-spend.test.js
+          unit/api-key-budgets-drain.test.js
+          unit/executor-body-reuse.test.js
+          unit/hang-up-charge.test.js
           unit/stream-early-headers.test.js
           unit/stream-early-headers-routes.test.js
           unit/chat-core-client-signal.test.js
@@ -79,6 +88,8 @@ jobs:
         run: >
           ./node_modules/.bin/eslint
           open-sse/utils/earlyHeaders.js
+          open-sse/utils/streamOpening.ts
+          tests/unit/stream-opening-error.test.js
           open-sse/utils/replyShape.js
           open-sse/config/runtimeConfig.js
           open-sse/config/errorConfig.js
@@ -104,7 +115,7 @@ jobs:
           tests/unit/chat-core-client-signal.test.js
       - name: Generate Next types
         run: ./node_modules/.bin/next typegen
-      # Fails only on errors in chat.ts, so unrelated type errors elsewhere
+      # Fails only on errors in chat.ts or streamOpening.ts, so unrelated type errors elsewhere
       # don't block it.
       - name: Type check
         run: |
@@ -114,4 +125,4 @@ jobs:
           set -e
           tail -5 tsc.log
           if [ "$code" -gt 2 ] || ! [ -x ./node_modules/.bin/tsc ]; then echo "tsc did not run (exit $code)"; exit 1; fi
-          if grep -E "src/sse/handlers/chat\.ts" tsc.log; then exit 1; fi
+          if grep -E "src/sse/handlers/chat\.ts|open-sse/utils/streamOpening\.ts" tsc.log; then exit 1; fi

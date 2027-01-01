@@ -23,6 +23,11 @@ const encoder = new TextEncoder();
 const EARLY = Symbol("early");
 const MAX_MESSAGE = 2000;
 
+// The signals of requests whose client gets headers from here if routing is slow.
+const covered = new WeakSet();
+/** Does the request behind this client signal get early headers, however long its upstream takes? */
+export const getsEarlyHeaders = (signal) => !!signal && covered.has(signal);
+
 // Should the in-band error ask the client to retry? 408, 409, 429 and 5xx are
 // what the Anthropic and OpenAI SDKs (and so Claude Code) retry as HTTP statuses.
 // Codex over HTTP (codex-rs api_bridge.rs; protocol/src/error.rs retry_delay)
@@ -141,9 +146,11 @@ async function terminalBytes(response, sourceFormat, wire) {
  */
 export async function respondWithEarlyHeaders({ run, sourceFormat, json = false, signal = null, delayMs = STREAM_EARLY_HEADERS_MS, keepaliveMs = STREAM_KEEPALIVE_MS, log = null }) {
   const abort = forwardAbort(signal);
-  const pending = Promise.resolve().then(() => run(abort.signal));
   // Without keepalives an early reply would sit silent, which proxies cut too.
-  if (!(delayMs > 0) || !(keepaliveMs > 0)) return pending;
+  const enabled = delayMs > 0 && keepaliveMs > 0;
+  if (enabled) covered.add(abort.signal);
+  const pending = Promise.resolve().then(() => run(abort.signal));
+  if (!enabled) return pending;
 
   let timer = null;
   const early = new Promise((resolve) => { timer = setTimeout(resolve, delayMs, EARLY); });
